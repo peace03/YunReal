@@ -490,37 +490,54 @@ RhiCommandListVk::DiagScope::~DiagScope() {
     auto& ops = list_.recorded_ops_;
     if (diag == nullptr || ops.size() == first_op_) return; // off, or the command recorded nothing
     try {
-        std::string label = std::string(kind_) + " pass='" +
-                            std::string(name.empty() ? std::string_view(list_.current_pass_name_) : name) + "' args=" +
-                            std::to_string(args_[0]) + "," + std::to_string(args_[1]) + "," + std::to_string(args_[2]);
-        std::vector<u64> shaders;
-        const auto add_shader = [&](ShaderHandle handle) {
-            if (const auto* s = list_.device_.get_shader(handle)) {
-                shaders.push_back(diag->note_shader(s->desc));
-                label += " " + diag->shader_text(shaders.back());
-            }
-        };
         const std::string_view kind(kind_);
+        const std::string_view pass = name.empty() ? std::string_view(list_.current_pass_name_) : name;
+        const std::string* pipeline = nullptr;
+        ShaderHandle handles[3]{};
         if (kind.starts_with("dispatch_mesh")) {
             if (const auto* p = list_.device_.get_meshlet_pipeline(list_.current_meshlet_pipeline_)) {
-                label += " pipeline='" + p->desc.debug_name + "'";
-                add_shader(p->desc.task_shader);
-                add_shader(p->desc.mesh_shader);
-                add_shader(p->desc.fragment_shader);
+                pipeline = &p->desc.debug_name;
+                handles[0] = p->desc.task_shader;
+                handles[1] = p->desc.mesh_shader;
+                handles[2] = p->desc.fragment_shader;
             }
         } else if (kind.starts_with("dispatch")) {
             if (const auto* p = list_.device_.get_compute_pipeline(list_.current_compute_pipeline_)) {
-                label += " pipeline='" + p->desc.debug_name + "'";
-                add_shader(p->desc.compute_shader);
+                pipeline = &p->desc.debug_name;
+                handles[0] = p->desc.compute_shader;
             }
         } else if (kind.starts_with("draw")) {
             if (const auto* p = list_.device_.get_pipeline(list_.current_pipeline_)) {
-                label += " pipeline='" + p->desc.debug_name + "'";
-                add_shader(p->desc.vertex_shader);
-                add_shader(p->desc.fragment_shader);
+                pipeline = &p->desc.debug_name;
+                handles[0] = p->desc.vertex_shader;
+                handles[1] = p->desc.fragment_shader;
             }
         }
-        const u32 id = diag->add_command(std::move(label), std::move(shaders));
+        // Key: kind, pass name, pipeline and the SPIR-V it runs (a hot swap changes the buffer).
+        u64 key = 14695981039346656037ull;
+        const auto mix = [&key](u64 v) { key = (key ^ v) * 1099511628211ull; };
+        const std::hash<std::string_view> hash_text;
+        mix(hash_text(kind));
+        mix(hash_text(pass));
+        mix(reinterpret_cast<std::uintptr_t>(pipeline));
+        for (const ShaderHandle handle : handles) {
+            const auto* s = list_.device_.get_shader(handle);
+            mix(s ? reinterpret_cast<std::uintptr_t>(s->desc.spirv.data()) : 0u);
+        }
+        const GpuDiag::CommandInfo* info = diag->find_info(key);
+        if (info == nullptr) {
+            GpuDiag::CommandInfo fresh;
+            fresh.label = std::string(kind) + " pass='" + std::string(pass) + "'";
+            if (pipeline) fresh.label += " pipeline='" + *pipeline + "'";
+            for (const ShaderHandle handle : handles) {
+                if (const auto* s = list_.device_.get_shader(handle)) {
+                    fresh.shaders.push_back(diag->note_shader(s->desc));
+                    fresh.label += " " + diag->shader_text(fresh.shaders.back());
+                }
+            }
+            info = diag->add_info(key, std::move(fresh));
+        }
+        const u32 id = diag->add_command(*info, args_[0], args_[1], args_[2]);
         const auto native = [](nvrhi::ICommandList& cmd) {
             return static_cast<VkCommandBuffer>(cmd.getNativeObject(nvrhi::ObjectTypes::VK_CommandBuffer));
         };

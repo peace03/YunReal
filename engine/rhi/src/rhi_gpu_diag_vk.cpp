@@ -208,23 +208,34 @@ std::string GpuDiag::shader_text(u64 hash) const {
     return "shader '" + it->second.name + "' entry " + it->second.entry + " spirv " + hex(hash);
 }
 
-u32 GpuDiag::add_command(std::string label, std::vector<u64> shaders) {
-    crash::record(label);
+const GpuDiag::CommandInfo* GpuDiag::find_info(u64 key) const {
+    const std::scoped_lock lock(mutex_);
+    const auto it = infos_.find(key);
+    return it != infos_.end() ? &it->second : nullptr;
+}
+
+const GpuDiag::CommandInfo* GpuDiag::add_info(u64 key, CommandInfo info) {
+    const std::scoped_lock lock(mutex_);
+    return &infos_.try_emplace(key, std::move(info)).first->second;
+}
+
+u32 GpuDiag::add_command(const CommandInfo& info, u64 a, u64 b, u64 c) {
+    crash::record(info.label);
     const std::scoped_lock lock(mutex_);
     const u32 id = ++next_id_;
-    commands_[id % kSlots] = Command{.id = id, .label = std::move(label), .shaders = std::move(shaders)};
+    commands_[id % kSlots] = Command{.id = id, .info = &info, .args = {a, b, c}};
     return id;
 }
 
 void GpuDiag::begin_command(VkCommandBuffer cmd, u32 id) {
     if (begin_label_) {
-        std::string label;
+        const char* label = "";
         {
             const std::scoped_lock lock(mutex_);
-            label = commands_[id % kSlots].label;
+            if (const Command& c = commands_[id % kSlots]; c.info) label = c.info->label.c_str();
         }
         VkDebugUtilsLabelEXT info{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
-        info.pLabelName = label.c_str();
+        info.pLabelName = label;
         begin_label_(cmd, &info);
     }
     if (write_marker_ && markers_) {
@@ -243,9 +254,17 @@ void GpuDiag::end_command(VkCommandBuffer cmd, u32 id) {
 std::string GpuDiag::unfinished_commands(VkQueue queue, std::vector<u64>& shaders) const {
     std::string out;
     const std::scoped_lock lock(mutex_);
+    const auto text = [](const Command& c) {
+        if (!c.info) return std::string();
+        return c.info->label + " args=" + std::to_string(c.args[0]) + "," + std::to_string(c.args[1]) + "," +
+               std::to_string(c.args[2]);
+    };
+    const auto add_shaders = [&](const Command& c) {
+        if (c.info) shaders.insert(shaders.end(), c.info->shaders.begin(), c.info->shaders.end());
+    };
     const auto describe = [&](const Command& c) {
-        out += "  #" + std::to_string(c.id) + " " + c.label + "\n";
-        shaders.insert(shaders.end(), c.shaders.begin(), c.shaders.end());
+        out += "  #" + std::to_string(c.id) + " " + text(c) + "\n";
+        add_shaders(c);
     };
     const u32 first = next_id_ > kSlots ? next_id_ - kSlots + 1 : 1;
     if (markers_ && write_marker_) {
@@ -271,8 +290,8 @@ std::string GpuDiag::unfinished_commands(VkQueue queue, std::vector<u64>& shader
             const u32 id = static_cast<u32>(reinterpret_cast<std::uintptr_t>(data[i].pCheckpointMarker));
             const Command& c = commands_[id % kSlots];
             out += "  stage " + hex(static_cast<u64>(data[i].stage)) + ": #" + std::to_string(id) +
-                   (c.id == id ? " " + c.label : "") + "\n";
-            if (c.id == id) shaders.insert(shaders.end(), c.shaders.begin(), c.shaders.end());
+                   (c.id == id ? " " + text(c) : "") + "\n";
+            if (c.id == id) add_shaders(c);
         }
     }
     return out;

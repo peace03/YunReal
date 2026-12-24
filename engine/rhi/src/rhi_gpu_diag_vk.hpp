@@ -41,8 +41,16 @@ public:
     [[nodiscard]] u64 note_shader(const ShaderDesc& desc);
     [[nodiscard]] std::string shader_text(u64 hash) const;
 
+    /// What commands with the same kind, pass and pipeline share; built once, so recording a
+    /// command allocates nothing.
+    struct CommandInfo {
+        std::string label;
+        std::vector<u64> shaders;
+    };
+    [[nodiscard]] const CommandInfo* find_info(u64 key) const;
+    [[nodiscard]] const CommandInfo* add_info(u64 key, CommandInfo info);
     /// A command being recorded; returns its marker id.
-    [[nodiscard]] u32 add_command(std::string label, std::vector<u64> shaders);
+    [[nodiscard]] u32 add_command(const CommandInfo& info, u64 a, u64 b, u64 c);
     void begin_command(VkCommandBuffer cmd, u32 id);
     void end_command(VkCommandBuffer cmd, u32 id);
 
@@ -59,8 +67,8 @@ private:
 
     struct Command {
         u32 id = 0;
-        std::string label;
-        std::vector<u64> shaders;
+        const CommandInfo* info = nullptr;
+        u64 args[3]{};
     };
     struct Binding {
         u64 base = 0;
@@ -110,6 +118,7 @@ private:
     u64 binding_sequence_ = 0;
     std::unordered_map<u64, std::string> object_names_;
     std::unordered_map<u64, Shader> shaders_;
+    std::unordered_map<u64, CommandInfo> infos_; ///< node based: pointers stay valid
     std::unordered_map<const u8*, std::pair<usize, u64>> hashes_; ///< SPIR-V buffer -> (size, hash)
 };
 
