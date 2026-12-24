@@ -52,22 +52,26 @@ RTX 3070 Laptop 8 GB(Release 빌드, 7회 반복 중앙값, Vulkan 검증 레이
   5. 미신뢰 공개키 → 마운트 즉시 차단
   6. Zstd `1.5.7` 헤더 → `cmake/CheckZstdVersion.cmake`가 `FATAL_ERROR`로 거부 (`1.6.0` 통과)
 - **마운트 우선순위**: `Patch`, `Base`, `Dlc` 역순 마운트에서도 `Patch > Dlc > Base` 및 언마운트 시 하위 계층 폴백 확인 (`yr_vfs_tests`).
-- **렌더 픽셀 동일성(기능 OFF 기본값 및 루스 vs `.pak`)**: `lighting_lab.yun.scene.json`을 루스 파일과 서명 `.pak` 경로로 각각 `yunreal_cli render`(640×360) 후 비교 → **SSIM = 1.000000, 최대 절대 픽셀 차이 = 0, Vulkan 검증 오류 = 0**.
+- **렌더 픽셀 동일성(기능 OFF 기본값 및 루스 vs `.pak`)**:
+  - **기능 OFF 기본값(0 픽셀 차이 근거)**: 직전 기준 커밋 `15e6c6c` 대비 `042021a` diff에서 `engine/render/` 및 기존 모든 렌더 셰이더(`shaders/pbr|passes|postfx|atmosphere|clouds|rdg|rt|skin|ui|vfx`) 변경 **0줄**. `engine/rhi`는 `VK_NV_memory_decompression` 확장 조회와 미호출 시 실행되지 않는 `decompress_memory_gdeflate()`만 추가했고, `engine/runtime`도 `mount_pak()`을 부르지 않으면 `pak_vfs`/`gpu_gdeflate`를 초기화·호출하지 않는다(단, 별도 `15e6c6c` 기준 바이너리를 새로 빌드한 2-way 1080p 이미지 diff는 생략하고 코드 경로 불변 + 아래 루스 vs `.pak` 실측으로 확인).
+  - **루스 vs `.pak` 실측**: `lighting_lab.yun.scene.json`을 루스 파일과 서명 `.pak` 경로로 각각 `yunreal_cli render`(640×360) 후 비교 → **SSIM = 1.000000, 최대 절대 픽셀 차이 = 0, Vulkan 검증 오류 = 0**.
 - 그림: [`shots/g4a_scene_loose_vs_pak_diff.jpg`](shots/g4a_scene_loose_vs_pak_diff.jpg), [`shots/g4a_security_and_priority_matrix.jpg`](shots/g4a_security_and_priority_matrix.jpg).
 
 ## 5. 회귀 확인 및 `perf_gate`
 
 - `yr_vfs_tests` (Debug & Release): **5개 테스트 케이스 159개 단언 전부 PASS**, Vulkan 검증 오류 **0**.
-- `/W4 /WX` Debug & Release 전체 빌드: 경고 **0건**.
-- `perf_gate` (`scripts/perf_budgets/pathd_ms1.json`, 1080p, `--runs 3`, [`results/perf_gate.txt`](results/perf_gate.txt)): **5개 장면 전부 PASS (종료 코드 0)**
+- `/W4 /WX` Debug & Release 전체 빌드: 엔진·앱·테스트 타깃 경고 **0건**(`engine_warnings = 0`; Release 전체 로그의 `warning Cxxxx` 111건은 전부 `cpm-cache`/`_deps` 서드파티 코드).
+- `perf_gate` (`scripts/perf_budgets/pathd_ms1.json`, 1080p, `--runs 3`, [`results/perf_gate.txt`](results/perf_gate.txt)): **정식 경로 D 에셋 구성(73/73 참조 누락 0, `fetch_assets.ps1` 3목록 MD5 검증 + `scene_b/tools/gen_assets.py` + `prepare_path_d.ps1` + D5~D12 체인)** 으로 최신 `origin/main`(`042021a`)에서 재측정 — **5개 장면 전부 PASS (종료 코드 0)**
 
-| 장면 | p50 (ms) | p95 (ms) | p99 (ms) | p99/p50 | hitch (%) | heap p99 | steady 파이프라인 | 검증 오류 | 판정 |
+| 장면 | p50 (ms) | p95 (ms) | p99 (ms) | p99/p50 | hitch (%) | heap p50 / p99 | steady 파이프라인 | 검증 오류 | 판정 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
-| `pathd_d12_player` | 7.70 | 10.81 | 12.12 | 1.52 | 0.00 | 2,962 | 0 | 0 | **PASS** |
-| `pathd_d12_review_cam` | 7.76 | 10.30 | 11.78 | 1.52 | 0.00 | 2,949 | 0 | 0 | **PASS** |
-| `ms1_coast_player` | 4.44 | 4.96 | 5.48 | 1.23 | 0.00 | 1,963 | 0 | 0 | **PASS** |
-| `ms1_canyon_player` | 4.27 | 4.76 | 5.72 | 1.39 | 0.00 | 1,885 | 0 | 0 | **PASS** |
-| `ms1_meadow_player` | 2.56 | 3.54 | 5.15 | 1.66 | 0.00 | 1,944 | 0 | 0 | **PASS** |
+| `pathd_d12_player` | **13.21** | 14.62 | 14.92 | 1.13 | 0.00 | 5,289 / 5,576 | 0 | 0 | **PASS** |
+| `pathd_d12_review_cam` | **13.29** | 13.69 | 14.46 | 1.09 | 0.00 | 5,289 / 5,576 | 0 | 0 | **PASS** |
+| `ms1_coast_player` | **4.48** | 5.22 | 5.97 | 1.26 | 0.00 | 1,755 / 1,999 | 0 | 0 | **PASS** |
+| `ms1_canyon_player` | **1.96** | 2.60 | 3.20 | 1.63 | 0.00 | 1,665 / 1,783 | 0 | 0 | **PASS** |
+| `ms1_meadow_player` | **2.56** | 3.02 | 3.84 | 1.51 | 0.00 | 1,648 / 1,794 | 0 | 0 | **PASS** |
+
+- **정정 이력**: 초판 기록(`514454b`/`042021a`)의 `pathd_d12` p50 `7.70 / 7.76 ms`(heap p99 `2,962`)는 클린 워크트리에 경로 D 생성·CC0 에셋 70건이 빠져 폴백 구체로 렌더된 비정상 값이었습니다. 정식 경로 D 에셋(누락 0, 증거 캡처 `%LOCALAPPDATA%\YunReal\phase_g4_shots\g4a_pathd_d12_official_1080p.png`)으로 재측정한 `13.21 / 13.29 ms`(heap p50 `5,289` / p99 `5,576`)는 직전 G3(`1c722a0`) 기준선(`13.21 / 13.20 ms`, heap `5,288 / 5,572`)과 일치합니다. MS1 3장면(`coast`/`canyon`/`meadow`)은 G2-b·G3-b 기준과 동일하게 `stage3` 외부 에셋 미다운로드 상태로 측정했습니다(`4.48 / 1.96 / 2.56 ms` vs G3 `4.38 / 1.94 / 2.55 ms`).
 
 - 리베이스 뒤 Debug 전체 테스트 스위트(`ctest`, `origin/main` `15e6c6c` 위 리베이스 트리): **1,116개 중 1,113개 통과, 실패 0, 건너뜀 3**(선택 Steam Audio 런타임 미활성 3건). `sdk/ts` `npm ci` 후 TS/esbuild 53개 포함 전 항목 통과 확인 후 `sdk/ts/node_modules` 및 워크스페이스 `build/` 삭제.
 
