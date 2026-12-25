@@ -35,6 +35,10 @@ include(CompilerOptions)
 include(Dependencies)
 include(RuntimeDlls)
 
+# Executables that take paths on the command line (apps, crash handler) run with a UTF-8 process code
+# page, so argv, std::filesystem and CRT file functions agree on non-ASCII (e.g. Korean) paths.
+set(YR_UTF8_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cmake/yr_utf8.manifest")
+
 # Layer 0: Foundation
 add_subdirectory(engine/core)
 add_subdirectory(engine/crash)     # Phase G4-b

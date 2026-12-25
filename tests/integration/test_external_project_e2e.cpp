@@ -1,5 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "yunreal/ecs/world.hpp"
+#include "yunreal/platform/input_actions.hpp"
+#include "yunreal/script/luau_system.hpp"
+#include "yunreal/ui/localization.hpp"
+
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -9,6 +15,7 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <vector>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -26,6 +33,20 @@ namespace {
 
 namespace fs = std::filesystem;
 
+/// Removes every junction / symlink below `dir` (the link only) without descending into it.
+void unlink_all(const fs::path& dir) {
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const DWORD attrs = GetFileAttributesW(it->path().c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES) continue;
+        if ((attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+            RemoveDirectoryW(it->path().c_str());
+        } else if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            unlink_all(it->path());
+        }
+    }
+}
+
 struct TempDir {
     fs::path dir;
     TempDir() {
@@ -34,6 +55,7 @@ struct TempDir {
         fs::create_directories(dir);
     }
     ~TempDir() {
+        unlink_all(dir); // a project's .claude/skills is a junction into the engine
         std::error_code ec;
         fs::remove_all(dir, ec);
     }
@@ -103,7 +125,132 @@ void require_valid_json_no_bom(const fs::path& p) {
     REQUIRE_FALSE(glz::read_json(doc, text));
 }
 
+std::wstring quoted(const fs::path& p) { return L"\"" + p.wstring() + L"\""; }
+
+std::string utf8(const fs::path& p) {
+    const auto u8 = p.generic_u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+ProcessResult powershell(const std::wstring& args) {
+    wchar_t system[MAX_PATH]{};
+    REQUIRE(GetSystemDirectoryW(system, MAX_PATH) > 0);
+    return run(fs::path(system) / "WindowsPowerShell/v1.0/powershell.exe",
+               L"-NoProfile -ExecutionPolicy Bypass " + args);
+}
+
 } // namespace
+
+TEST_CASE("NewProject smoke: Korean path, thin launchers, play.luau + frontend, .mcp.json, skills link",
+          "[integration][external_project][gpu][newproject]") {
+    const fs::path cli = fs::path(YR_EXTPROJ_CLI_EXE);
+    const fs::path player = fs::path(YR_EXTPROJ_PLAYER_EXE);
+    const fs::path engine = fs::path(YR_EXTPROJ_ENGINE_ROOT);
+    const std::wstring preset = player.parent_path().parent_path().parent_path().filename().wstring();
+    const fs::path run_ps1 = engine / "scripts/run.ps1";
+
+    TempDir tmp;
+    const fs::path proj = tmp.dir / L"한글 폴더" / L"새 게임";
+    const auto created = run(cli, L"project new " + quoted(proj) + L" --name SmokeGame --engine-root " + quoted(engine));
+    INFO("stdout: " << created.out << " stderr: " << created.err);
+    REQUIRE(created.exit_code == 0u);
+
+    for (const char* rel : {"scripts/play.luau", "scripts/play.strings.json", "scripts/main.ts", "AGENTS.md", ".gitignore"}) {
+        CHECK(fs::is_regular_file(proj / rel));
+    }
+    // Launchers hold no path (ASCII only): cmd reads them in the OEM code page.
+    for (const char* bat : {"PlayGame.bat", "OpenEditor.bat", "PackageGame.bat"}) {
+        const std::string text = slurp(proj / bat);
+        INFO(bat << ": " << text);
+        CHECK(text.find("run.ps1") != std::string::npos);
+        CHECK(text.find(utf8(engine)) == std::string::npos);
+        CHECK(std::all_of(text.begin(), text.end(), [](char c) { return static_cast<unsigned char>(c) < 128; }));
+        CHECK(text.find("--frontend-ui") == std::string::npos);
+    }
+    require_valid_json_no_bom(proj / ".mcp.json");
+    CHECK(slurp(proj / ".mcp.json").find("yunreal_mcp.bat") != std::string::npos);
+    const fs::path skills = proj / ".claude" / "skills";
+    CHECK((GetFileAttributesW(skills.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT) != 0);
+    CHECK(fs::is_regular_file(skills / "yunreal-expert" / "SKILL.md"));
+
+    // The engine's run.ps1 is the only place with the play flags; player arguments pass through.
+    const auto printed = powershell(L"-File " + quoted(run_ps1) + L" -Launch play -Preset " + preset + L" -Project " +
+                                    quoted(proj) + L" -PrintCommand --headless --out shots");
+    INFO("run.ps1: " << printed.out << printed.err);
+    REQUIRE(printed.exit_code == 0u);
+    for (const char* arg : {"--frontend-ui", "--play", "--headless", "--out"}) {
+        CHECK(printed.out.find(arg) != std::string::npos);
+    }
+
+    const auto headless = run(player, L"--project " + quoted(proj) + L" --headless --frames 3 --width 256 --height 144");
+    INFO("headless: " << headless.out << headless.err);
+    REQUIRE(headless.exit_code == 0u);
+    CHECK(headless.out.find("\"validation_errors\":0") != std::string::npos);
+
+    // .mcp.json's wrapper, run from the project folder as an agent does: JSON-RPC only on stdout.
+    const fs::path request = tmp.dir / "init.jsonl";
+    std::ofstream(request, std::ios::binary)
+        << "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}\n";
+    wchar_t comspec[MAX_PATH]{};
+    REQUIRE(GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH) > 0);
+    const auto mcp = run(comspec, L"/s /c \"cd /d " + quoted(proj) + L" && " +
+                                      quoted(fs::path(engine / "scripts/yunreal_mcp.bat").make_preferred()) + L" < " +
+                                      quoted(request) + L"\"");
+    INFO("mcp: " << mcp.out << mcp.err);
+    CHECK(mcp.exit_code == 0u);
+    CHECK(mcp.out.starts_with("{"));
+    CHECK(mcp.out.find("\"serverInfo\"") != std::string::npos);
+
+    // play.luau and its strings load and run (no window: the frontend itself needs one and is not covered here).
+    {
+        yr::platform::InputActionSystem input;
+        std::vector<std::string> calls;
+        auto luau = yr::script::LuauSystem::create(
+            {}, {.input = &input, .call = [&calls](std::string_view tool, std::string_view) -> yr::Result<std::string> {
+                     calls.emplace_back(tool);
+                     return std::string("{}");
+                 }});
+        REQUIRE(luau.has_value());
+        const auto loaded = (*luau)->load_file(proj / "scripts/play.luau");
+        INFO((loaded ? std::string() : loaded.error().message));
+        REQUIRE(loaded.has_value());
+        yr::ecs::World world;
+        const auto updated = (*luau)->update(world, 1.0f / 60.0f);
+        INFO((updated ? std::string() : updated.error().message));
+        CHECK(updated.has_value());
+        CHECK_FALSE((*luau)->take_hud_commands().empty());
+        yr::ui::StringTable strings;
+        CHECK(strings.load_json(slurp(proj / "scripts/play.strings.json")).has_value());
+    }
+
+    // NewProject.bat's script without UI: same creation and editor launch path, editor headless.
+    const fs::path gui = engine / "scripts/new_project_gui.ps1";
+    const auto via_gui = powershell(L"-File " + quoted(gui) + L" -NoUi -Name GuiGame -Parent " +
+                                    quoted(tmp.dir / L"한글 폴더") + L" -OpenEditor -EditorArgs \"--headless --frames 2\"");
+    INFO("gui: " << via_gui.out << via_gui.err);
+    CHECK(via_gui.exit_code == 0u);
+    CHECK(via_gui.out.find("editor ok") != std::string::npos);
+    unlink_all(tmp.dir / L"한글 폴더" / L"GuiGame");
+    const auto bad_name = powershell(L"-File " + quoted(gui) + L" -NoUi -Name \"a b\" -Parent " + quoted(tmp.dir));
+    CHECK(bad_name.exit_code == 1u);
+
+    // Engine move / old template: sync rewrites engine_root and the link, unlink keeps the target.
+    {
+        std::string manifest = slurp(proj / "yunreal.project.json");
+        const auto at = manifest.find(utf8(engine));
+        REQUIRE(at != std::string::npos);
+        manifest.replace(at, utf8(engine).size(), "Z:/moved/engine");
+        std::ofstream(proj / "yunreal.project.json", std::ios::binary | std::ios::trunc) << manifest;
+    }
+    const auto synced = run(cli, L"project sync " + quoted(proj) + L" --engine-root " + quoted(engine));
+    INFO("sync: " << synced.out << synced.err);
+    REQUIRE(synced.exit_code == 0u);
+    CHECK(slurp(proj / "yunreal.project.json").find(utf8(engine)) != std::string::npos);
+    CHECK(fs::is_regular_file(skills / "yunreal-expert" / "SKILL.md"));
+    REQUIRE(run(cli, L"project unlink " + quoted(proj)).exit_code == 0u);
+    CHECK_FALSE(fs::exists(skills));
+    CHECK(fs::is_regular_file(engine / ".claude/skills/yunreal-expert/SKILL.md"));
+}
 
 TEST_CASE("External project: cli project new + player --project headless",
           "[integration][external_project][gpu]") {

@@ -20,6 +20,9 @@ add_executable(yunreal_player
     src/player_windowed.cpp
     src/swapchain_blit.cpp
 )
+if(MSVC)
+    target_sources(yunreal_player PRIVATE ${YR_UTF8_MANIFEST})
+endif()
 
 target_link_libraries(yunreal_player
     PRIVATE

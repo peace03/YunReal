@@ -45,6 +45,26 @@ def vk_env():
     return env
 
 
+def project_root(path):
+    """Folder of the external game project (yunreal.project.json) that holds `path`, else None."""
+    d = os.path.abspath(path)
+    while os.path.dirname(d) != d:
+        if os.path.isfile(os.path.join(d, "yunreal.project.json")):
+            return d
+        d = os.path.dirname(d)
+    return None
+
+
+def player_path(path):
+    """How a path is handed to the player: relative inside the repository, else absolute."""
+    a = os.path.abspath(path)
+    try:
+        r = os.path.relpath(a, REPO)
+    except ValueError:  # another drive
+        r = ".."
+    return (a if r == ".." or r.startswith(".." + os.sep) else r).replace("\\", "/")
+
+
 class Session:
     """One player process speaking MCP JSON-RPC over stdio."""
 
@@ -55,6 +75,9 @@ class Session:
         cmd = [os.path.abspath(exe), "--mcp", "--scene", scene, "--width", str(width), "--height", str(height)]
         if not validation:
             cmd.append("--no-validation")
+        project = project_root(os.path.join(REPO, scene))
+        if project:  # the engine's path guard then allows that one project folder, nothing else
+            cmd += ["--project", project]
         self.p = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
                                   text=True, encoding="utf-8", bufsize=1, env=vk_env())
         self.i = 0
@@ -257,7 +280,7 @@ def measure_exposure(s, cfg, out_dir, tag):
     max_black, max_white = e.get("max_black_frac", 0.3), e.get("max_white_frac", 0.02)
     rows, fails, scores = [], [], []
     for c in caps:
-        rel = os.path.relpath(os.path.join(out_dir, "cap", tag, c["camera"]), REPO).replace("\\", "/")
+        rel = os.path.abspath(os.path.join(out_dir, "cap", tag, c["camera"])).replace("\\", "/")
         r = s.call("render.capture_aov", {"width": cfg.get("width", 1920), "height": cfg.get("height", 1080), "aovs": ["lit"],
                                           "frames": c.get("frames", 48), "output_dir": rel, "camera_entity": c["camera"]})
         path = r[0] if os.path.isabs(r[0]) else os.path.join(REPO, r[0])
@@ -324,7 +347,7 @@ def run_gate(config_path, exe, out_dir, defect=None, tag="gate"):
         v = evaluate(s, cfg, out_dir, tag)
     finally:
         s.close()
-    v.update({"scene": cfg["scene"], "config": os.path.relpath(config_path, REPO).replace("\\", "/")})
+    v.update({"scene": cfg["scene"], "config": player_path(config_path)})
     return v
 
 

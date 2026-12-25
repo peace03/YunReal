@@ -34,7 +34,24 @@ if (-not $SkipBuild) {
 $exe = Join-Path $RepoRoot "build\$Preset\apps\yunreal_player\yunreal_player.exe"
 if (-not (Test-Path $exe)) { throw "플레이어 실행 파일이 없습니다: $exe" }
 
-if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
+# 결과 폴더는 지우고 새로 만든다. 프로젝트 폴더 자체나 그 상위 폴더를 지우지 않고, 링크(junction)는 먼저 링크만 끊는다:
+# Windows PowerShell 의 재귀 삭제는 링크를 따라가 대상(예: 엔진의 .claude/skills)까지 지운다.
+function Remove-OutputTree([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        [IO.Directory]::Delete($Path)
+        return
+    }
+    foreach ($child in (Get-ChildItem -LiteralPath $Path -Force -Directory)) { Remove-OutputTree $child.FullName }
+    Remove-Item -LiteralPath $Path -Recurse -Force
+}
+$outFullPath = [IO.Path]::GetFullPath($OutDir).TrimEnd('\') + '\'
+foreach ($keep in @($RepoRoot, $Project)) {
+    if ($keep -and ($keep.TrimEnd('\') + '\').StartsWith($outFullPath, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "-OutDir 는 엔진·프로젝트 폴더(또는 그 상위 폴더)일 수 없습니다: $OutDir"
+    }
+}
+Remove-OutputTree $OutDir
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 function Copy-Tree([string]$RelPath) {
@@ -71,8 +88,12 @@ function Initialize-ShaderCache {
         & subst.exe "${letter}:" $outFull | Out-Null
         $substExit = $LASTEXITCODE
         if ($substExit -eq 0) { $drive = "${letter}:" }   # 이 함수가 만든 매핑만 finally 에서 지운다
-        $mapped = @(& subst.exe | Where-Object { $_ -match "^${letter}:\\: => (.*)$" } | ForEach-Object { $Matches[1].TrimEnd('\') })
-        if ($substExit -ne 0 -or $mapped.Count -ne 1 -or $mapped[0] -ne $outFull) {
+        # subst.exe 의 목록 출력은 콘솔 코드페이지에 따라 한글 경로가 깨지므로, 탐침 파일로 매핑 대상을 확인한다.
+        $probe = "yr_subst_probe_" + [guid]::NewGuid().ToString("N")
+        New-Item -ItemType File -Path (Join-Path $outFull $probe) | Out-Null
+        $mappedHere = $substExit -eq 0 -and (Test-Path -LiteralPath "${letter}:\$probe")
+        Remove-Item -LiteralPath (Join-Path $outFull $probe) -Force
+        if (-not $mappedHere) {
             throw "${letter}: 에 subst 하지 못했습니다(다른 프로세스가 같은 문자를 쓰는 중일 수 있음). 캐시에 '$OutDir' 경로가 실리지 않도록 건너뜁니다."
         }
         $runDir = "$drive\"
@@ -106,7 +127,9 @@ function Initialize-ShaderCache {
 # 1. 실행 파일 (게임 이름으로)
 Copy-Item $exe (Join-Path $OutDir "$GameName.exe")
 # Phase G4-b: 충돌 덤프를 쓰는 별도 프로세스 (YR_GPU_DIAG/YR_CRASH_DIR를 켤 때만 시작).
-Copy-Item (Join-Path $RepoRoot "build\$Preset\engine\crash\yr_crash_handler.exe") $OutDir
+$crashHandler = Join-Path $RepoRoot "build\$Preset\engine\crash\yr_crash_handler.exe"
+if (-not (Test-Path $crashHandler)) { throw "yr_crash_handler.exe 가 없습니다(엔진을 받은 뒤 다시 빌드하지 않은 빌드 폴더). -SkipBuild 없이 다시 실행하십시오." }
+Copy-Item $crashHandler $OutDir
 
 # 2. Slang 런타임 셰이더 컴파일러 (Vulkan SDK에서 앱 로컬 배포)
 if (-not $env:VULKAN_SDK) { throw "VULKAN_SDK를 찾을 수 없어 slang DLL을 복사할 수 없습니다." }
@@ -135,12 +158,17 @@ Copy-Tree "sdk\ts\node_modules\@esbuild\win32-x64"
 # 5b. 외부 프로젝트: 매니페스트(배포용 engine_root ".")와 게임 폴더. 플레이어가 exe 옆 yunreal.project.json 을 자동 감지한다.
 if ($Project) {
     $manifest.engine_root = "."
+    # 더블클릭한 패키지도 PlayGame.bat 처럼 시작한다: 플레이어가 매니페스트의 두 항목을 읽는다.
+    if (Test-Path -LiteralPath (Join-Path $Project "scripts\play.luau")) {
+        $manifest | Add-Member -NotePropertyName play_script -NotePropertyValue "scripts/play.luau" -Force
+        $manifest | Add-Member -NotePropertyName frontend_ui -NotePropertyValue $true -Force
+    }
     # BOM 없는 UTF-8 JSON
     [System.IO.File]::WriteAllText((Join-Path $OutDir "yunreal.project.json"),
         (($manifest | ConvertTo-Json -Depth 8) + "`n"), (New-Object System.Text.UTF8Encoding($false)))
     foreach ($d in @("scenes", "materials", "scripts", "assets")) {
         $src = Join-Path $Project $d
-        if (Test-Path $src) { Copy-Item -Recurse -Force $src (Join-Path $OutDir $d) }
+        if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $OutDir $d) -Recurse -Force }
     }
     Initialize-ShaderCache
     $sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)

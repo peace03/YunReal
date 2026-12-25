@@ -3,6 +3,7 @@ add_executable(yunreal_cli
     src/cmd_pak.cpp
     src/cmd_polyhaven.cpp
     src/cmd_project.cpp
+    src/cmd_project_links.cpp
     src/cmd_hlod.cpp
     src/cmd_texture.cpp
     src/cmd_trellis.cpp
@@ -12,6 +13,9 @@ add_executable(yunreal_cli
     src/hlod_baker.cpp
     src/main.cpp
 )
+if(MSVC)
+    target_sources(yunreal_cli PRIVATE ${YR_UTF8_MANIFEST})
+endif()
 
 # `vt build` writes packs with the runtime-internal SVT pack writer.
 target_include_directories(yunreal_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../engine/runtime/src")

@@ -1,0 +1,317 @@
+#pragma once
+
+// File templates of `yunreal_cli project new` / `project sync`. @NAME@ = project name,
+// @ENGINE@ = engine root with forward slashes.
+
+#include <string_view>
+
+namespace yr::cli::templates {
+
+constexpr std::string_view kSceneJson = R"JSON({
+  "version": "1.0",
+  "settings": {
+    "fixed_dt": 0.016666667,
+    "seed": 42,
+    "render_graph": "shaders/rdg/default_pbr.yun.rdg.json",
+    "gravity": [0.0, -9.81, 0.0]
+  },
+  "entities": [
+    {
+      "id": "main_camera",
+      "name": "MainCamera",
+      "tags": ["camera", "listener"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 4.0, 9.0],
+          "rotation_euler_deg": [-20.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "Camera": {
+          "fov_deg": 52.0,
+          "near_plane": 0.1,
+          "far_plane": 250.0,
+          "primary": true
+        },
+        "AudioListener": {
+          "active": true,
+          "master_volume": 1.0
+        }
+      }
+    },
+    {
+      "id": "sun_main",
+      "name": "SunLight",
+      "tags": ["lighting", "sun"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 14.0, 0.0],
+          "rotation_euler_deg": [-48.0, 32.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "DirectionalLight": {
+          "color": [1.0, 0.96, 0.9],
+          "intensity_lux": 95000.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": "sky_env",
+      "name": "SkyEnvironment",
+      "tags": ["environment", "postfx"],
+      "components": {
+        "SkyAtmosphere": {
+          "sun_intensity": 22.0,
+          "rayleigh_scattering": [0.0000058, 0.0000135, 0.0000331],
+          "mie_scattering": 0.000003996,
+          "mie_anisotropy": 0.8,
+          "planet_radius_km": 6360.0,
+          "atmosphere_height_km": 60.0,
+          "ozone_density": 1.0
+        },
+        "PostProcessVolume": {
+          "bloom_enabled": true,
+          "bloom_intensity": 0.12,
+          "bloom_threshold": 1.0,
+          "taa_enabled": true,
+          "exposure_ev": 0.0,
+          "volumetric_fog_enabled": false,
+          "fog_density": 0.014,
+          "fog_anisotropy": 0.62,
+          "gtao_radius": 1.2,
+          "gtao_intensity": 1.0
+        }
+      }
+    },
+    {
+      "id": "ground",
+      "name": "Ground",
+      "tags": ["static", "ground"],
+      "components": {
+        "Transform": {
+          "position": [0.0, -0.2, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [20.0, 0.4, 20.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/ground.yun.mat.json",
+          "cast_shadows": false,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "hero_box",
+      "name": "HeroBox",
+      "tags": ["hero"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 0.5, 0.0],
+          "rotation_euler_deg": [0.0, 25.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/hero.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "ScriptComponent": {
+          "module_path": "scripts/main.ts",
+          "props_json": "{\"speed\":4.0}",
+          "enabled": true
+        }
+      }
+    }
+  ]
+}
+)JSON";
+
+constexpr std::string_view kGroundMat = R"JSON({
+  "version": "1.0",
+  "shader": "pbr_forward",
+  "alpha_mode": "opaque",
+  "double_sided": false,
+  "scalars": { "metallic": 0.05, "roughness": 0.8 },
+  "vectors": { "base_color": [0.22, 0.25, 0.30, 1.0] }
+}
+)JSON";
+
+constexpr std::string_view kHeroMat = R"JSON({
+  "version": "1.0",
+  "shader": "pbr_forward",
+  "alpha_mode": "opaque",
+  "double_sided": false,
+  "scalars": { "metallic": 0.1, "roughness": 0.35 },
+  "vectors": { "base_color": [0.9, 0.35, 0.15, 1.0] }
+}
+)JSON";
+
+constexpr std::string_view kMainTs = R"TS(import type { ScriptContext } from "@yunreal/sdk";
+
+export interface MainProps {
+    speed?: number;
+}
+
+// WASD / arrow keys move hero_box on the XZ plane.
+export function onUpdate(ctx: ScriptContext<MainProps>, dt: number, props: MainProps): void {
+    const speed = typeof props?.speed === "number" ? props.speed : 4.0;
+    let dx = 0;
+    let dz = 0;
+    if (ctx.isKeyDown("w") || ctx.isKeyDown("up")) dz -= 1;
+    if (ctx.isKeyDown("s") || ctx.isKeyDown("down")) dz += 1;
+    if (ctx.isKeyDown("a") || ctx.isKeyDown("left")) dx -= 1;
+    if (ctx.isKeyDown("d") || ctx.isKeyDown("right")) dx += 1;
+    if (dx === 0 && dz === 0) return;
+    const t = ctx.getTransform();
+    ctx.setTransform({
+        ...t,
+        position: [t.position[0] + dx * speed * dt, t.position[1], t.position[2] + dz * speed * dt],
+    });
+}
+)TS";
+
+constexpr std::string_view kTsconfig = R"JSON({
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@yunreal/sdk": ["@ENGINE@/sdk/ts/yunreal.d.ts"]
+    }
+  },
+  "include": ["scripts/**/*.ts"]
+}
+)JSON";
+
+// Game flow: title, pause, settings and ending screens come from --frontend-ui.
+constexpr std::string_view kPlayLuau = R"LUA(-- Game flow script of @NAME@. PlayGame.bat runs it with --play and --frontend-ui
+-- (title, save slots, pause, settings, ending). Movement is in scripts/main.ts; texts are in
+-- play.strings.json. Saving this file while the game runs reloads it.
+
+local function define(yr)
+    yr.define("movement", { -- the gameplay input context of the frontend
+        { name = "finish", bindings = { "key:f", "pad:x" } },
+    })
+end
+
+return {
+    init = function(state, yr)
+        define(yr)
+        state.done = false
+    end,
+    restored = function(state, yr)
+        define(yr)
+    end,
+    update = function(yr, batch, state, dt)
+        yr.hud("help", "WASD / arrows: move    F: finish    Esc: pause", 24, 24, 22, 1.0, 1.0, 1.0)
+        if not state.done and yr.pressed("finish") then
+            state.done = true
+            yr.call("game.ending", { id = "done" })
+        end
+    end,
+}
+)LUA";
+
+constexpr std::string_view kPlayStrings = R"JSON({
+  "fallback": "en",
+  "locales": {
+    "ko": {
+      "game.title": "@NAME@",
+      "game.subtitle": "",
+      "hud.objective": "@NAME@",
+      "ending.done.header": "끝",
+      "ending.done.summary": "@NAME@"
+    },
+    "en": {
+      "game.title": "@NAME@",
+      "game.subtitle": "",
+      "hud.objective": "@NAME@",
+      "ending.done.header": "The End",
+      "ending.done.summary": "@NAME@"
+    }
+  }
+}
+)JSON";
+
+constexpr std::string_view kAgentsMd = R"MD(# @NAME@ — YunReal 외부 게임 프로젝트
+
+이 폴더는 YunReal 엔진(`@ENGINE@`)과 분리된 게임 프로젝트입니다.
+엔진 소스는 수정하지 말고 이 폴더의 씬·머티리얼·스크립트만 편집하십시오.
+
+## 구성
+
+- `yunreal.project.json` — 프로젝트 매니페스트 (엔진 경로, 기본 씬, 해상도, RT-GI 기본값)
+- `scenes/main.yun.scene.json` — 기본 씬 (`schemas/yun.scene.schema.json` 준수)
+- `materials/*.yun.mat.json` — 머티리얼
+- `scripts/main.ts` — TypeScript 게임플레이 (`@yunreal/sdk`, WASD 이동)
+- `scripts/play.luau`, `play.strings.json` — 게임 흐름(타이틀·일시정지·엔딩)과 화면 문구
+- `assets/` — 임포트한 애셋(prefab 등)
+- `.claude/skills` — 엔진 스킬 폴더로 가는 링크(junction), `.mcp.json` — 엔진 MCP 설정
+
+## 실행
+
+이 폴더의 `PlayGame.bat`, `OpenEditor.bat`, `PackageGame.bat`(결과: `dist/@NAME@/`)를 더블클릭합니다.
+실행 옵션은 엔진의 `scripts/run.ps1`에만 있으므로 엔진을 갱신하면 이 프로젝트에도 반영됩니다.
+
+```powershell
+# 엔진 루트(@ENGINE@)에서
+powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -Launch play -Project <이 폴더>
+yunreal_player --project <이 폴더> --headless --frames 5
+```
+
+엔진 폴더를 옮겼다면 새 엔진 폴더에서 한 번 실행합니다.
+
+```powershell
+.\yunreal.cmd sync-project --engine . --project <이 폴더>
+```
+
+## 주의: 링크를 먼저 끊고 삭제
+
+`.claude/skills`는 엔진 폴더를 가리킵니다. 이 폴더를 재귀 삭제(`Remove-Item -Recurse`, `rm -rf`,
+`git clean -x`)하기 전에 `cmd /c rmdir .claude\skills`로 링크만 먼저 끊으십시오.
+
+## MCP (AI 에이전트 연동)
+
+이 폴더에서 AI 에이전트를 열면 `.mcp.json`의 `yunreal` 서버(엔진 `scripts/yunreal_mcp.bat`)가 연결됩니다.
+엔진 스킬의 `scripts/...` 경로는 엔진 루트 기준입니다(`@ENGINE@/scripts/...`).
+)MD";
+
+constexpr std::string_view kGitignore = "# build and package output\n"
+                                        "dist/\n"
+                                        "out/\n"
+                                        "build/\n"
+                                        "imgui.ini\n"
+                                        "# engine link and machine-local engine settings (yunreal sync-project)\n"
+                                        ".claude/skills\n"
+                                        ".mcp.json\n"
+                                        "yunreal.local.json\n";
+
+/// Marker line of the generated .bat files; `project sync` rewrites only files it generated.
+constexpr std::string_view kBatMarker = "rem yunreal-thin-wrapper";
+
+// The .bat files hold no paths and only ASCII: cmd reads them in the OEM code page. The engine root
+// comes from yunreal.project.json and every launch option from the engine's scripts/run.ps1.
+// @ACTION@ = play | editor | package.
+constexpr std::string_view kWrapperBat =
+    "@echo off\r\n"
+    "rem yunreal-thin-wrapper\r\n"
+    "setlocal\r\n"
+    "set \"YR_PROJECT=%~dp0.\"\r\n"
+    "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$ErrorActionPreference='Stop'; "
+    "$p=[IO.Path]::GetFullPath($env:YR_PROJECT); "
+    "$e=(Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $p 'yunreal.project.json') | ConvertFrom-Json).engine_root; "
+    "$r=Join-Path $e 'scripts\\run.ps1'; "
+    "if (-not (Test-Path -LiteralPath $r)) { Write-Host ('YunReal engine not found: ' + $e); "
+    "Write-Host 'If the engine moved, run in this folder: <new engine>\\yunreal.cmd sync-project --engine <new engine>'; exit 1 }; "
+    "& $r -Launch @ACTION@ -Project $p; exit $LASTEXITCODE\"\r\n";
+
+constexpr std::string_view kPauseOnError = "if not \"%errorlevel%\"==\"0\" pause\r\n";
+constexpr std::string_view kPauseAlways = "pause\r\n";
+
+} // namespace yr::cli::templates

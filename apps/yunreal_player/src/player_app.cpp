@@ -91,7 +91,8 @@ runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
                                            u32 height) {
     const std::filesystem::path ts_sdk = discover_ts_sdk_dir();
     if (ts_sdk.empty()) {
-        yr::log_warn("TypeScript SDK (sdk/ts/node_modules) not found; running with scripts disabled.");
+        yr::log_warn("TypeScript SDK (sdk/ts/node_modules) not found; running with scripts disabled. "
+                     "Run once: npm ci --prefix <engine>/sdk/ts");
     }
     runtime::RuntimeConfig cfg{};
     cfg.headless = headless;

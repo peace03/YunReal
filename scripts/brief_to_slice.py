@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Game brief -> first 3D vertical slice -> quality gate -> refine loop (item 222, Phase F2-b).
 
-  python -P scripts/brief_to_slice.py --brief game-brief.md --out <repo-relative slice dir>
+  python -P scripts/brief_to_slice.py --brief game-brief.md --out <slice dir in the repo or a game project>
          [--seed-defect] [--max-iter 3] [--gpu-budget-ms 6.0] [--exe <yunreal_player.exe>]
   python -P scripts/brief_to_slice.py --self-test
 
@@ -49,11 +49,13 @@ FP_SCRIPT = os.path.join(REPO, "samples", "upsilon", "scripts", "fp_interact.ts"
 class BuildSession(qg.Session):
     """Player MCP session started without a scene (the build writes the first scene file)."""
 
-    def __init__(self, exe, log_path, width=1280, height=720):
+    def __init__(self, exe, log_path, width=1280, height=720, project=None):
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         self.log_path = log_path
         self.log = open(log_path, "w", encoding="utf-8", errors="replace")
         cmd = [os.path.abspath(exe), "--mcp", "--width", str(width), "--height", str(height)]
+        if project:
+            cmd += ["--project", project]
         self.p = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
                                   text=True, encoding="utf-8", bufsize=1, env=qg.vk_env())
         self.i = 0
@@ -61,14 +63,25 @@ class BuildSession(qg.Session):
 
 
 def rel(path):
-    return os.path.relpath(os.path.abspath(path), REPO).replace("\\", "/")
+    return qg.player_path(path)
+
+
+def out_project(out_dir):
+    """None for a folder inside the repository, else the game project that holds it (required)."""
+    if not os.path.isabs(rel(out_dir)):
+        return None
+    root = qg.project_root(out_dir)
+    if not root:
+        raise RuntimeError("--out must be inside the engine repository or inside a game project "
+                           "(a folder with yunreal.project.json): " + os.path.abspath(out_dir))
+    return root
 
 
 def build_scene(plan, out_dir, exe, log_dir):
     scene_rel = f"{rel(out_dir)}/{plan['name']}.yun.scene.json"
     os.makedirs(os.path.join(out_dir, "scripts"), exist_ok=True)
     shutil.copyfile(FP_SCRIPT, os.path.join(out_dir, "scripts", "fp_interact.ts"))
-    s = BuildSession(exe, os.path.join(log_dir, "build_player.log"))
+    s = BuildSession(exe, os.path.join(log_dir, "build_player.log"), project=out_project(out_dir))
     try:
         s.call("scene.save", {"scene_path": scene_rel})
         s.call("scene.load", {"scene_path": scene_rel})
@@ -148,7 +161,12 @@ def save_fixes(scene_rel, ops, exe, log_dir):
 
 def brief_to_slice(brief_path, out_dir, exe, seed_defect=False, max_iter=3, gpu_budget_ms=6.0):
     t_all = time.perf_counter()
-    timings, rep = {}, {"brief": rel(brief_path)}
+    project = out_project(out_dir)  # refuses other folders before anything is written
+    brief = rel(brief_path)
+    inside = project and os.path.abspath(brief_path).startswith(project + os.sep)
+    if os.path.isabs(brief) and not inside:  # the report must not carry user folders
+        brief = os.path.basename(brief_path)
+    timings, rep = {}, {"brief": brief}
     log_dir = os.path.join(REPO, "build", "brief_slice", os.path.basename(os.path.normpath(out_dir)))
     shutil.rmtree(log_dir, ignore_errors=True)
     t = time.perf_counter()
@@ -199,7 +217,9 @@ def brief_to_slice(brief_path, out_dir, exe, seed_defect=False, max_iter=3, gpu_
     rep["timings"] = timings
     rep["pass"] = final["pass"]
     text = json.dumps(rep, indent=1, ensure_ascii=False)  # repo-relative paths only (no user folders)
-    for root in (json.dumps(REPO + os.sep)[1:-1], (REPO + "/").replace("\\", "/")):
+    bases = ([project] if project else []) + [REPO]
+    roots = [r for b in bases for r in (json.dumps(b + os.sep)[1:-1], (b + "/").replace("\\", "/"))]
+    for root in roots:
         text = text.replace(root, "")
     with open(os.path.join(out_dir, "report.json"), "w", encoding="utf-8") as f:
         f.write(text)
@@ -231,7 +251,7 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--brief")
-    ap.add_argument("--out", help="slice folder inside the repository (MCP allowed roots)")
+    ap.add_argument("--out", help="slice folder inside the repository or a game project (MCP allowed roots)")
     ap.add_argument("--exe", default=qg.DEFAULT_EXE)
     ap.add_argument("--seed-defect", action="store_true")
     ap.add_argument("--max-iter", type=int, default=3)

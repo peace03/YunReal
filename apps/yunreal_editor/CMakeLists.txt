@@ -46,6 +46,9 @@ target_link_libraries(yr_editor_core
 add_executable(yunreal_editor
     src/main.cpp
 )
+if(MSVC)
+    target_sources(yunreal_editor PRIVATE ${YR_UTF8_MANIFEST})
+endif()
 
 target_link_libraries(yunreal_editor
     PRIVATE

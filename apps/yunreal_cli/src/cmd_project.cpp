@@ -1,10 +1,14 @@
 #include "cmd_project.hpp"
 
+#include "cmd_project_links.hpp"
+#include "cmd_project_templates.hpp"
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <glaze/glaze.hpp>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -33,6 +37,14 @@ struct ProjectManifest {
     bool rt_gi_half_res = false;
 };
 
+struct SyncProjectReport {
+    bool ok = true;
+    std::string project_dir;
+    std::string engine_root;
+    std::vector<std::string> updated{};
+    std::vector<std::string> skipped{};
+};
+
 struct NewProjectReport {
     bool ok = true;
     std::string name;
@@ -47,226 +59,6 @@ namespace fs = std::filesystem;
 
 constexpr std::string_view kManifestName = "yunreal.project.json";
 constexpr std::string_view kEngineMarker = "shaders/rdg/default_pbr.yun.rdg.json";
-
-constexpr std::string_view kSceneJson = R"JSON({
-  "version": "1.0",
-  "settings": {
-    "fixed_dt": 0.016666667,
-    "seed": 42,
-    "render_graph": "shaders/rdg/default_pbr.yun.rdg.json",
-    "gravity": [0.0, -9.81, 0.0]
-  },
-  "entities": [
-    {
-      "id": "main_camera",
-      "name": "MainCamera",
-      "tags": ["camera", "listener"],
-      "components": {
-        "Transform": {
-          "position": [0.0, 4.0, 9.0],
-          "rotation_euler_deg": [-20.0, 0.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
-        },
-        "Camera": {
-          "fov_deg": 52.0,
-          "near_plane": 0.1,
-          "far_plane": 250.0,
-          "primary": true
-        },
-        "AudioListener": {
-          "active": true,
-          "master_volume": 1.0
-        }
-      }
-    },
-    {
-      "id": "sun_main",
-      "name": "SunLight",
-      "tags": ["lighting", "sun"],
-      "components": {
-        "Transform": {
-          "position": [0.0, 14.0, 0.0],
-          "rotation_euler_deg": [-48.0, 32.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
-        },
-        "DirectionalLight": {
-          "color": [1.0, 0.96, 0.9],
-          "intensity_lux": 95000.0,
-          "cast_shadows": true
-        }
-      }
-    },
-    {
-      "id": "sky_env",
-      "name": "SkyEnvironment",
-      "tags": ["environment", "postfx"],
-      "components": {
-        "SkyAtmosphere": {
-          "sun_intensity": 22.0,
-          "rayleigh_scattering": [0.0000058, 0.0000135, 0.0000331],
-          "mie_scattering": 0.000003996,
-          "mie_anisotropy": 0.8,
-          "planet_radius_km": 6360.0,
-          "atmosphere_height_km": 60.0,
-          "ozone_density": 1.0
-        },
-        "PostProcessVolume": {
-          "bloom_enabled": true,
-          "bloom_intensity": 0.12,
-          "bloom_threshold": 1.0,
-          "taa_enabled": true,
-          "exposure_ev": 0.0,
-          "volumetric_fog_enabled": false,
-          "fog_density": 0.014,
-          "fog_anisotropy": 0.62,
-          "gtao_radius": 1.2,
-          "gtao_intensity": 1.0
-        }
-      }
-    },
-    {
-      "id": "ground",
-      "name": "Ground",
-      "tags": ["static", "ground"],
-      "components": {
-        "Transform": {
-          "position": [0.0, -0.2, 0.0],
-          "rotation_euler_deg": [0.0, 0.0, 0.0],
-          "scale": [20.0, 0.4, 20.0]
-        },
-        "MeshRenderer": {
-          "mesh": "procedural://cube",
-          "material": "../materials/ground.yun.mat.json",
-          "cast_shadows": false,
-          "visible": true
-        }
-      }
-    },
-    {
-      "id": "hero_box",
-      "name": "HeroBox",
-      "tags": ["hero"],
-      "components": {
-        "Transform": {
-          "position": [0.0, 0.5, 0.0],
-          "rotation_euler_deg": [0.0, 25.0, 0.0],
-          "scale": [1.0, 1.0, 1.0]
-        },
-        "MeshRenderer": {
-          "mesh": "procedural://cube",
-          "material": "../materials/hero.yun.mat.json",
-          "cast_shadows": true,
-          "visible": true
-        },
-        "ScriptComponent": {
-          "module_path": "scripts/main.ts",
-          "props_json": "{\"speed\":4.0}",
-          "enabled": true
-        }
-      }
-    }
-  ]
-}
-)JSON";
-
-constexpr std::string_view kGroundMat = R"JSON({
-  "version": "1.0",
-  "shader": "pbr_forward",
-  "alpha_mode": "opaque",
-  "double_sided": false,
-  "scalars": { "metallic": 0.05, "roughness": 0.8 },
-  "vectors": { "base_color": [0.22, 0.25, 0.30, 1.0] }
-}
-)JSON";
-
-constexpr std::string_view kHeroMat = R"JSON({
-  "version": "1.0",
-  "shader": "pbr_forward",
-  "alpha_mode": "opaque",
-  "double_sided": false,
-  "scalars": { "metallic": 0.1, "roughness": 0.35 },
-  "vectors": { "base_color": [0.9, 0.35, 0.15, 1.0] }
-}
-)JSON";
-
-constexpr std::string_view kMainTs = R"TS(import type { ScriptContext } from "@yunreal/sdk";
-
-export interface MainProps {
-    speed?: number;
-}
-
-// WASD / arrow keys move hero_box on the XZ plane.
-export function onUpdate(ctx: ScriptContext<MainProps>, dt: number, props: MainProps): void {
-    const speed = typeof props?.speed === "number" ? props.speed : 4.0;
-    let dx = 0;
-    let dz = 0;
-    if (ctx.isKeyDown("w") || ctx.isKeyDown("up")) dz -= 1;
-    if (ctx.isKeyDown("s") || ctx.isKeyDown("down")) dz += 1;
-    if (ctx.isKeyDown("a") || ctx.isKeyDown("left")) dx -= 1;
-    if (ctx.isKeyDown("d") || ctx.isKeyDown("right")) dx += 1;
-    if (dx === 0 && dz === 0) return;
-    const t = ctx.getTransform();
-    ctx.setTransform({
-        ...t,
-        position: [t.position[0] + dx * speed * dt, t.position[1], t.position[2] + dz * speed * dt],
-    });
-}
-)TS";
-
-constexpr std::string_view kTsconfig = R"JSON({
-  "compilerOptions": {
-    "target": "ES2023",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "baseUrl": ".",
-    "paths": {
-      "@yunreal/sdk": ["@ENGINE@/sdk/ts/yunreal.d.ts"]
-    }
-  },
-  "include": ["scripts/**/*.ts"]
-}
-)JSON";
-
-constexpr std::string_view kAgentsMd = R"MD(# @NAME@ — YunReal 외부 게임 프로젝트
-
-이 폴더는 YunReal 엔진(`@ENGINE@`)과 분리된 게임 프로젝트입니다.
-엔진 소스는 수정하지 말고 이 폴더의 씬·머티리얼·스크립트만 편집하십시오.
-
-## 구성
-
-- `yunreal.project.json` — 프로젝트 매니페스트 (엔진 경로, 기본 씬, 해상도, RT-GI 기본값)
-- `scenes/main.yun.scene.json` — 기본 씬 (`schemas/yun.scene.schema.json` 준수)
-- `materials/*.yun.mat.json` — 머티리얼
-- `scripts/main.ts` — TypeScript 게임플레이 (`@yunreal/sdk`, WASD 이동)
-- `assets/` — 임포트한 애셋(prefab 등)
-
-## 실행 (엔진 루트에서)
-
-```powershell
-# 플레이어
-powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Project <이 폴더>
-# 에디터
-powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App editor -Project <이 폴더>
-# 헤드리스 검증
-yunreal_player --project <이 폴더> --headless --frames 5
-```
-
-## MCP (AI 에이전트 연동)
-
-`yunreal_player --project <이 폴더> --mcp` 로 JSON-RPC 2.0 MCP 서버를 띄웁니다.
-씬 로드·검사·셰이더 재컴파일·스크린샷·체크포인트/롤백·플레이테스트 도구를 사용할 수 있습니다.
-
-## 패키징 (엔진 루트에서)
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Project <이 폴더>
-```
-
-결과: `dist\@NAME@\@NAME@.exe` — 폴더째 복사해 더블클릭으로 실행합니다.
-)MD";
 
 [[nodiscard]] std::string to_utf8(const fs::path& p) {
     const auto u8 = p.generic_u8string();
@@ -337,83 +129,159 @@ int fail(std::string_view msg) {
     return 1;
 }
 
-constexpr std::string_view kOpenEditorBat =
-    "@echo off\r\n"
-    "setlocal\r\n"
-    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
-    "set \"PROJ=%~dp0\"\r\n"
-    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
-    "set \"PRESET=windows-msvc-release\"\r\n"
-    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_editor\\yunreal_editor.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
-    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App editor -Preset %PRESET% -Project \"%PROJ%\"\r\n"
-    "if errorlevel 1 pause\r\n";
+[[nodiscard]] std::string read_file(const fs::path& path) {
+    std::ifstream ifs(path, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+}
 
-constexpr std::string_view kPlayGameBat =
-    "@echo off\r\n"
-    "setlocal\r\n"
-    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
-    "set \"PROJ=%~dp0\"\r\n"
-    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
-    "set \"PRESET=windows-msvc-release\"\r\n"
-    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_player\\yunreal_player.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
-    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App player -Preset %PRESET% -Project \"%PROJ%\"\r\n"
-    "if errorlevel 1 pause\r\n";
+[[nodiscard]] std::string fill(std::string_view text, std::string_view name, std::string_view engine) {
+    return replace_all(replace_all(std::string(text), "@NAME@", name), "@ENGINE@", engine);
+}
 
-constexpr std::string_view kPackageGameBat =
-    "@echo off\r\n"
-    "setlocal\r\n"
-    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
-    "set \"PROJ=%~dp0\"\r\n"
-    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
-    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\package.ps1\" -Project \"%PROJ%\"\r\n"
-    "pause\r\n";
+[[nodiscard]] std::string wrapper_bat(std::string_view action, std::string_view ending) {
+    return replace_all(std::string(templates::kWrapperBat), "@ACTION@", action) + std::string(ending);
+}
 
-} // namespace
+struct Bat {
+    const char* file;
+    const char* action;
+    std::string_view ending;
+};
 
-int handle_project(std::span<std::string_view> args) {
-    constexpr std::string_view kUsage =
-        "usage: yunreal_cli project new <dir> [--name <name>] [--engine-root <path>]";
-    if (args.empty() || args[0] != "new") {
-        return fail(kUsage);
+constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
+                         {"PlayGame.bat", "play", templates::kPauseOnError},
+                         {"PackageGame.bat", "package", templates::kPauseAlways}};
+
+/// Files this command wrote: the current wrapper, or the pre-wrapper template with the engine path
+/// in `set "ENGINE=..."`. Anything a project wrote itself is left alone.
+[[nodiscard]] bool is_generated_bat(const std::string& text) {
+    if (text.find(templates::kBatMarker) != std::string::npos) return true;
+    return text.find("set \"ENGINE=") != std::string::npos && text.find("-Project \"%PROJ%\"") != std::string::npos &&
+           text.find("engine_root") == std::string::npos;
+}
+
+/// Adds or replaces mcpServers.yunreal in .mcp.json, keeping other servers.
+[[nodiscard]] bool write_mcp_json(const fs::path& path, const std::string& wrapper_win) {
+    glz::generic doc{};
+    std::error_code ec;
+    if (fs::is_regular_file(path, ec)) {
+        const std::string text = read_file(path);
+        if (glz::read_json(doc, text) || !doc.is_object()) return false;
     }
-    std::string dir_arg;
-    std::string name_arg;
-    std::string engine_arg;
-    for (size_t i = 1; i < args.size(); ++i) {
-        const auto a = args[i];
-        if (a == "--name" || a == "--engine-root") {
-            if (i + 1 >= args.size()) {
-                return fail(std::string(a) + " requires a value.");
+    glz::generic server{};
+    server["command"] = "cmd";
+    server["args"] = glz::generic::array_t{glz::generic("/c"), glz::generic(wrapper_win)};
+    doc["mcpServers"]["yunreal"] = server;
+    std::string out;
+    if (glz::write<glz::opts{.prettify = true}>(doc, out)) return false;
+    out.push_back('\n');
+    return write_file(path, out);
+}
+
+[[nodiscard]] std::string to_windows(std::string path) {
+    std::replace(path.begin(), path.end(), '/', '\\');
+    return path;
+}
+
+/// Points everything that depends on the engine location at `engine_root`: bats, .mcp.json, the
+/// .claude/skills junction and .gitignore. `report` lists what changed and what was left alone.
+[[nodiscard]] bool apply_engine_links(const fs::path& dir, const fs::path& engine_root,
+                                      SyncProjectReport& report) {
+    std::error_code ec;
+    bool ok = true;
+    for (const Bat& bat : kBats) {
+        const fs::path path = dir / bat.file;
+        const std::string wanted = wrapper_bat(bat.action, bat.ending);
+        if (fs::exists(path, ec)) {
+            const std::string current = read_file(path);
+            if (current == wanted) continue;
+            if (!is_generated_bat(current)) {
+                report.skipped.push_back(std::string(bat.file) + " (not generated by yunreal; left as is)");
+                continue;
             }
-            (a == "--name" ? name_arg : engine_arg) = std::string(args[++i]);
-        } else if (!a.starts_with("--") && dir_arg.empty()) {
-            dir_arg = std::string(a);
+        }
+        ok = write_file(path, wanted) && ok;
+        report.updated.emplace_back(bat.file);
+    }
+
+    const std::string wrapper = to_windows(to_utf8(engine_root / "scripts" / "yunreal_mcp.bat"));
+    if (write_mcp_json(dir / ".mcp.json", wrapper)) {
+        report.updated.emplace_back(".mcp.json");
+    } else {
+        report.skipped.emplace_back(".mcp.json (not a JSON object; left as is)");
+    }
+
+    const fs::path skills = dir / ".claude" / "skills";
+    const fs::path target = engine_root / ".claude" / "skills";
+    if (is_link(skills)) {
+        ok = remove_link(skills) && ok;
+    }
+    if (fs::exists(skills, ec)) {
+        report.skipped.emplace_back(".claude/skills (a real folder; left as is)");
+    } else if (!fs::is_directory(target, ec)) {
+        report.skipped.emplace_back(".claude/skills (the engine has no skills folder)");
+    } else {
+        fs::create_directories(skills.parent_path(), ec);
+        if (create_junction(skills, target)) {
+            report.updated.emplace_back(".claude/skills");
         } else {
-            return fail("unknown argument for project new: " + std::string(a));
+            report.skipped.emplace_back(".claude/skills (junction could not be created)");
         }
     }
-    if (dir_arg.empty()) {
-        return fail(kUsage);
-    }
 
-    std::error_code ec;
-    // argv is in the ANSI code page on Windows, so use the narrow path constructor.
-    const fs::path dir = fs::absolute(fs::path(dir_arg), ec).lexically_normal();
-    if (ec) {
-        return fail("cannot resolve project directory: " + dir_arg);
+    const fs::path ignore_path = dir / ".gitignore";
+    std::string ignore = fs::exists(ignore_path, ec) ? read_file(ignore_path) : std::string{};
+    if (ignore.empty()) {
+        ok = write_file(ignore_path, templates::kGitignore) && ok;
+        report.updated.emplace_back(".gitignore");
+    } else {
+        bool changed = false;
+        for (const char* line : {"dist/", ".claude/skills", ".mcp.json"}) {
+            if (("\n" + replace_all(ignore, "\r", "") + "\n").find("\n" + std::string(line) + "\n") ==
+                std::string::npos) {
+                if (!ignore.ends_with('\n')) ignore.push_back('\n');
+                ignore += std::string(line) + "\n";
+                changed = true;
+            }
+        }
+        if (changed) {
+            ok = write_file(ignore_path, ignore) && ok;
+            report.updated.emplace_back(".gitignore");
+        }
     }
+    return ok;
+}
+
+[[nodiscard]] fs::path resolve_engine_root(const std::string& engine_arg) {
+    std::error_code ec;
+    fs::path root = engine_arg.empty() ? find_engine_root() : fs::path(engine_arg);
+    if (root.empty()) return {};
+    root = fs::absolute(root, ec).lexically_normal();
+    if (!root.has_filename()) root = root.parent_path(); // trailing separator
+    return is_engine_root(root) ? root : fs::path{};
+}
+
+template <typename T>
+int print_report(const T& report) {
+    std::string out;
+    (void)glz::write_json(report, out);
+    std::cout << out << '\n';
+    return 0;
+}
+
+int new_project(const fs::path& dir, const std::string& name_arg, const std::string& engine_arg) {
+    std::error_code ec;
     const fs::path manifest_path = dir / std::string(kManifestName);
     if (fs::exists(manifest_path, ec)) {
         return fail("project already exists (refusing to overwrite): " + to_utf8(manifest_path));
     }
-
     if (fs::is_directory(dir, ec) && !fs::is_empty(dir, ec)) {
         return fail("target directory is not empty: " + to_utf8(dir));
     }
 
     std::string name = name_arg;
     if (name_arg.empty()) {
-        for (const char c : dir.filename().string()) {
+        for (const char c : to_utf8(dir.filename())) {
             if (is_safe_char(c)) {
                 name.push_back(c);
             }
@@ -425,18 +293,12 @@ int handle_project(std::span<std::string_view> args) {
         return fail("--name must match [A-Za-z0-9_-]+: " + name);
     }
 
-    fs::path engine_root = engine_arg.empty() ? find_engine_root() : fs::path(engine_arg);
+    const fs::path engine_root = resolve_engine_root(engine_arg);
     if (engine_root.empty()) {
-        return fail("engine root not found; pass --engine-root <path>.");
-    }
-    engine_root = fs::absolute(engine_root, ec).lexically_normal();
-    if (!is_engine_root(engine_root)) {
-        return fail("not a YunReal engine root (missing " + std::string(kEngineMarker) +
-                    "): " + to_utf8(engine_root));
+        return fail("engine root not found (missing " + std::string(kEngineMarker) +
+                    "); pass --engine-root <path>.");
     }
     const std::string engine_utf8 = to_utf8(engine_root);
-    std::string engine_win = engine_utf8;
-    std::replace(engine_win.begin(), engine_win.end(), '/', '\\');
 
     ProjectManifest manifest{.name = name, .engine_root = engine_utf8};
     std::string manifest_json;
@@ -445,67 +307,127 @@ int handle_project(std::span<std::string_view> args) {
     }
     manifest_json.push_back('\n');
 
-    const bool ok =
-        write_file(manifest_path, manifest_json) &&
-        write_file(dir / "scenes/main.yun.scene.json", kSceneJson) &&
-        write_file(dir / "materials/ground.yun.mat.json", kGroundMat) &&
-        write_file(dir / "materials/hero.yun.mat.json", kHeroMat) &&
-        write_file(dir / "scripts/main.ts", kMainTs) &&
-        write_file(dir / "tsconfig.json",
-                   replace_all(std::string(kTsconfig), "@ENGINE@", engine_utf8)) &&
-        write_file(dir / "AGENTS.md",
-                   replace_all(replace_all(std::string(kAgentsMd), "@NAME@", name), "@ENGINE@",
-                               engine_utf8)) &&
-        write_file(dir / "OpenEditor.bat",
-                   replace_all(std::string(kOpenEditorBat), "@ENGINE_WIN@", engine_win)) &&
-        write_file(dir / "PlayGame.bat",
-                   replace_all(std::string(kPlayGameBat), "@ENGINE_WIN@", engine_win)) &&
-        write_file(dir / "PackageGame.bat",
-                   replace_all(std::string(kPackageGameBat), "@ENGINE_WIN@", engine_win));
+    bool ok = write_file(manifest_path, manifest_json) &&
+              write_file(dir / "scenes/main.yun.scene.json", templates::kSceneJson) &&
+              write_file(dir / "materials/ground.yun.mat.json", templates::kGroundMat) &&
+              write_file(dir / "materials/hero.yun.mat.json", templates::kHeroMat) &&
+              write_file(dir / "scripts/main.ts", templates::kMainTs) &&
+              write_file(dir / "scripts/play.luau", fill(templates::kPlayLuau, name, engine_utf8)) &&
+              write_file(dir / "scripts/play.strings.json", fill(templates::kPlayStrings, name, engine_utf8)) &&
+              write_file(dir / "tsconfig.json", fill(templates::kTsconfig, name, engine_utf8)) &&
+              write_file(dir / "AGENTS.md", fill(templates::kAgentsMd, name, engine_utf8)) &&
+              write_file(dir / "CLAUDE.md", "@AGENTS.md\n");
     fs::create_directories(dir / "assets", ec);
-    if (!ok || ec) {
+    SyncProjectReport links{};
+    ok = ok && !ec && apply_engine_links(dir, engine_root, links);
+    if (!ok) {
         return fail("failed to write project files under " + to_utf8(dir));
     }
+    for (const std::string& skipped : links.skipped) std::cerr << "Warning: skipped " << skipped << '\n';
+    if (!fs::is_regular_file(engine_root / "sdk/ts/node_modules/@esbuild/win32-x64/esbuild.exe", ec)) {
+        std::cerr << "Warning: sdk/ts/node_modules is missing, TypeScript gameplay (scripts/main.ts) will not run. "
+                     "Run once: npm ci --prefix \""
+                  << to_utf8(engine_root / "sdk/ts") << "\"\n";
+    }
 
-    const NewProjectReport report{.name = name,
-                                  .project_dir = to_utf8(dir),
-                                  .manifest = to_utf8(manifest_path),
-                                  .default_scene = manifest.default_scene};
-    std::string out;
-    (void)glz::write_json(report, out);
-    std::cout << out << '\n';
-    return 0;
+    return print_report(NewProjectReport{.name = name,
+                                         .project_dir = to_utf8(dir),
+                                         .manifest = to_utf8(manifest_path),
+                                         .default_scene = manifest.default_scene});
 }
 
-constexpr std::string_view kOpenEditorBat =
-    "@echo off\r\n"
-    "setlocal\r\n"
-    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
-    "set \"PROJ=%~dp0\"\r\n"
-    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
-    "set \"PRESET=windows-msvc-release\"\r\n"
-    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_editor\\yunreal_editor.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
-    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App editor -Preset %PRESET% -Project \"%PROJ%\"\r\n"
-    "if errorlevel 1 pause\r\n";
+/// Reconnects an existing project (moved engine, or made with the older template).
+int sync_project(const fs::path& dir, const std::string& engine_arg) {
+    std::error_code ec;
+    const fs::path manifest_path = dir / std::string(kManifestName);
+    std::string manifest = read_file(manifest_path);
+    glz::generic doc{};
+    if (manifest.empty() || glz::read_json(doc, manifest) || !doc.is_object() || !doc.contains("engine_root") ||
+        !doc["engine_root"].is_string()) {
+        return fail("no yunreal.project.json with engine_root: " + to_utf8(manifest_path));
+    }
+    const std::string old_root = doc["engine_root"].get<std::string>();
+    if (old_root == ".") {
+        return fail("this is a packaged game, not a project: " + to_utf8(dir));
+    }
+    const fs::path engine_root = resolve_engine_root(engine_arg);
+    if (engine_root.empty()) {
+        return fail("not a YunReal engine root; pass --engine-root <path>.");
+    }
+    const std::string new_root = to_utf8(engine_root);
+    SyncProjectReport report{.project_dir = to_utf8(dir), .engine_root = new_root};
 
-constexpr std::string_view kPlayGameBat =
-    "@echo off\r\n"
-    "setlocal\r\n"
-    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
-    "set \"PROJ=%~dp0\"\r\n"
-    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
-    "set \"PRESET=windows-msvc-release\"\r\n"
-    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_player\\yunreal_player.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
-    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App player -Preset %PRESET% -Project \"%PROJ%\"\r\n"
-    "if errorlevel 1 pause\r\n";
+    bool ok = true;
+    if (old_root != new_root && !old_root.empty()) {
+        std::string old_json, new_json;
+        (void)glz::write_json(old_root, old_json);
+        (void)glz::write_json(new_root, new_json);
+        // Manifest: only the engine_root string. Other files: both slash styles of the old path.
+        manifest = replace_all(manifest, old_json, new_json);
+        ok = write_file(manifest_path, manifest);
+        report.updated.emplace_back(kManifestName);
+        for (const char* rel : {"tsconfig.json", "AGENTS.md"}) {
+            const std::string text = read_file(dir / rel);
+            const std::string next =
+                replace_all(replace_all(text, old_root, new_root), to_windows(old_root), to_windows(new_root));
+            if (next != text) {
+                ok = write_file(dir / rel, next) && ok;
+                report.updated.emplace_back(rel);
+            }
+        }
+    }
+    if (!apply_engine_links(dir, engine_root, report) || !ok) {
+        return fail("failed to update project files under " + to_utf8(dir));
+    }
+    return print_report(report);
+}
 
-constexpr std::string_view kPackageGameBat =
-    "@echo off\r\n"
-    "setlocal\r\n"
-    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
-    "set \"PROJ=%~dp0\"\r\n"
-    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
-    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\package.ps1\" -Project \"%PROJ%\"\r\n"
-    "pause\r\n";
+} // namespace
+
+int handle_project(std::span<std::string_view> args) {
+    constexpr std::string_view kUsage =
+        "usage: yunreal_cli project new <dir> [--name <name>] [--engine-root <path>]\n"
+        "       yunreal_cli project sync <dir> [--engine-root <path>]\n"
+        "       yunreal_cli project unlink <dir>";
+    if (args.empty() || (args[0] != "new" && args[0] != "sync" && args[0] != "unlink")) {
+        return fail(kUsage);
+    }
+    const std::string_view command = args[0];
+    std::string dir_arg;
+    std::string name_arg;
+    std::string engine_arg;
+    for (size_t i = 1; i < args.size(); ++i) {
+        const auto a = args[i];
+        if ((a == "--name" && command == "new") || (a == "--engine-root" && command != "unlink")) {
+            if (i + 1 >= args.size()) {
+                return fail(std::string(a) + " requires a value.");
+            }
+            (a == "--name" ? name_arg : engine_arg) = std::string(args[++i]);
+        } else if (!a.starts_with("--") && dir_arg.empty()) {
+            dir_arg = std::string(a);
+        } else {
+            return fail("unknown argument for project " + std::string(command) + ": " + std::string(a));
+        }
+    }
+    if (dir_arg.empty()) {
+        return fail(kUsage);
+    }
+
+    std::error_code ec;
+    // The process code page is UTF-8 (cmake/yr_utf8.manifest), so argv converts with the narrow path constructor.
+    fs::path dir = fs::absolute(fs::path(dir_arg), ec).lexically_normal();
+    if (ec) {
+        return fail("cannot resolve project directory: " + dir_arg);
+    }
+    if (!dir.has_filename()) dir = dir.parent_path();
+    if (command == "new") return new_project(dir, name_arg, engine_arg);
+    if (command == "sync") return sync_project(dir, engine_arg);
+    const fs::path skills = dir / ".claude" / "skills";
+    if (is_link(skills) && !remove_link(skills)) {
+        return fail("cannot remove the link " + to_utf8(skills));
+    }
+    SyncProjectReport report{.project_dir = to_utf8(dir)};
+    return print_report(report);
+}
 
 } // namespace yr::cli

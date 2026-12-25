@@ -51,6 +51,19 @@ constexpr std::string_view kPlayContext = "movement";
     }
 }
 
+/// Engine defaults are the sample game's texts; an external project shows its own name instead.
+[[nodiscard]] ui::StringTable default_strings(const PlayerOptions& opts) {
+    ui::StringTable table = ui::make_default_frontend_strings();
+    if (opts.project_dir.empty() || opts.project_name.empty()) return table;
+    for (const char* locale : {"ko", "en", "ja", "de"}) {
+        for (const char* key : {"game.title", "game.scene_label"}) table.set(locale, key, opts.project_name);
+        for (const char* key : {"game.subtitle", "hud.objective", "hud.subtitle_sample", "loading.tip", "ending.summary"}) {
+            table.set(locale, key, "");
+        }
+    }
+    return table;
+}
+
 /// The game's own texts next to the script ("play.luau" -> "play.strings.json"); optional.
 void merge_game_strings(const std::string& script, ui::StringTable& table) {
     if (script.empty()) return;
@@ -187,7 +200,7 @@ struct FlowSession::Impl {
             text << in.rdbuf();
             ui::StringTable own;
             if (auto r = own.load_json(text.str()); !r) return std::unexpected(r.error());
-            auto table = std::make_shared<ui::StringTable>(ui::make_default_frontend_strings());
+            auto table = std::make_shared<ui::StringTable>(default_strings(host.opts));
             table->merge(own);
             return hot_reload::Commit([this, table]() -> Result<void> {
                 ui->load_string_table(*table);
@@ -205,7 +218,7 @@ struct FlowSession::Impl {
                                      .initial_locale = "ko"}); !r) {
             return r;
         }
-        ui::StringTable strings = ui::make_default_frontend_strings();
+        ui::StringTable strings = default_strings(host.opts);
         merge_game_strings(host.opts.play_script, strings);
         ui->load_string_table(strings);
 

@@ -5,7 +5,7 @@
 
 namespace yr::cli {
 
-/// `yunreal_cli project new <dir> [--name <name>] [--engine-root <path>]`; returns a process exit code.
+/// `yunreal_cli project new | sync | unlink <dir>`; returns a process exit code.
 int handle_project(std::span<std::string_view> args);
 
 } // namespace yr::cli

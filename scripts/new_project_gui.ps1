@@ -1,9 +1,16 @@
 ﻿# YunReal 새 게임 프로젝트 생성 GUI (NewProject.bat에서 실행)
+# -NoUi: 창·메시지 상자 없이 같은 생성·에디터 실행 경로를 탄다(자동 시험용). 오류는 stderr, 종료 코드 1.
+#   new_project_gui.ps1 -NoUi -Name MyGame -Parent C:\games [-OpenEditor] [-EditorArgs "--headless --frames 2"]
+param(
+    [switch]$NoUi,
+    [string]$Name = "",
+    [string]$Parent = "",
+    [switch]$OpenEditor,
+    [string]$EditorArgs = ""
+)
 $ErrorActionPreference = "Stop"
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-[System.Windows.Forms.Application]::EnableVisualStyles()
-
+# yunreal_cli 의 출력(한글 경로 포함)은 UTF-8 이다.
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 $EngineRoot = Split-Path -Parent $PSScriptRoot
 $DefaultParent = Split-Path -Parent $EngineRoot
 if (-not $DefaultParent) { $DefaultParent = "C:\Project" }
@@ -18,6 +25,63 @@ function Find-YunRealCli([string]$Root) {
     }
     return $null
 }
+
+# 생성에 성공하면 CLI 출력(경고 줄 포함)을 돌려주고, 실패하면 throw.
+function New-YunRealProject([string]$ProjectName, [string]$TargetDir) {
+    if (-not $ProjectName -or $ProjectName -notmatch '^[A-Za-z0-9_-]+$') {
+        throw "프로젝트 이름은 영문·숫자·밑줄(_)·하이픈(-)만 사용할 수 있습니다."
+    }
+    $cli = Find-YunRealCli $EngineRoot
+    if (-not $cli) { throw "yunreal_cli.exe를 찾을 수 없습니다. 먼저 엔진을 빌드해 주세요." }
+    # "Stop" 에서 2>&1 은 CLI 의 경고 한 줄(stderr)도 종료 오류로 만든다.
+    $ErrorActionPreference = "Continue"
+    $output = @(& $cli project new $TargetDir --name $ProjectName --engine-root $EngineRoot 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) { throw "프로젝트 생성에 실패했습니다:`n$($output -join "`n")" }
+    return $output
+}
+
+# 에디터를 bat·셸 연결·콘솔 창 없이 직접 시작한다. 실행 옵션은 run.ps1 이 정한다(-PrintCommand).
+# $WaitMs 안에 0 이 아닌 코드로 끝나면 throw: 조용히 안 열리는 대신 이유를 알린다.
+function Start-YunRealEditor([string]$TargetDir, [string[]]$MoreArgs, [int]$WaitMs) {
+    $ErrorActionPreference = "Continue"
+    $printArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "run.ps1"),
+        "-Launch", "editor", "-Project", $TargetDir, "-PrintCommand") + $MoreArgs
+    $lines = @(& powershell @printArgs 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) { throw ($lines -join "`n") }
+    $command = $lines[-1] | ConvertFrom-Json
+    $ErrorActionPreference = "Stop"
+    . (Join-Path $PSScriptRoot "vulkan_env.ps1")
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $command.exe
+    $psi.Arguments = ($command.args | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $psi.WorkingDirectory = $EngineRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true   # 콘솔만 숨긴다. 에디터 창은 뜬다.
+    $process = [System.Diagnostics.Process]::Start($psi)
+    if ($process.WaitForExit($WaitMs) -and $process.ExitCode -ne 0) {
+        throw "에디터가 바로 종료됐습니다(코드 $($process.ExitCode)). 프로젝트 폴더의 OpenEditor.bat 을 실행하면 오류 내용이 보입니다."
+    }
+}
+
+if ($NoUi) {
+    try {
+        if (-not $Parent) { $Parent = $DefaultParent }
+        $targetDir = Join-Path $Parent $Name
+        New-YunRealProject $Name $targetDir
+        if ($OpenEditor) {
+            Start-YunRealEditor $targetDir @($EditorArgs -split ' ' | Where-Object { $_ }) -1
+            "editor ok"
+        }
+        exit 0
+    } catch {
+        [Console]::Error.WriteLine("$_")
+        exit 1
+    }
+}
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "YunReal - 새 게임 프로젝트 만들기"
@@ -113,48 +177,42 @@ $btnCancel.Add_Click({ $form.Close() })
 $btnCreate.Add_Click({
     $name = $txtName.Text.Trim()
     $parent = $txtLoc.Text.Trim()
-    if (-not $name -or $name -notmatch '^[A-Za-z0-9_-]+$') {
-        [System.Windows.Forms.MessageBox]::Show(
-            "프로젝트 이름은 영문·숫자·밑줄(_)·하이픈(-)만 사용할 수 있습니다.",
-            "입력 오류", "OK", "Warning"
-        ) | Out-Null
-        return
-    }
     if (-not $parent) {
         [System.Windows.Forms.MessageBox]::Show("저장 위치를 입력하세요.", "입력 오류", "OK", "Warning") | Out-Null
         return
     }
-    $cli = Find-YunRealCli $EngineRoot
-    if (-not $cli) {
-        [System.Windows.Forms.MessageBox]::Show(
-            "yunreal_cli.exe를 찾을 수 없습니다. 먼저 엔진을 빌드해 주세요.",
-            "빌드 필요", "OK", "Error"
-        ) | Out-Null
-        return
-    }
-
     $targetDir = Join-Path $parent $name
-    $output = & $cli project new $targetDir --name $name --engine-root $EngineRoot 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        [System.Windows.Forms.MessageBox]::Show(
-            "프로젝트 생성에 실패했습니다:`n$($output -join "`n")",
-            "생성 실패", "OK", "Error"
-        ) | Out-Null
+    try {
+        $output = @(New-YunRealProject $name $targetDir)
+    } catch {
+        [System.Windows.Forms.MessageBox]::Show("$_", "생성 실패", "OK", "Error") | Out-Null
         return
     }
-
-    $openEditor = $chkOpen.Checked
-    $editorBat = Join-Path $targetDir "OpenEditor.bat"
+    $warnings = @($output | Where-Object { $_ -match '^Warning: ' })
+    if ($warnings) {
+        [System.Windows.Forms.MessageBox]::Show(($warnings -join "`n"), "확인 필요", "OK", "Warning") | Out-Null
+    }
+    $script:createdDir = $targetDir
+    $script:openAfter = $chkOpen.Checked
     $form.Close()
+})
 
-    if ($openEditor -and (Test-Path $editorBat)) {
-        Start-Process -FilePath $editorBat -WorkingDirectory $targetDir
+$script:createdDir = ""
+$script:openAfter = $false
+[void]$form.ShowDialog()
+
+# 에디터는 폼이 닫힌 뒤(클릭 처리기 밖)에서 시작한다.
+if ($script:createdDir) {
+    if ($script:openAfter) {
+        try {
+            Start-YunRealEditor $script:createdDir @() 8000
+        } catch {
+            [System.Windows.Forms.MessageBox]::Show("$_", "에디터 실행 실패", "OK", "Error") | Out-Null
+        }
     } else {
         [System.Windows.Forms.MessageBox]::Show(
-            "프로젝트가 생성되었습니다:`n$targetDir`n`n폴더 안의 OpenEditor.bat을 더블클릭하면 에디터가 열립니다.",
+            "프로젝트가 생성되었습니다:`n$($script:createdDir)`n`n폴더 안의 OpenEditor.bat을 더블클릭하면 에디터가 열립니다.",
             "생성 완료", "OK", "Information"
         ) | Out-Null
     }
-})
-
-[void]$form.ShowDialog()
+}

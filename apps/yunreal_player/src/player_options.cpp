@@ -29,6 +29,8 @@ struct ProjectManifest {
     u32 height = 720;
     bool rt_gi = false;
     bool rt_gi_half_res = false;
+    std::string play_script; ///< packaged games (scripts/package.ps1): --play, relative to the project
+    bool frontend_ui = false;
 };
 
 namespace {
@@ -483,6 +485,13 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
             }
             opts.scene_path = path_to_utf8(*scene);
         }
+        if (opts.play_script.empty() && !manifest->play_script.empty()) {
+            const std::array<std::filesystem::path, 1> roots{project_dir};
+            auto script = validate_path_within_roots(path_from_utf8(manifest->play_script), roots, project_dir);
+            if (!script) return std::unexpected(script.error());
+            opts.play_script = path_to_utf8(*script);
+        }
+        opts.frontend_ui = opts.frontend_ui || manifest->frontend_ui;
         if (!width_set) opts.width = std::clamp<u32>(manifest->width, 16u, 16384u);
         if (!height_set) opts.height = std::clamp<u32>(manifest->height, 16u, 16384u);
         if (!rt_gi_set) {

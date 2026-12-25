@@ -17,6 +17,9 @@ if(WIN32)
 
     # Out-of-process handler: Crashpad's handler, then it turns the new minidumps into scrubbed bundles.
     add_executable(yr_crash_handler WIN32 src/handler_main.cpp)
+    if(MSVC)
+        target_sources(yr_crash_handler PRIVATE ${YR_UTF8_MANIFEST})
+    endif()
     target_include_directories(yr_crash_handler SYSTEM PRIVATE ${_yr_crashpad_inc})
     target_link_libraries(yr_crash_handler PRIVATE yr::crash crashpad_handler_lib crashpad_tools yr_compiler_options)
     # Fallback for developer builds; a packaged game ships the handler next to its exe.

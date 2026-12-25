@@ -502,9 +502,32 @@ def _write_json(path, obj):
             json.dump(obj, f, indent=1)
 
 
+def cmd_sync_project(a):
+    """Reconnect external game projects to this (or --engine) engine folder via `yunreal_cli project`."""
+    engine = os.path.abspath(a.engine or REPO)
+    clis = [os.path.join(root, "build", preset, "apps", "yunreal_cli", "yunreal_cli.exe")
+            for root in (engine, REPO) for preset in ("windows-msvc-release", "windows-msvc-debug")]
+    cli = next((c for c in clis if os.path.isfile(c)), None)
+    if not cli:
+        print(f"yunreal_cli.exe not found; build the engine first: {engine}", file=sys.stderr)
+        return 2
+    code = 0
+    for project in a.project or [os.getcwd()]:
+        cmd = [cli, "project", "unlink" if a.unlink else "sync", os.path.abspath(project)]
+        if not a.unlink:
+            cmd += ["--engine-root", engine]
+        code = subprocess.call(cmd) or code
+    return code
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="yunreal", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sp = sub.add_parser("sync-project", help="reconnect a game project after the engine moved or an old template")
+    sp.add_argument("--engine", help="engine folder (default: the one this command is in)")
+    sp.add_argument("--project", action="append", help="project folder (repeatable; default: current folder)")
+    sp.add_argument("--unlink", action="store_true", help="only remove the .claude/skills link (before deleting a project)")
+    sp.set_defaults(func=cmd_sync_project)
     s = sub.add_parser("setup", help="download / verify / clean on-demand model packs")
     s.add_argument("--packs", help="comma list: tts or pack:tts")
     s.add_argument("--list", action="store_true")
@@ -520,7 +543,7 @@ def main(argv=None):
     s.add_argument("--self-test", action="store_true", help="offline tests (local HTTP server, temp cache)")
     a = ap.parse_args(argv)
     try:
-        return cmd_setup(a)
+        return getattr(a, "func", cmd_setup)(a)
     except SetupError as e:
         print(str(e), file=sys.stderr)
         return e.code

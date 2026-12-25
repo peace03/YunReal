@@ -28,7 +28,8 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
    - 한 화면을 넘기지 않는다. 두 문단이 필요하면 브리프가 아니라 설계 문서다.
    - `## Build hints`의 `- key: value` 줄은 빌더가 읽는다: `archetype`(interior/exterior), `zones`(2~4), `objectives`(door, valve, collect, drawer, terminal 중 쉼표 목록, 구역 순서대로 반복), `mood`(자유 문장: night·fog·rain·sunset·dark·warm·neon…), `palette`(위 단어), `seed`(정수). 비우면 본문 낱말에서 추정하고 보고서 `guessed`에 남긴다.
 3. **빌드 + 판정 + 루프**(릴리스 플레이어 필요, `yunreal-perf` 함정 참고):
-   `. .\scripts\vulkan_env.ps1; python -P scripts/brief_to_slice.py --brief <brief.md> --out <저장소 안 슬라이스 폴더> [--seed-defect]`
+   `. .\scripts\vulkan_env.ps1; python -P scripts/brief_to_slice.py --brief <brief.md> --out <슬라이스 폴더> [--seed-defect]`
+   - `--out`은 저장소 안 폴더, 또는 `yunreal.project.json`이 있는 외부 게임 프로젝트 안 폴더다. 프로젝트 세션에서는 이 명령을 엔진 루트에서 실행하고 `--out <프로젝트 폴더>/slices/<이름>`처럼 절대 경로를 준다. 그 밖의 폴더는 거부한다.
    - 장면 파일은 엔진만 쓴다(`scene.save` → `scene.load` → `material.write` → `scene.patch` → `scene.save`). 손으로 장면 JSON을 쓰지 않는다.
    - 걷기 점검(`sim.step` + `autoWalkSec`) → 게이트 설정 `<out>/gate.json` 자동 작성(구역 카메라 → 목표 시야선, 첫·끝 구역 캡처) → `scripts/quality_gate.py` → 실패면 `scripts/refine_loop.py`, 채택한 보정은 장면에 저장.
    - `--seed-defect`는 목표 물체 콜라이더 제거 + 마지막 시야선 가림 상자를 넣어 루프가 이 슬라이스에서 실제로 고치는지 따로 보인다(저장하지 않음).

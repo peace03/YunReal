@@ -187,6 +187,7 @@ int run_windowed(const CliOptions& opts) {
     auto* sdl_win = static_cast<SDL_Window*>(window->native_handle());
     const SDL_WindowID my_win_id = sdl_win ? SDL_GetWindowID(sdl_win) : 0;
     bool running = true;
+    int exit_code = 0; // a failed frame must not look like the user closing the window
     auto last_time = std::chrono::steady_clock::now();
 
     while (running) {
@@ -228,6 +229,7 @@ int run_windowed(const CliOptions& opts) {
 
         yr::rhi::IRhiDevice* device = editor.runtime().rhi_device();
         if (!device) {
+            exit_code = 1;
             break;
         }
         auto swap_tex = device->begin_swapchain_frame();
@@ -241,6 +243,7 @@ int run_windowed(const CliOptions& opts) {
             !frame_res) {
             yr::log_error("Windowed editor frame failed: " + frame_res.error().message);
             (void)device->present_swapchain();
+            exit_code = 1;
             break;
         }
 
@@ -252,7 +255,7 @@ int run_windowed(const CliOptions& opts) {
     // Destroy RHI/swapchain before SDL3 window is torn down.
     editor.shutdown();
     window.reset();
-    return 0;
+    return exit_code;
 }
 
 } // namespace

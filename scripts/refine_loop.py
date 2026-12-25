@@ -238,7 +238,7 @@ def refine(config_path, exe, out_dir, defect, max_iter=3):
         s.close()
     # Independent re-check: fresh session, defect + accepted fixes.
     final = qg.run_gate(config_path, exe, out_dir, defect=list(defect) + accepted, tag="final")
-    result = {"config": os.path.relpath(config_path, qg.REPO).replace("\\", "/"), "defect": defect,
+    result = {"config": qg.player_path(config_path), "defect": defect,
               "iterations": len(steps), "steps": steps, "history": history, "accepted_fixes": accepted,
               "final": summary(final), "final_detail": final, "fixed": final["pass"], "elapsed_s": round(time.time() - t0, 1)}
     with open(os.path.join(out_dir, "refine.json"), "w", encoding="utf-8") as f:
