@@ -157,8 +157,10 @@ def load_pipeline(pack_dir):
         net = models.__getattr__(cfg["name"])(**cfg["args"])
         net.load_state_dict(load_file(stem + ".safetensors"))
         nets[key] = net.eval()
-    dino = torch.hub.load(os.path.join(pack_dir, "src", "dinov2"), args["image_cond_model"], source="local",
-                          pretrained=False)
+    # Not torch.hub.load: hubconf.py imports the non-commercial Cell-DINO / X-Ray DINO backbones.
+    sys.path.append(os.path.join(pack_dir, "src", "dinov2"))
+    backbones = importlib.import_module("dinov2.hub.backbones")
+    dino = getattr(backbones, args["image_cond_model"])(pretrained=False)
     weights = os.path.join(pack_dir, "dinov2", f"{args['image_cond_model'].replace('_reg', '')}_reg4_pretrain.pth")
     dino.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
     nets["image_cond_model"] = dino.eval()

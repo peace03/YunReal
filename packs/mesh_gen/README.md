@@ -13,4 +13,5 @@ build\windows-msvc-debug\apps\yunreal_cli\yunreal_cli.exe trellis import out/thi
 - 모델은 한 번에 하나만 GPU에 올리고, FlexiCubes 추출은 CPU에서 합니다.
 - 출력은 base color + 상수 roughness/metallic입니다. TRELLIS 1은 PBR 맵을 예측하지 않습니다.
 - 업스트림의 연구용 렌더러(nvdiffrast 등)와 LGPL `easydict`는 설치하지 않습니다.
+- 비상업 코드(DINOv2의 Cell-DINO·X-Ray DINO, TRELLIS의 Inria Gaussian)는 sparse checkout에서 제외합니다. 그래서 DINOv2는 `torch.hub.load` 대신 `dinov2.hub.backbones`를 직접 import합니다.
 - 측정값: `docs/experiments/phase_i1/LOG.md`.

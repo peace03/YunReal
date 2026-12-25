@@ -598,13 +598,13 @@
       "base_model": [],
       "distilled_from": [],
       "commercial_tier": "production",
-      "x_sbom_note": "Conditioning encoder: DINOv2 (Apache-2.0, code and weights). Training data is Objaverse-XL / ABO / 3D-FUTURE / HSSD per the model card; the publisher releases the weights as MIT. Research-only renderers (nvdiffrast, nvdiffrec, diff-gaussian-rasterization, diffoctreerast) and LGPL easydict are not installed.",
+      "x_sbom_note": "Conditioning encoder: DINOv2 ViT-L/14 reg4 (backbone code and weights Apache-2.0). The repository's non-commercial Cell-DINO and X-Ray DINO code and TRELLIS' Inria-licensed Gaussian code are excluded from the checkout. Training data is Objaverse-XL / ABO / 3D-FUTURE / HSSD per the model card; the publisher releases the weights as MIT. Research-only renderers (nvdiffrast, nvdiffrec, diff-gaussian-rasterization, diffoctreerast) and LGPL easydict are not installed.",
       "license": {
         "spdx": "MIT",
         "class": "permissive",
         "requires_acceptance": false,
         "terms_url": "https://huggingface.co/microsoft/TRELLIS-image-large",
-        "summary": "TRELLIS code and weights MIT, DINOv2 Apache-2.0, not gated.",
+        "summary": "TRELLIS code and weights MIT, DINOv2 backbone Apache-2.0 (its non-commercial parts are not checked out), not gated.",
         "verified": "2026-12-25"
       },
       "source": {

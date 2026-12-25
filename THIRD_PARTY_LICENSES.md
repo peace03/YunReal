@@ -3274,11 +3274,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## microsoft/TRELLIS (커밋 193e0502) · TRELLIS-image-large (리비전 25e0d31f) — MIT License (pack:mesh-gen, 로컬 전용)
 
-메시 경로만 씁니다. nvdiffrast·nvdiffrec·diff-gaussian-rasterization·diffoctreerast(연구용 조건)와 easydict(LGPL-3.0)는 설치하지 않습니다.
+메시 경로만 씁니다. nvdiffrast·nvdiffrec·diff-gaussian-rasterization·diffoctreerast(연구용 조건)와 easydict(LGPL-3.0)는 설치하지 않습니다. Inria 비상업 조건의 Gaussian Splatting 코드가 있는 `trellis/representations/gaussian`(과 `trellis/renderers`)은 체크아웃에서 제외합니다.
 
 ## facebookresearch/dinov2 (커밋 7764ea0f) — Apache-2.0 (pack:mesh-gen 조건 인코더, 로컬 전용)
 
-코드와 ViT-L/14 reg4 가중치. https://github.com/facebookresearch/dinov2/blob/main/LICENSE
+백본 코드와 ViT-L/14 reg4 가중치. https://github.com/facebookresearch/dinov2/blob/main/LICENSE
+
+같은 저장소에는 비상업 조건의 Cell-DINO 코드(CC BY-NC)와 X-Ray DINO 코드(연구 전용)도 있습니다. 이 코드는 Apache-2.0이 아니므로 `cell_dino`·`xray_dino` 폴더, 이들을 import하는 `hubconf.py`, CC BY-NC 파일이 있는 `dinov2/utils`를 체크아웃에서 제외하고 `dinov2.hub.backbones`를 직접 import합니다.
 
 ## MaxtirError/FlexiCubes (커밋 815e075a) — Apache-2.0 (pack:mesh-gen, 로컬 전용)
 

@@ -69,9 +69,10 @@
 | UniRig 6793c664 / 36842e2b | MIT, 단 `src/model/michelangelo`는 **GPL-3.0** | MIT | GPL 폴더는 sparse checkout에서 제외, 인코더 자체 구현 |
 | GarmentCode 3b3c23cf | MIT | 없음 | Warp 포크·CGAL(GPL)·CairoSVG(LGPL)·SMPL 몸 메시 미설치 |
 | TRELLIS 193e0502 / 25e0d31f | MIT | MIT | 연구용 렌더러(nvdiffrast, nvdiffrec, diff-gaussian-rasterization, diffoctreerast)와 easydict(LGPL-3.0) 미설치 |
-| DINOv2 7764ea0f | Apache-2.0 | Apache-2.0 | 익명 다운로드 |
+| DINOv2 7764ea0f | 백본 Apache-2.0, 저장소 일부는 **비상업**(Cell-DINO CC BY-NC, X-Ray DINO 연구 전용) | Apache-2.0 | 처음에는 통째로 받아 `hubconf.py`가 비상업 코드를 import했습니다. 수정: 제외하고 백본만 직접 import. 익명 다운로드 |
 | FlexiCubes 815e075a | Apache-2.0 | — | |
 
+- 비상업 코드 제외 후 재검증(2026-12-25): 설치된 소스와 git blob의 검색 결과는 README 언급뿐입니다. `mesh-gen` GPU 1회 성공(직접 그린 버섯 입력, 29,998 삼각형, 예약 VRAM 최대 1596 MiB, 117.5 s). 실행 중 import·open한 파일 4,501개에 비상업 헤더는 없고 `cell_dino`·`xray_dino`·`hubconf`·Gaussian `general_utils` 모듈도 없습니다.
 - 약관 게이트는 만나지 않았습니다. 토큰을 읽거나 쓰지 않았습니다.
 - 업스트림과 다른 점: UniRig 저장소 루트는 MIT라고 표시하지만 GPL 폴더를 포함합니다. UniRig `requirements.txt`의 `bpy`도 GPL입니다.
 - AI SBOM은 세 팩 모두 `production`입니다. 가중치의 학습 데이터(Objaverse-XL 계열)는 객체별 라이선스가 섞여 있고, 배포자는 가중치를 MIT로 공개합니다. 이 점은 `packs.json`의 `x_sbom_note`에 적었습니다.
