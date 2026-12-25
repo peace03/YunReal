@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "name": "j1_ringlets",
+  "seed": 11,
+  "scalp": {
+    "strands": 110000
+  },
+  "style": {
+    "parting": "right",
+    "parting_offset_m": 0.025,
+    "sweep_back": 0.1,
+    "length_top_m": 0.36,
+    "length_side_m": 0.3,
+    "length_back_m": 0.32,
+    "length_random": 0.06,
+    "lift": 0.6,
+    "lift_length_m": 0.016,
+    "gravity": 0.8,
+    "bend_length_m": 0.045,
+    "thickness_m": 0.024
+  },
+  "clump": {
+    "size_m": 0.019,
+    "strength": 0.94,
+    "start": 0.02,
+    "random": 0.12
+  },
+  "curl": {
+    "shape": "helix",
+    "radius_m": 0.0075,
+    "turns_per_m": 16,
+    "randomness": 0.25,
+    "spacing_random": 0.25,
+    "left_handed": 0.5,
+    "start": 0.14,
+    "tip": 0.9,
+    "lock_at": 0.05,
+    "lock_blend": 0.1,
+    "switchbacks": 0.0,
+    "weight": 0.3
+  },
+  "frizz": {
+    "amplitude_m": 0.0007,
+    "waves_per_m": 38,
+    "flyaways": 0.03,
+    "flyaway_lift_m": 0.015
+  },
+  "look": {
+    "diameter_mm": 0.066,
+    "melanin": 0.6,
+    "redness": 0.55,
+    "melanin_random": 0.08,
+    "lock_random": 0.06,
+    "tip_lighten": 0.12,
+    "roughness": 0.3
+  }
+}

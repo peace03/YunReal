@@ -141,6 +141,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     cr.soft_ms = 0.0;
     cr.facial_ms = 0.0;
     cr.garment_ms = 0.0;
+    cr.hair_draws.clear();
     cr.last_sim_time = sim_time_seconds;
     ++cr.frame;
     cr.skipped = 0;
@@ -170,6 +171,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         if (!inst.anim || inst.key != (*a)->asset->path) {
             if (inst.anim) {
                 cr.drop_garments(inst);
+                cr.drop_hair(inst);
                 cr.skinning.remove_instance(inst.skin);
             }
             auto s = cr.skinning.add_instance((*a)->mesh_id);
@@ -230,6 +232,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 draws.push_back(std::move(overlay));
             }
             if (!fx.hidden) draws.push_back(std::move(d));
+            if (inst.hair && !fx.hidden) cr.emit_hair(inst, m, draws);
             inst.prev_model = model_arr;
             inst.has_prev = true;
             if (rt && c.ray_traced && cr.rt_mode != "off" && !fx.hidden) {
@@ -264,6 +267,9 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                     cr.skip(e.id(), r.error());
                     return;
                 }
+            }
+            if (!c.hair.empty() || inst.hair) {
+                if (auto r = cr.update_hair(inst, c.hair, **a, active_scene_dir, cr.scrub_palette); !r) cr.skip(e.id(), r.error());
             }
             inst.skinned = true;
             emit(scrub_model, 1u);
@@ -419,6 +425,11 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                     cr.skip(e.id(), r.error()); // drawn without them: a bad garment file must not hide the character
                 }
             }
+            if (!c.hair.empty() || inst.hair) { // Phase J-1, off by default
+                if (auto r = cr.update_hair(inst, c.hair, **a, active_scene_dir, active_palette); !r) {
+                    cr.skip(e.id(), r.error()); // drawn bald: a bad recipe must not hide the character
+                }
+            }
             if (!inst.anim_graph && inst.anim->stats().state == animation::LocoState::Reach &&
                 inst.anim->stats().clip_time >= asset.rig.clips[static_cast<usize>(asset.clip_reach)].duration_sec) {
                 inst.reached = true;
@@ -439,6 +450,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     for (auto it = cr.instances.begin(); it != cr.instances.end();) {
         if (it->second.seen != cr.frame) {
             cr.drop_garments(it->second);
+            cr.drop_hair(it->second);
             cr.skinning.remove_instance(it->second.skin);
             it = cr.instances.erase(it);
         } else {

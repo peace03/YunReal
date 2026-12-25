@@ -336,6 +336,14 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
                             .clips = clips, .base_color = o.base_color,
                             .generator = "YunReal character.condition (item 202)"};
 
+    if (o.hair) { // Phase J-1: grown once here to check it; the runtime grows it again from the recipe
+        auto groom = build_hair_groom(skel, inverse_bind, mesh, *o.hair, skel[h.head].name);
+        if (!groom) return std::unexpected(groom.error());
+        rep.hair = groom->qa;
+        if (!groom->qa.passed) rep.warnings.push_back("hair: the groom does not pass its checks (see hair in this report)");
+        desc.hair = rep.name + ".hair.json";
+    }
+
     // 7. QA: extreme poses (LBS rigid twist vs deform layer vs DQS) + rig_qa on the deform skeleton.
     if (o.qa && o.clips) {
         GltfRig gr{.skin = {.joints = skel, .inverse_bind_matrices = inverse_bind}, .clips = clips, .meshes = {mesh}};
@@ -407,6 +415,11 @@ Result<CharacterConditionReport> condition_character(const CharacterConditionOpt
     if (!cj) return std::unexpected(cj.error());
     const fs::path char_path = dir / from_utf8(rep.name + ".character.json");
     if (auto r = write_text(char_path, *cj); !r) return std::unexpected(r.error());
+    if (o.hair) {
+        auto hj = write_hair_recipe(*o.hair);
+        if (!hj) return std::unexpected(hj.error());
+        if (auto r = write_text(dir / from_utf8(*cc->desc.hair), *hj); !r) return std::unexpected(r.error());
+    }
     character_detail::CharacterProvenance prov{.asset = rep.name, .source = src_path.filename().string(), .license = src->license.spdx,
            .author = src->license.author, .source_url = src->license.source_url, .title = src->license.title,
            .basis = src->license.basis,

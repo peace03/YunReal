@@ -27,6 +27,12 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 - 입히기: `SkinnedCharacter.garments` 또는 `character.drive {garments:"garments/pants.garment.json,garments/tshirt.garment.json"}`(안쪽 옷부터). 벗기기는 빈 문자열. 비용은 `character.status`의 `garment_ms`.
 - `sim.step`은 1스텝씩, 매번 프레임을 그린다. 0.05초를 넘겨 건너뛰면 천이 드레이프에서 다시 시작한다. 한계: `docs/experiments/phase_i1b/IMPOSSIBLE.md`.
 
+## 가닥 머리카락(Phase J-1)
+
+- 켜기: `SkinnedCharacter.hair` 또는 `character.drive {hair:"hair/j1_ringlets.hair.json"}`. `auto`는 `character.condition {hair:{...}}`가 캐릭터와 함께 쓴 레시피, 빈 문자열은 끔. 예시 레시피 4종은 `samples/skyline42/hair/`.
+- 컬 조절: `curl.shape`(`none`·`helix`·`wave`), `radius_m`, `turns_per_m`, `by_clump`(타래째 말기), `weight`(제 무게로 늘어짐). 길이는 머리카락을 따라 재므로 컬이 셀수록 겉보기 길이가 짧다. 컬 1회전에 점 8개가 필요하고 가닥당 점은 최대 128개다.
+- 확인: `character.status`의 캐릭터별 `hair`(가닥 수, 몸 안에 든 점 비율, 길이 오차)와 `hair_strands`·`hair_gpu_bytes`. 얼굴이 화면을 채우면 GPU가 2~11 ms 더 든다. 한계(움직임 없음 등): `docs/experiments/phase_j1/IMPOSSIBLE.md`.
+
 ## 얼굴·립싱크·컷신(F2-a)
 
 1. 얼굴 상태: `facial.status`(셰이프 수·적용 대상·업데이트 ms). 처음 `facial.*`를 부르기 전엔 런타임 상태가 없다(기본 꺼짐, 0픽셀). 첫 프레임 전이면 `render.profile_frame`을 한 번 돌린다.

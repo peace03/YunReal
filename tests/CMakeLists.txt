@@ -112,6 +112,8 @@ if(Python3_Interpreter_FOUND)
     # Item 222: model pack manifest (engine mirror, no weights in Git), setup CLI and brief -> slice planner.
     add_test(NAME packs_manifest_check
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/check_packs.py")
+    add_test(NAME packs_manifest_selftest
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/check_packs.py" --self-test)
     add_test(NAME yunreal_setup_selftest
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/yunreal.py" setup --self-test)
     # Phase H-c2: pack:motion prompt-embedding cache (numpy only; no model, no GPU).

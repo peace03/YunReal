@@ -8,12 +8,14 @@
 #include "yunreal/animation/character_animator.hpp"
 #include "yunreal/animation/character_limits.hpp"
 #include "yunreal/animation/garment.hpp"
+#include "yunreal/animation/hair_groom.hpp"
 #include "yunreal/animation/soft_tissue.hpp"
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/facial/blendshapes.hpp"
 #include "yunreal/facial/face_shapes.hpp"
 #include "yunreal/facial/facial_player.hpp"
 #include "yunreal/render/character_skinning.hpp"
+#include "yunreal/render/hair_strands.hpp"
 
 #include <array>
 #include <cstring>
@@ -131,6 +133,24 @@ struct EngineRuntime::Impl::CharacterRuntime {
         u64 updated_frame = 0;
         u32 resets = 0;
     };
+    /// Phase J-1 (runtime_character_hair.cpp): a groom built for one asset and recipe, shared while worn.
+    struct HairSet {
+        animation::HairGroom groom;
+        u32 joint = 0; ///< palette index of the head
+    };
+    std::unordered_map<std::string, std::weak_ptr<const HairSet>> hair_sets;
+    struct Hair {
+        std::string source; ///< component value it was built from
+        std::shared_ptr<const HairSet> set; ///< null: the build failed (reported once)
+        u32 gpu = 0;
+        rhi::BufferHandle shadow_vb, shadow_ib;
+        u32 shadow_indices = 0;
+        Mat4 pose{1.0f};    ///< skinning matrix of the head joint
+        Mat4 prev_head{1.0f};
+        bool has_prev = false;
+    };
+    render::HairStrands hair;
+    std::vector<render::HairDraw> hair_draws; ///< this frame
     static u32 lod_level(u32 interval) { return interval >= 4u ? 2u : interval >= 2u ? 1u : 0u; }
     std::unordered_map<std::string, Asset> assets;
     struct Instance {
@@ -160,6 +180,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::vector<Vec3> soft_rest_delta;             ///< Item 225: morph of the face region nodes
         bool soft_active = false;                      ///< solvers reset and stepping (near: URO interval 1)
         std::unique_ptr<Garments> garments;            ///< Phase I-1b, null unless the component lists garments
+        std::unique_ptr<Hair> hair;                    ///< Phase J-1, null unless the component names a recipe
         std::unique_ptr<Facial> facial;                ///< Item 221, null unless a facial tool used it
         std::unique_ptr<anim::AnimGraphInstance> anim_graph; ///< Phase G3-a, null unless anim_graph.attach used it
         Vec3 root_motion_accum{0.0f};
@@ -214,6 +235,8 @@ struct EngineRuntime::Impl::CharacterRuntime {
         if (!device) return;
         device->wait_idle();
         for (auto& [id, c] : crowds) retire_crowd(c);
+        for (auto& [id, inst] : instances) drop_hair(inst);
+        hair.destroy(*device);
         skinning.destroy();
     }
 
@@ -231,6 +254,12 @@ struct EngineRuntime::Impl::CharacterRuntime {
     void emit_garments(const Instance& inst, const std::filesystem::path& scene_dir, const std::array<f32, 16>& model,
                        const std::array<f32, 16>& prev_model, bool ray_traced, std::vector<render::PbrDrawItem>& draws,
                        std::vector<render::RtDrawItem>* rt) const;
+    /// Phase J-1: grows / uploads the groom once, then follows the head joint of this pose.
+    Result<void> update_hair(Instance& inst, const std::string& want, const Asset& a, const std::filesystem::path& scene_dir,
+                             std::span<const Mat4> palette);
+    Result<std::shared_ptr<const HairSet>> hair_set(const std::filesystem::path& scene_dir, const std::string& hair, const Asset& a);
+    void drop_hair(Instance& inst);
+    void emit_hair(Instance& inst, const Mat4& model, std::vector<render::PbrDrawItem>& draws);
     /// Item 221: builds the face shapes of the asset once (failure remembered in face_error).
     void build_face(Asset& a);
     /// Item 221: facial player step + morph offsets of one skinned instance this frame.

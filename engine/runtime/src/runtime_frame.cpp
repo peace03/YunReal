@@ -870,6 +870,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         return std::unexpected(r.error());
     }
     zone_postfx_register.end();
+    // Phase J-1 strand hair: the first of the passes composited onto hdr_lit before TAA (it writes depth).
+    if (auto r = register_hair_passes(render_graph, camera, lights); !r) return std::unexpected(r.error());
     if (pbr_pipeline.has_light_shafts()) {
         // Item 176 light shaft cards: additive on hdr_lit after fog, before TAA. None = no pass.
         const render::RdgPassDesc pass{.name = "light_shafts", .type = render::RdgPassType::Graphics,

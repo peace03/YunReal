@@ -1026,6 +1026,14 @@ public:
     /// IBL deferred lighting uses: the dynamic Sky-SH/round-robin set while dynamic_sky is on,
     /// otherwise the last bake_ibl result.
     [[nodiscard]] IblResources current_ibl() const noexcept;
+    /// Phase J-1: sun cascades of the last render_deferred_lighting (cascade_count 0 = unshadowed) for the
+    /// forward passes outside this class, their texel size, and the mip range of current_ibl's prefilter cube.
+    struct SunShadowView {
+        CsmCascadeData csm;
+        f32 texel = 1.0f / 1024.0f;
+        f32 prefilter_max_mip = 0.0f;
+    };
+    [[nodiscard]] SunShadowView last_sun_shadow() const noexcept;
     /// Specular IBL jobs the last render_atmosphere recorded (all of them on a full refresh).
     [[nodiscard]] u32 last_sky_ibl_jobs() const noexcept;
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,

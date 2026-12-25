@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "j1_coily",
+  "seed": 19,
+  "scalp": {
+    "strands": 60000
+  },
+  "style": {
+    "parting": "whorl",
+    "sweep_back": 0,
+    "length_top_m": 0.13,
+    "length_side_m": 0.11,
+    "length_back_m": 0.12,
+    "length_random": 0.15,
+    "lift": 1.0,
+    "lift_length_m": 0.05,
+    "gravity": 0.06,
+    "bend_length_m": 0.2,
+    "thickness_m": 0.02
+  },
+  "clump": {
+    "size_m": 0.006,
+    "strength": 0.55,
+    "start": 0.15,
+    "random": 0.4
+  },
+  "curl": {
+    "shape": "helix",
+    "radius_m": 0.0012,
+    "turns_per_m": 105,
+    "randomness": 0.35,
+    "spacing_random": 0.4,
+    "start": 0.05,
+    "lock_at": 0.3,
+    "switchbacks": 0.3
+  },
+  "frizz": {
+    "amplitude_m": 0.0014,
+    "waves_per_m": 60,
+    "flyaways": 0.05,
+    "flyaway_lift_m": 0.006
+  },
+  "look": {
+    "diameter_mm": 0.078,
+    "melanin": 0.94,
+    "redness": 0.2,
+    "roughness": 0.36
+  }
+}

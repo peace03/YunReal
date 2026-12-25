@@ -31,6 +31,8 @@ EXTRA_REQUIRED = [
     ("misaki", "hexgrad/misaki"),  # Item 215: G2P rules ported to C++ (engine/audio_gen g2p*)
     ("directstorage", "microsoft/DirectStorage"),  # Phase G4-a: GDeflate HLSL shader ported to Slang (Apache-2.0)
     ("fidelityfx-fsr", "gpuopen-effects/fidelityfx-fsr"),  # Phase G4-c: ported to shaders/postfx/fsr1.slang
+    ("groomlab", "thekesslereffect/groomlab"),  # Phase J-1: curl math adapted in engine/animation hair_curl*
+    ("any-hair", "baitouwuya/any-hair"),  # Phase J-1: scalp flow and clearance adapted in hair_growth.cpp
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -161,6 +163,8 @@ def self_test() -> int:
         "## hexgrad/misaki — Apache\n\nhttps://x\n"
         "## microsoft/DirectStorage — Apache\n\nhttps://x\n"
         "## GPUOpen-Effects/FidelityFX-FSR 1.0 — MIT\n\nhttps://x\n"
+        "## thekesslereffect/groomlab — Apache\n\nhttps://x\n"
+        "## baitouwuya/any-hair — Apache\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

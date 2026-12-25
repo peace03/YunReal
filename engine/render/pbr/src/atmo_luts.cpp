@@ -228,6 +228,11 @@ IblResources PbrPipeline::current_ibl() const noexcept {
     return impl_->last_ibl;
 }
 
+PbrPipeline::SunShadowView PbrPipeline::last_sun_shadow() const noexcept {
+    if (!impl_) return {};
+    return {.csm = impl_->last_csm, .texel = impl_->last_csm_texel, .prefilter_max_mip = impl_->prefilter_max_mip_for(current_ibl())};
+}
+
 Result<void> PbrPipeline::render_atmosphere(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                             const PbrCameraData& camera) {
     if (!impl_ || !impl_->initialized) {

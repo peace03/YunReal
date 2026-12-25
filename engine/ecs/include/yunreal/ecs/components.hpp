@@ -1072,6 +1072,9 @@ struct SkinnedCharacter {
     /// Phase I-1b sewn garments (pack:garment): "" = none (default), or a comma list of .garment.json
     /// paths relative to the scene, innermost first (e.g. trousers, then the shirt over them).
     std::string garments;
+    /// Phase J-1 strand hair: "" = none (default), a .hair.json recipe relative to the scene, or "auto" =
+    /// the one the character's own .character.json names. Rigid to the head joint.
+    std::string hair;
     // Live state (saved)
     std::string state = "idle";
     u32 waypoint = 0;

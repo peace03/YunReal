@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "j1_short_textured",
+  "seed": 3,
+  "scalp": {
+    "strands": 120000
+  },
+  "style": {
+    "parting": "whorl",
+    "parting_offset_m": 0.035,
+    "sweep_back": 0.6,
+    "length_top_m": 0.062,
+    "length_side_m": 0.03,
+    "length_back_m": 0.034,
+    "length_random": 0.25,
+    "lift": 0.4,
+    "lift_length_m": 0.012,
+    "gravity": 0.45,
+    "bend_length_m": 0.02,
+    "thickness_m": 0.012
+  },
+  "clump": {
+    "size_m": 0.008,
+    "strength": 0.42,
+    "start": 0.2,
+    "random": 0.4
+  },
+  "curl": {
+    "shape": "wave",
+    "radius_m": 0.003,
+    "turns_per_m": 18,
+    "randomness": 0.4,
+    "flatness": 0.4,
+    "start": 0.3
+  },
+  "frizz": {
+    "amplitude_m": 0.001,
+    "waves_per_m": 40,
+    "flyaways": 0.02,
+    "flyaway_lift_m": 0.006
+  },
+  "look": {
+    "diameter_mm": 0.095,
+    "melanin": 0.9,
+    "redness": 0.15,
+    "melanin_random": 0.05,
+    "roughness": 0.32
+  }
+}

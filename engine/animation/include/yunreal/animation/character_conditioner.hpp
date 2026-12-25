@@ -13,12 +13,15 @@
 //  5. procedural clips (idle, walk, stop, reach with a "contact" event) and three extreme QA poses
 //  6. extreme-pose QA (forearm / upper-arm / thigh volume loss, inverted triangles, edge stretch,
 //     LBS without vs with the twist layer) + rig_qa (analyze_rig) on the deform skeleton
+//  7. optional strand hair (Phase J-1): a recipe is grown on the conditioned head, checked, written as
+//     <name>.hair.json and named by the character description
 // Output: <name>.glb (skin + clips), <name>.character.json (CharacterDesc), <name>.provenance.json
 // and <name>.condition_report.json in output_dir.
 
 #include "yunreal/animation/character_lod.hpp"
 #include "yunreal/animation/character_rig.hpp"
 #include "yunreal/animation/gltf_rig_export.hpp"
+#include "yunreal/animation/hair_groom.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
@@ -82,6 +85,8 @@ struct CharacterConditionOptions {
     /// Item 211: compare position-only vs skinned (pose-displacement) LODs on the qa_* poses
     /// (needs qa and clips); off = report unchanged.
     bool skinned_lods = false;
+    /// Phase J-1: strand hair recipe (nullopt = none, outputs unchanged).
+    std::optional<HairRecipe> hair;
     std::array<f32, 4> base_color{0.82f, 0.84f, 0.86f, 1.0f};
     /// "self-generated" needs license.author and license.basis (item 207).
     std::string spdx_allow_list = "CC0-1.0,CC-BY-4.0,MIT,Apache-2.0,OFL-1.1,self-generated";
@@ -124,6 +129,7 @@ struct CharacterConditionReport {
     f64 rig_qa_max_twist_volume_loss = 0.0;
     u32 rig_qa_issues = 0;
     std::optional<SkinnedLodReport> skinned_lod; ///< item 211, only with options.skinned_lods
+    std::optional<HairQa> hair;                  ///< Phase J-1, only with options.hair
     std::string glb_path;
     std::string character_path;
     std::string provenance_path;

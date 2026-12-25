@@ -678,6 +678,8 @@ export interface SkinnedCharacter {
     soft_activation?: number;
     soft_substeps?: number;
     garments?: string;
+    /** Phase J-1 strand hair: "" (none) | .hair.json recipe | auto (the character's own) */
+    hair?: string;
     /** Live: idle | walk | stop | reach */
     state?: string;
     waypoint?: number;

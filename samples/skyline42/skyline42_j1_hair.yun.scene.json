@@ -1,0 +1,357 @@
+{
+ "$schema": "../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 208,
+  "gravity": [
+   0.0,
+   -9.81,
+   0.0
+  ]
+ },
+ "entities": [
+  {
+   "id": "Systems",
+   "components": {
+    "PostProcessVolume": {
+     "bloom_enabled": true,
+     "bloom_intensity": 0.05,
+     "taa_enabled": true,
+     "exposure_ev": 0.0,
+     "gtao_radius": 0.5,
+     "gtao_intensity": 1.0
+    }
+   }
+  },
+  {
+   "id": "Sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      20,
+      0
+     ],
+     "rotation_euler_deg": [
+      -42,
+      -35,
+      0
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1.0,
+      0.95,
+      0.88
+     ],
+     "intensity_lux": 16000.0,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "Floor",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.1,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      8,
+      0.1,
+      8
+     ],
+     "friction": 0.8
+    }
+   }
+  },
+  {
+   "id": "FloorMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.1,
+      0
+     ],
+     "scale": [
+      16,
+      0.2,
+      16
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_concrete.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Backdrop",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.0,
+      -6.1
+     ],
+     "scale": [
+      16,
+      4.4,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Android",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "characters/skyline_android.character.json",
+     "path": [],
+     "loop": false,
+     "speed_mps": 1.2,
+     "lod": "full",
+     "base_color": [
+      0.52,
+      0.29,
+      0.2,
+      1.0
+     ],
+     "roughness": 0.48,
+     "metallic": 0.0,
+     "material": "",
+     "hair": "hair/j1_long_wavy.hair.json"
+    }
+   }
+  },
+  {
+   "id": "Key",
+   "components": {
+    "Transform": {
+     "position": [
+      1.1,
+      2.2,
+      1.5
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1,
+      0.93,
+      0.84
+     ],
+     "intensity_lumens": 2200,
+     "radius": 7
+    }
+   }
+  },
+  {
+   "id": "Rim",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.9,
+      2.3,
+      -1.4
+     ]
+    },
+    "PointLight": {
+     "color": [
+      0.85,
+      0.92,
+      1.0
+     ],
+     "intensity_lumens": 1500,
+     "radius": 7
+    }
+   }
+  },
+  {
+   "id": "CamFront",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.68,
+      1.15
+     ],
+     "rotation_euler_deg": [
+      -2.5,
+      0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 26,
+     "near_plane": 0.05,
+     "far_plane": 60,
+     "primary": true
+    }
+   }
+  },
+  {
+   "id": "CamQuarter",
+   "components": {
+    "Transform": {
+     "position": [
+      0.708,
+      1.68,
+      0.906
+     ],
+     "rotation_euler_deg": [
+      -2.5,
+      38,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 26,
+     "near_plane": 0.05,
+     "far_plane": 60,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "CamSide",
+   "components": {
+    "Transform": {
+     "position": [
+      1.15,
+      1.68,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      -2.5,
+      90,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 26,
+     "near_plane": 0.05,
+     "far_plane": 60,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "CamBack",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.68,
+      -1.15
+     ],
+     "rotation_euler_deg": [
+      -2.5,
+      180,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 26,
+     "near_plane": 0.05,
+     "far_plane": 60,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "CamTop",
+   "components": {
+    "Transform": {
+     "position": [
+      0.35,
+      2.25,
+      0.55
+     ],
+     "rotation_euler_deg": [
+      -48,
+      32,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 30,
+     "near_plane": 0.05,
+     "far_plane": 60,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "CamClose",
+   "components": {
+    "Transform": {
+     "position": [
+      0.421,
+      1.71,
+      0.354
+     ],
+     "rotation_euler_deg": [
+      -2.5,
+      50,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 26,
+     "near_plane": 0.05,
+     "far_plane": 60,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "CamBody",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0,
+      1.25,
+      3.6
+     ],
+     "rotation_euler_deg": [
+      -3,
+      15.5,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 36,
+     "near_plane": 0.05,
+     "far_plane": 60,
+     "primary": false
+    }
+   }
+  }
+ ]
+}

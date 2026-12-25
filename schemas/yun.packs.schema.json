@@ -13,6 +13,10 @@
       "description": "SPDX ids a pack may carry without an explicit terms acceptance (permissive class).",
       "type": "array", "items": {"type": "string"}
     },
+    "source_components": {
+      "description": "Third-party source adapted into engine code (no download, no weights). Checked by scripts/check_packs.py.",
+      "type": "array", "items": {"$ref": "#/$defs/source_component"}
+    },
     "packs": {
       "type": "object",
       "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$"},
@@ -64,6 +68,22 @@
         },
         "files": {"type": "array", "items": {"$ref": "#/$defs/file"}},
         "notes": {"type": "string"}
+      }
+    },
+    "source_component": {
+      "type": "object",
+      "required": ["id", "version", "commit", "copyright", "license", "notice", "ml_weights", "used_in"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "GitHub owner/repo; THIRD_PARTY_LICENSES.md has a notice of the same name.", "type": "string"},
+        "version": {"type": "string"},
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "copyright": {"type": "string"},
+        "license": {"$ref": "#/$defs/sbom_license"},
+        "notice": {"description": "Upstream has a NOTICE file (reproduced in THIRD_PARTY_LICENSES.md).", "type": "boolean"},
+        "ml_weights": {"const": false},
+        "used_in": {"description": "Repository files that contain the adapted code; each names the commit's version in its header.", "type": "array", "minItems": 1, "items": {"type": "string"}},
+        "note": {"type": "string"}
       }
     },
     "sbom_license": {

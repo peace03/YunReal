@@ -2,6 +2,16 @@
   "$schema": "../schemas/yun.packs.schema.json",
   "schema_version": 1,
   "allowed_licenses": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause"],
+  "source_components": [
+    {"id": "thekesslereffect/groomlab", "version": "v0.55.0", "commit": "0f6bf2f3435fe94e5572fac576a6fb38233905d1", "copyright": "Copyright 2026 Nick Rutlinh",
+     "license": {"spdx": "Apache-2.0", "version": "2.0, LICENSE at v0.55.0 (standard text)", "url": "https://github.com/thekesslereffect/groomlab/blob/v0.55.0/LICENSE", "verified": "2026-12-26", "obligations": ["keep the NOTICE text (THIRD_PARTY_LICENSES.md)", "state changes in adapted files"]},
+     "notice": true, "ml_weights": false, "used_in": ["engine/animation/src/hair_curl.hpp", "engine/animation/src/hair_curl.cpp"],
+     "note": "Curl math only. The GPL-3.0-or-later Blender add-on and the CC BY 4.0 sample assets were not taken."},
+    {"id": "baitouwuya/any-hair", "version": "v1.3.0", "commit": "77e1a58f20c695d42f1124364e97740c1180e09f", "copyright": "Copyright 2026 baitouwuya",
+     "license": {"spdx": "Apache-2.0", "version": "2.0 as declared upstream; LICENSE text at v1.3.0 deviates from the standard text", "url": "https://github.com/baitouwuya/any-hair/blob/v1.3.0/LICENSE", "verified": "2026-12-26", "obligations": ["ship the upstream LICENSE text verbatim (THIRD_PARTY_LICENSES.md)", "state changes in adapted files"]},
+     "notice": false, "ml_weights": false, "used_in": ["engine/animation/src/hair_growth.cpp"],
+     "note": "Scalp flow and head clearance only. GitHub reports the license as NOASSERTION because sections 4(d), 6, 7 and 9 are reworded."}
+  ],
   "packs": {
     "tts": {
       "title": "English TTS - Kokoro-82M v1.0 (int8 ONNX) + misaki US dictionaries",

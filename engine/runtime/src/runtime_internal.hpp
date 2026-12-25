@@ -655,6 +655,9 @@ struct EngineRuntime::Impl {
                                                  std::vector<render::RtDrawItem>* rt);
     /// Adds the character_skinning compute pass first in the graph (no-op without characters).
     [[nodiscard]] Result<void> register_character_pass(render::RenderGraph& graph);
+    /// Phase J-1: strand hair of the characters drawn this frame (none = no pass).
+    [[nodiscard]] Result<void> register_hair_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,
+                                                    const render::PbrLightData& lights);
     void release_characters();
     [[nodiscard]] Result<std::string> character_status_json(std::string_view params);
     [[nodiscard]] Result<std::string> character_drive_json(std::string_view params);
