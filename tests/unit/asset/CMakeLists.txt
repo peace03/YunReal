@@ -16,6 +16,7 @@ add_executable(yr_asset_tests
     test_terrain_gen.cpp
     test_msdf_font.cpp
     test_asset_conditioner.cpp
+    test_trim_sheet.cpp
     test_mesh_optimize.cpp
     test_material_graph.cpp
 )
@@ -32,7 +33,8 @@ target_link_libraries(yr_asset_tests
 # Experiment D prop recipes are linted as part of the suite.
 target_compile_definitions(yr_asset_tests PRIVATE
     YR_EXP_D_RECIPES_DIR="${PROJECT_SOURCE_DIR}/docs/experiments/exp_d_manifold_lint/recipes"
-    YR_E4_EFFECTS_DIR="${PROJECT_SOURCE_DIR}/docs/experiments/phase_e4/effects")
+    YR_E4_EFFECTS_DIR="${PROJECT_SOURCE_DIR}/docs/experiments/phase_e4/effects"
+    YR_TRIM_SHEETS_DIR="${PROJECT_SOURCE_DIR}/samples/trim_sheets")
 
 target_include_directories(yr_asset_tests PRIVATE "${PROJECT_SOURCE_DIR}/tests/support")
 

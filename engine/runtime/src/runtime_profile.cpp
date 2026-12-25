@@ -154,6 +154,9 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(
     report.warmup_frames = request.warmup_frames;
     report.mesh_lod_instances.assign(latest.mesh_lod_instances.begin(), latest.mesh_lod_instances.end());
     report.material_texture_bytes = latest.material_texture_bytes;
+    report.scene_draws = latest.scene_draws;
+    report.scene_materials = latest.scene_materials;
+    report.scene_instances = latest.scene_instances;
     report.heap_tracking_active = core::heap_tracking_installed();
     report.heap_allocs_p50 = rank_u64(heap_allocs, 0.50);
     report.heap_allocs_p99 = rank_u64(heap_allocs, 0.99);

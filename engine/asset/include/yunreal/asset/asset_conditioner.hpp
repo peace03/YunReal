@@ -48,6 +48,11 @@ struct AssetConditionOptions {
     /// Item 211: also run the attribute-aware automatic LODs (50% / 25%) with the independent
     /// error measurement and report them in `auto_lod` (off = report unchanged).
     bool auto_lod = false;
+    /// Phase H-d: trim_sheet.json. Set = also writes <name>.trim.glb with every face mapped to a
+    /// strip at the sheet's texel density, and the entity uses it with the sheet's material.
+    std::string trim_sheet;
+    std::string trim_role = "auto"; ///< parts no rule matches ("auto" = strip by face height)
+    std::vector<std::pair<std::string, std::string>> trim_part_roles; ///< (name part, role)
     ConditionLicense license;
 };
 
@@ -80,6 +85,17 @@ struct MaterialFix {
     f32 after = 0.0f;
 };
 
+/// Phase H-d trim mapping result (options.trim_sheet).
+struct ConditionTrimReport {
+    std::string mesh_path;
+    std::string material;
+    std::string sheet_license;
+    f32 texels_per_meter = 0.0f;
+    f32 density_min = 0.0f; ///< measured on the written mesh
+    f32 density_max = 0.0f;
+    u64 triangles = 0;
+};
+
 struct AssetConditionReport {
     std::string source_path;
     std::string unit;                 ///< meters | centimeters | millimeters | target
@@ -102,6 +118,7 @@ struct AssetConditionReport {
     f32 mass_kg = 0.0f;
     f64 decompose_ms = 0.0;
     std::vector<MaterialFix> material_fixes;
+    std::optional<ConditionTrimReport> trim; ///< Phase H-d, only with options.trim_sheet
     std::string entity_path;
     std::string collision_path;
     std::string provenance_path;

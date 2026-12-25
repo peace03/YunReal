@@ -1,0 +1,96 @@
+{
+  "version": "1.0",
+  "name": "industrial",
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "texels_per_meter": 512.0,
+  "gutter_px": 8,
+  "material": "industrial.yun.mat.json",
+  "maps": {
+    "albedo": {
+      "path": "industrial_albedo.jpg",
+      "channel": ""
+    },
+    "normal": {
+      "path": "industrial_normal.jpg",
+      "channel": ""
+    },
+    "roughness": {
+      "path": "industrial_orm.jpg",
+      "channel": "g"
+    },
+    "metallic": {
+      "path": "industrial_orm.jpg",
+      "channel": "b"
+    },
+    "ao": {
+      "path": "industrial_orm.jpg",
+      "channel": "r"
+    }
+  },
+  "license": {
+    "spdx": "CC0-1.0",
+    "author": "YunReal",
+    "source": "procedural: make_industrial.py (numpy, no input images)"
+  },
+  "strips": [
+    {
+      "id": "wall_panel",
+      "role": "wall_panel",
+      "v_min": 0.00390625,
+      "v_max": 0.37890625,
+      "pitch_m": 1.0
+    },
+    {
+      "id": "floor_panel",
+      "role": "floor_panel",
+      "v_min": 0.38671875,
+      "v_max": 0.63671875,
+      "pitch_m": 1.0
+    },
+    {
+      "id": "vent",
+      "role": "vent",
+      "v_min": 0.64453125,
+      "v_max": 0.73828125,
+      "pitch_m": 0.5
+    },
+    {
+      "id": "baseboard",
+      "role": "baseboard",
+      "v_min": 0.74609375,
+      "v_max": 0.80859375,
+      "pitch_m": 0.0
+    },
+    {
+      "id": "door_frame",
+      "role": "door_frame",
+      "v_min": 0.81640625,
+      "v_max": 0.86328125,
+      "pitch_m": 0.5
+    },
+    {
+      "id": "pipe",
+      "role": "pipe",
+      "v_min": 0.87109375,
+      "v_max": 0.91796875,
+      "pitch_m": 2.0
+    },
+    {
+      "id": "bolt_strip",
+      "role": "bolt_strip",
+      "v_min": 0.92578125,
+      "v_max": 0.96484375,
+      "pitch_m": 0.25
+    },
+    {
+      "id": "bevel_edge",
+      "role": "bevel_edge",
+      "v_min": 0.97265625,
+      "v_max": 0.99609375,
+      "pitch_m": 0.0
+    }
+  ]
+}

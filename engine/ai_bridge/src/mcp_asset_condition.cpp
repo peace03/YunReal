@@ -26,6 +26,9 @@ struct ConditionParams {
     u32 max_hull_vertices = 32;
     f32 mass_kg = 0.0f;
     bool auto_lod = false;
+    std::string trim_sheet;
+    std::string trim_role = "auto";
+    std::vector<std::pair<std::string, std::string>> trim_part_roles;
     ConditionLicenseParams license;
 };
 
@@ -37,6 +40,12 @@ Result<std::string> condition_asset_tool(const McpEngineHooks& hooks, const fs::
     if (!src) return std::unexpected(src.error());
     auto dest = tool_paths::confine(hooks, from_utf8(p->dest_dir), scene_dir, base_dir(scene_dir));
     if (!dest) return std::unexpected(dest.error());
+    std::string trim_sheet;
+    if (!p->trim_sheet.empty()) {
+        auto sheet = tool_paths::confine(hooks, from_utf8(p->trim_sheet), scene_dir, base_dir(scene_dir));
+        if (!sheet) return std::unexpected(sheet.error());
+        trim_sheet = tool_paths::to_utf8(*sheet);
+    }
     asset::AssetConditionOptions o{.source_path = tool_paths::to_utf8(*src),
                                    .output_dir = tool_paths::to_utf8(*dest),
                                    .name = p->name,
@@ -49,6 +58,9 @@ Result<std::string> condition_asset_tool(const McpEngineHooks& hooks, const fs::
                                    .max_hull_vertices = p->max_hull_vertices,
                                    .mass_kg = p->mass_kg,
                                    .auto_lod = p->auto_lod,
+                                   .trim_sheet = std::move(trim_sheet),
+                                   .trim_role = p->trim_role,
+                                   .trim_part_roles = p->trim_part_roles,
                                    .license = {.spdx = p->license.spdx,
                                                .author = p->license.author,
                                                .source_url = p->license.source_url,

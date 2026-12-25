@@ -67,6 +67,8 @@ target_include_directories(yr_runtime_tests PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src"
     "${PROJECT_SOURCE_DIR}/tests/support")
 
+target_compile_definitions(yr_runtime_tests PRIVATE
+    YR_TRIM_SHEETS_DIR="${PROJECT_SOURCE_DIR}/samples/trim_sheets")
 target_link_libraries(yr_runtime_tests
     PRIVATE
         yr::runtime

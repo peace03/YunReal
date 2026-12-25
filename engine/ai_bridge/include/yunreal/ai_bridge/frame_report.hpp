@@ -104,6 +104,10 @@ struct FrameReport {
     u32 hitch_count = 0;
     std::vector<u32> mesh_lod_instances; ///< MeshRenderer node instances drawn at LOD0 / 1 / 2
     u64 material_texture_bytes = 0;      ///< GPU bytes of the cached material textures (all mips)
+    /// Phase H-d batching QA of the opaque MeshRenderer draws: every draw binds one material.
+    u32 scene_draws = 0;
+    u32 scene_materials = 0; ///< distinct materials among scene_draws
+    u32 scene_instances = 0;
     /// Phase B1 soak (leak hunting). vram_used_mb above is the adapter's VRAM size; these are this
     /// process's device-local usage / OS budget (VK_EXT_memory_budget, 0 when unsupported).
     f64 vram_usage_mb = 0.0;

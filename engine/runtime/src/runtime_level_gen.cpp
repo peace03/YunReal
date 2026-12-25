@@ -4,11 +4,14 @@
 #include "runtime_internal.hpp"
 
 #include "yunreal/level_gen/dungeon_generator.hpp"
+#include "yunreal/level_gen/trim_level.hpp"
 
 #include <glaze/glaze.hpp>
 
 #include <chrono>
 #include <cmath>
+#include <format>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -44,7 +47,28 @@ struct GenerateParams {
     std::string prop_material;
     std::string beacon_material;
     std::string save_path;
+    std::string trim_sheet;      ///< Phase H-d trim_sheet.json; empty = per-role materials (unchanged)
+    std::string trim_mesh_path;  ///< .glb to write; empty = next to save_path, else <scene dir>/generated/
+    f32 trim_decals = 0.0f;
+    f32 surface_detail = 0.0f;
     std::vector<level_gen::RoomTemplate> templates;
+};
+
+/// Phase H-d (only with trim_sheet).
+struct TrimSummary {
+    std::string mesh_path;
+    std::string material;
+    std::string sheet;
+    std::string sheet_license;
+    u64 triangles = 0;
+    f32 texels_per_meter = 0.0f;
+    f32 density_min = 0.0f; ///< measured on the built mesh (texels per meter)
+    f32 density_max = 0.0f;
+    u64 triangles_outside_strip = 0;
+    std::vector<std::pair<std::string, f32>> strip_area_m2;
+    u32 replaced_mesh_entities = 0;
+    u32 decals = 0;
+    f64 build_ms = 0.0; ///< mesh, .glb write and scene edit
 };
 
 struct RoomSummary {
@@ -104,7 +128,86 @@ struct GenerateResponse {
     std::string saved_path;
     std::vector<RoomSummary> rooms;
     std::vector<DoorSummary> doors;
+    std::optional<TrimSummary> trim;
 };
+
+/// `target` as a key the scene can store: relative to its folder when both share a drive.
+[[nodiscard]] std::string scene_key(const std::filesystem::path& target, const std::filesystem::path& scene_dir) {
+    std::error_code ec;
+    const auto base = std::filesystem::absolute(scene_dir, ec).lexically_normal();
+    const auto rel = target.lexically_relative(base);
+    const std::u8string key = (rel.empty() ? target : rel).generic_u8string(); // '/' in scene files
+    return {reinterpret_cast<const char*>(key.data()), key.size()};
+}
+
+using ToolPathFn = std::function<Result<std::filesystem::path>(const std::string&)>;
+
+/// Phase H-d: builds the merged trim mesh, writes it and swaps the document's visuals.
+[[nodiscard]] Result<TrimSummary> apply_level_trim(ecs::SceneDocument& doc, const level_gen::LevelLayout& layout,
+                                                   const level_gen::GeneratorConfig& cfg, const GenerateParams& p,
+                                                   const std::filesystem::path& active_scene_dir,
+                                                   const std::filesystem::path& save_target,
+                                                   const ToolPathFn& f2a_tool_path) {
+    namespace fs = std::filesystem;
+    const auto t0 = std::chrono::steady_clock::now();
+    auto sheet_path = f2a_tool_path(p.trim_sheet);
+    if (!sheet_path) return std::unexpected(sheet_path.error());
+    std::error_code ec;
+    if (!fs::is_regular_file(*sheet_path, ec)) { // repo-relative, like material paths
+        const fs::path repo = detail::resolve_scene_asset_path(active_scene_dir, p.trim_sheet);
+        if (repo.empty()) return make_error(ErrorCode::NotFound, "level.generate_modular: trim_sheet not found", p.trim_sheet);
+        sheet_path = fs::absolute(repo, ec).lexically_normal();
+    }
+    auto sheet = asset::load_trim_sheet(*sheet_path);
+    if (!sheet) return std::unexpected(sheet.error());
+    auto mesh = level_gen::build_trim_mesh(layout, cfg, *sheet);
+    if (!mesh) return std::unexpected(mesh.error());
+
+    const fs::path scene_dir = save_target.empty() ? active_scene_dir : save_target.parent_path();
+    fs::path mesh_path;
+    if (!p.trim_mesh_path.empty()) {
+        auto resolved = f2a_tool_path(p.trim_mesh_path);
+        if (!resolved) return std::unexpected(resolved.error());
+        if (resolved->extension() != ".glb") {
+            return make_error(ErrorCode::InvalidArgument, "level.generate_modular: trim_mesh_path must end in .glb");
+        }
+        mesh_path = *resolved;
+    } else {
+        const std::string name = std::format("level_trim_{:016x}.glb", layout.layout_hash);
+        auto resolved = f2a_tool_path(detail::path_to_utf8(fs::absolute(scene_dir, ec) / "generated" / name));
+        if (!resolved) return std::unexpected(resolved.error());
+        mesh_path = *resolved;
+    }
+    if (auto r = asset::write_trim_glb(*mesh, mesh_path); !r) return std::unexpected(r.error());
+
+    const auto key = [&](const std::string& file) {
+        return scene_key(sheet_path->parent_path() / detail::path_from_utf8(file), scene_dir);
+    };
+    const level_gen::TrimSceneOptions options{.mesh = scene_key(mesh_path, scene_dir),
+                                              .material = key(sheet->material),
+                                              .albedo = key(sheet->maps.albedo.path),
+                                              .normal = key(sheet->maps.normal.path),
+                                              .decal_density = p.trim_decals,
+                                              .surface_detail = p.surface_detail};
+    auto applied = level_gen::apply_trim_visuals(doc, layout, *sheet, options);
+    if (!applied) return std::unexpected(applied.error());
+    auto stats = asset::measure_trim_mesh(*mesh, *sheet);
+    return TrimSummary{
+        .mesh_path = options.mesh,
+        .material = options.material,
+        .sheet = sheet->name,
+        .sheet_license = sheet->license.spdx,
+        .triangles = stats.triangles,
+        .texels_per_meter = sheet->texels_per_meter,
+        .density_min = stats.density_min,
+        .density_max = stats.density_max,
+        .triangles_outside_strip = stats.outside_strip,
+        .strip_area_m2 = std::move(stats.area_m2),
+        .replaced_mesh_entities = applied->removed_mesh_entities,
+        .decals = applied->decals,
+        .build_ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+    };
+}
 
 } // namespace level_gen_json
 
@@ -117,9 +220,12 @@ void EngineRuntime::Impl::register_level_gen_tools(ai_bridge::IMcpToolRegistry& 
              "pattern). Assembles non-overlapping rooms connected via typed door sockets, builds a canonical "
              ".yun.scene.json with deduplicated walls/doorframes/colliders/lighting/AiNavigation, optionally applies "
              "it to the live runtime, and verifies graph reachability, Recast NavMesh paths to every room, and Jolt "
-             "floor/doorway collisions.",
+             "floor/doorway collisions. trim_sheet (Phase H-d, a trim_sheet.json) replaces the per-box materials with "
+             "one merged mesh whose walls, floors, columns, door frames, baseboards, ceiling trim, pipes and vents use "
+             "the strips of that single sheet at constant texel density; trim_decals (0-1) and surface_detail (0-1) "
+             "break up repetition with deferred decals and the procedural macro / imperfection finish.",
          .input_schema_json =
-             R"({"type":"object","properties":{"seed":{"type":"integer","default":42},"room_count":{"type":"integer","minimum":2,"maximum":64,"default":10},"unit_size_m":{"type":"number","minimum":2.2,"maximum":16,"default":4.0},"room_height_m":{"type":"number","minimum":2.4,"maximum":10,"default":3.5},"wall_thickness_m":{"type":"number","default":0.24},"door_width_m":{"type":"number","default":1.8},"door_height_m":{"type":"number","default":2.4},"ceiling_mode":{"type":"string","enum":["solid","open"],"default":"solid"},"door_policy":{"type":"string","enum":["typed","any"],"default":"typed"},"loop_probability":{"type":"number","minimum":0,"maximum":1,"default":0.25},"min_goal_depth":{"type":"integer","minimum":1,"default":3},"forbid_same_template_adjacent":{"type":"boolean","default":false},"prefer_corridor_between_chambers":{"type":"boolean","default":true},"add_props":{"type":"boolean","default":true},"enable_navmesh":{"type":"boolean","default":true},"apply_to_scene":{"type":"boolean","default":true},"verify_navmesh":{"type":"boolean","default":true},"floor_material":{"type":"string"},"wall_material":{"type":"string"},"ceiling_material":{"type":"string"},"trim_material":{"type":"string"},"prop_material":{"type":"string"},"beacon_material":{"type":"string"},"save_path":{"type":"string"}}})"},
+             R"({"type":"object","properties":{"seed":{"type":"integer","default":42},"room_count":{"type":"integer","minimum":2,"maximum":64,"default":10},"unit_size_m":{"type":"number","minimum":2.2,"maximum":16,"default":4.0},"room_height_m":{"type":"number","minimum":2.4,"maximum":10,"default":3.5},"wall_thickness_m":{"type":"number","default":0.24},"door_width_m":{"type":"number","default":1.8},"door_height_m":{"type":"number","default":2.4},"ceiling_mode":{"type":"string","enum":["solid","open"],"default":"solid"},"door_policy":{"type":"string","enum":["typed","any"],"default":"typed"},"loop_probability":{"type":"number","minimum":0,"maximum":1,"default":0.25},"min_goal_depth":{"type":"integer","minimum":1,"default":3},"forbid_same_template_adjacent":{"type":"boolean","default":false},"prefer_corridor_between_chambers":{"type":"boolean","default":true},"add_props":{"type":"boolean","default":true},"enable_navmesh":{"type":"boolean","default":true},"apply_to_scene":{"type":"boolean","default":true},"verify_navmesh":{"type":"boolean","default":true},"floor_material":{"type":"string"},"wall_material":{"type":"string"},"ceiling_material":{"type":"string"},"trim_material":{"type":"string"},"prop_material":{"type":"string"},"beacon_material":{"type":"string"},"save_path":{"type":"string"},"trim_sheet":{"type":"string"},"trim_mesh_path":{"type":"string"},"trim_decals":{"type":"number","minimum":0,"maximum":1,"default":0},"surface_detail":{"type":"number","minimum":0,"maximum":1,"default":0}}})"},
         [this, &runtime](std::string_view params) -> Result<std::string> {
             level_gen_json::GenerateParams p{};
             if (!params.empty() && glz::read<level_gen_json::kLenient>(p, params)) {
@@ -149,6 +255,10 @@ void EngineRuntime::Impl::register_level_gen_tools(ai_bridge::IMcpToolRegistry& 
             cfg.prop_material = p.prop_material;
             cfg.beacon_material = p.beacon_material;
             cfg.templates = std::move(p.templates);
+            if (p.trim_sheet.empty() && (!p.trim_mesh_path.empty() || p.trim_decals != 0.0f || p.surface_detail != 0.0f)) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "level.generate_modular: trim_mesh_path, trim_decals and surface_detail need trim_sheet.");
+            }
 
             auto layout = level_gen::generate_modular_level(cfg);
             if (!layout) return std::unexpected(layout.error());
@@ -157,6 +267,21 @@ void EngineRuntime::Impl::register_level_gen_tools(ai_bridge::IMcpToolRegistry& 
             auto doc = level_gen::build_scene_document(*layout, cfg);
             if (!doc) return std::unexpected(doc.error());
 
+            std::filesystem::path save_target;
+            if (!p.save_path.empty()) {
+                auto resolved = f2a_tool_path(p.save_path);
+                if (!resolved) return std::unexpected(resolved.error());
+                save_target = *resolved;
+            }
+            std::optional<level_gen_json::TrimSummary> trim;
+            if (!p.trim_sheet.empty()) {
+                auto applied = level_gen_json::apply_level_trim(
+                    *doc, *layout, cfg, p, active_scene_dir, save_target,
+                    [this](const std::string& path) { return f2a_tool_path(path); });
+                if (!applied) return std::unexpected(applied.error());
+                trim = std::move(*applied);
+            }
+
             std::string scene_json;
             if (glz::write_json(*doc, scene_json)) {
                 return make_error(ErrorCode::ParseError, "level.generate_modular: failed to serialize scene.");
@@ -164,15 +289,9 @@ void EngineRuntime::Impl::register_level_gen_tools(ai_bridge::IMcpToolRegistry& 
             const f64 scene_build_ms =
                 std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - tb0).count();
 
-            std::filesystem::path save_target;
-            if (!p.save_path.empty()) {
-                auto resolved = f2a_tool_path(p.save_path);
-                if (!resolved) return std::unexpected(resolved.error());
-                save_target = *resolved;
-            }
-
             level_gen_json::GenerateResponse resp{};
             resp.ok = layout->verification.valid;
+            resp.trim = std::move(trim);
             resp.seed = layout->seed;
             resp.layout_hash = layout->layout_hash;
             resp.generation_ms = layout->generation_ms;

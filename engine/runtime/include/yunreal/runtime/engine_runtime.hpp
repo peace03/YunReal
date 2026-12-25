@@ -192,6 +192,8 @@ struct RuntimeFrameStats {
     u32 active_passes = 0;
     u32 draw_calls = 0; ///< GPU-reported draws; arrives one frame late (see take_pass_timings)
     u32 scene_draws = 0; ///< Opaque scene draws submitted this frame (one per instance x primitive)
+    u32 scene_materials = 0; ///< distinct materials among scene_draws (profiling / capture frames only)
+    u32 scene_instances = 0; ///< instances of scene_draws (profiling / capture frames only)
     u32 validation_errors = 0;
     u32 meshlets_visible = 0;
     u32 rt_instances = 0;

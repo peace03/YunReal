@@ -6,6 +6,7 @@
 #include "yunreal/asset/mesh_lod.hpp"
 #include "yunreal/asset/mesh_optimize.hpp"
 #include "yunreal/asset/mesh_recipe.hpp"
+#include "yunreal/asset/trim_sheet.hpp"
 
 #include <glaze/glaze.hpp>
 
@@ -308,8 +309,29 @@ Result<AssetConditionReport> condition_asset(const AssetConditionOptions& o) {
         rep.collision_path = to_utf8(p);
         collider_mesh = rel(p);
     }
-    std::string mesh_renderer = std::format("{{ \"mesh\": {}", q(rel(from_utf8(o.source_path))));
-    if (!material_file.empty()) {
+    std::string render_mesh = rel(from_utf8(o.source_path));
+    std::string trim_material;
+    if (!o.trim_sheet.empty()) {
+        const fs::path sheet_path = from_utf8(o.trim_sheet);
+        auto sheet = load_trim_sheet(sheet_path);
+        if (!sheet) return std::unexpected(sheet.error());
+        auto mapped = map_scene_to_trim(*scene, *sheet, {.role = o.trim_role, .part_roles = o.trim_part_roles, .scale = s});
+        if (!mapped) return std::unexpected(mapped.error());
+        const fs::path p = out_dir / from_utf8(name + ".trim.glb");
+        if (auto r = write_trim_glb(*mapped, p); !r) return std::unexpected(r.error());
+        const TrimMeshStats stats = measure_trim_mesh(*mapped, *sheet, s);
+        render_mesh = rel(p);
+        trim_material = rel(sheet_path.parent_path() / from_utf8(sheet->material));
+        rep.trim = ConditionTrimReport{.mesh_path = render_mesh, .material = trim_material,
+                                       .sheet_license = sheet->license.spdx,
+                                       .texels_per_meter = sheet->texels_per_meter,
+                                       .density_min = stats.density_min, .density_max = stats.density_max,
+                                       .triangles = stats.triangles};
+    }
+    std::string mesh_renderer = std::format("{{ \"mesh\": {}", q(render_mesh));
+    if (!trim_material.empty()) {
+        mesh_renderer += std::format(", \"material\": {}", q(trim_material));
+    } else if (!material_file.empty()) {
         const fs::path p = out_dir / from_utf8(name + ".yun.mat.json");
         if (auto r = write_text(p, material_file); !r) return std::unexpected(r.error());
         mesh_renderer += std::format(", \"material\": {}", q(rel(p)));

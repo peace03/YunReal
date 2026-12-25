@@ -47,6 +47,8 @@ add_library(yr_asset STATIC
     src/terrain_gen.cpp
     src/terrain_gen_erode.cpp
     src/terrain_gen_maps.cpp
+    src/trim_sheet.cpp
+    src/trim_sheet_map.cpp
 )
 add_library(yr::asset ALIAS yr_asset)
 

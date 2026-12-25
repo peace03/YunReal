@@ -1068,6 +1068,14 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .render_width = width,
         .render_height = height,
     };
+    if (exact_timings) { // Phase H-d batching QA: profiling and captures only
+        std::vector<const render::PbrMaterialData*> seen;
+        for (const render::PbrDrawItem& d : draws) {
+            last_stats.scene_instances += static_cast<u32>((std::max)(d.instances.size(), usize{1}));
+            if (std::ranges::none_of(seen, [&](const auto* m) { return *m == d.material; })) seen.push_back(&d.material);
+        }
+        last_stats.scene_materials = static_cast<u32>(seen.size());
+    }
     {
         const core::HeapCounters heap_after = core::heap_counters();
         const rhi::PipelineCreateCounters pso_after = device->pipeline_create_counters();

@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "shader": "pbr_deferred",
+  "alpha_mode": "OPAQUE",
+  "double_sided": false,
+  "scalars": {
+    "metallic": 1.0,
+    "roughness": 1.0
+  },
+  "vectors": {
+    "base_color": [
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "textures": {
+    "albedo": {
+      "path": "industrial_albedo.jpg",
+      "color_space": "srgb"
+    },
+    "normal": {
+      "path": "industrial_normal.jpg",
+      "color_space": "linear"
+    },
+    "metallic_roughness": {
+      "path": "industrial_orm.jpg",
+      "color_space": "linear"
+    },
+    "occlusion": {
+      "path": "industrial_orm.jpg",
+      "color_space": "linear"
+    }
+  }
+}

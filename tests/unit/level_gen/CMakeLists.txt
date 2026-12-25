@@ -1,5 +1,6 @@
 add_executable(yr_level_gen_tests
     test_level_gen.cpp
+    test_trim_level.cpp
 )
 
 target_link_libraries(yr_level_gen_tests
@@ -10,6 +11,8 @@ target_link_libraries(yr_level_gen_tests
         Catch2::Catch2WithMain
         yr_compiler_options
 )
+target_compile_definitions(yr_level_gen_tests PRIVATE
+    YR_TRIM_SHEETS_DIR="${PROJECT_SOURCE_DIR}/samples/trim_sheets")
 
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     target_link_libraries(yr_level_gen_tests
