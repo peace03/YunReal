@@ -3,6 +3,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/render_style.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/ecs/world.hpp"
@@ -194,6 +195,8 @@ struct CameraMatrices {
         }
     });
 
+    cam_tr = ecs::camera_pose(cam_cfg, cam_tr, ecs::isometric_target_position(world, cam_cfg));
+
     const f32 safe_aspect = (std::isfinite(aspect_ratio) && aspect_ratio > 0.01f)
                                 ? aspect_ratio
                                 : (16.0f / 9.0f);
@@ -205,8 +208,7 @@ struct CameraMatrices {
     CameraMatrices out{};
     out.view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
     // Matches the Reversed-Z runtime projection (ImGuizmo detects the reversed range itself).
-    out.proj = ecs::perspective_reversed_z(
-        glm::radians(cam_cfg.fov_deg), safe_aspect, cam_cfg.near_plane, cam_cfg.far_plane);
+    out.proj = ecs::camera_projection(cam_cfg, safe_aspect);
     return out;
 }
 

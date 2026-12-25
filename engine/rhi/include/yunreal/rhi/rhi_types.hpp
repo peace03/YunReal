@@ -1,6 +1,7 @@
 #pragma once
 
 #include "yunreal/core/handle.hpp"
+#include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
 #include <array>
@@ -226,6 +227,9 @@ struct ShaderDesc {
     std::vector<u8> spirv;
     std::string entry_point = "main";
     std::string debug_name;
+    /// Compiles the orthographic-camera variant (IRhiCommandList::set_orthographic) when it is first
+    /// bound; an empty result means the shader has none. Unset: always the normal module.
+    std::function<Result<std::vector<u8>>()> orthographic;
 };
 
 struct VertexAttribute {

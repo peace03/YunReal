@@ -2,6 +2,7 @@
 
 #include "yunreal/core/result.hpp"
 #include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/render_style.hpp"
 #include "yunreal/ecs/world.hpp"
 
 #include <array>
@@ -55,6 +56,7 @@ struct SceneComponents {
     std::optional<LightShaft> light_shaft;
     std::optional<SurfaceFx> surface_fx;
     std::optional<ScreenFx> screen_fx;
+    std::optional<RenderStyle> render_style;
     std::optional<Weather> weather;
     std::optional<Interactable> interactable;
     std::optional<Interactor> interactor;
@@ -178,6 +180,7 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "LightShaft", &T::light_shaft,
         "SurfaceFx", &T::surface_fx,
         "ScreenFx", &T::screen_fx,
+        "RenderStyle", &T::render_style,
         "Weather", &T::weather,
         "Interactable", &T::interactable,
         "Interactor", &T::interactor,

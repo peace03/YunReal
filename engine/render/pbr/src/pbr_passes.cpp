@@ -211,12 +211,13 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     const u32 height = (std::max)(camera.height, 1u);
 
     const auto wet = pbr_detail::water_wet_constants(impl_->water.data);
+    const auto eye = camera.shading_eye(); // view vectors only (rim, parallax, interiors)
     pbr_detail::GbufferFrameConstantsGpu frame_const{
         .view_proj = camera.view_proj,
         .prev_view_proj = camera.prev_view_proj,
         .jitter = camera.jitter,
         .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
-        .camera_pos = {camera.position[0], camera.position[1], camera.position[2], 1.0f},
+        .camera_pos = {eye[0], eye[1], eye[2], 1.0f},
         .wet0 = wet[0],
         .wet1 = wet[1],
         .wet = pbr_detail::surface_wetness_constants(impl_->wetness),
@@ -448,8 +449,8 @@ Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,
         .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
         .width = width,
         .height = height,
-        .near_plane = (std::max)(camera.near_plane, 0.01f),
-        .far_plane = (std::max)(camera.far_plane, camera.near_plane + 1.0f),
+        .near_plane = camera.signed_near((std::max)(camera.near_distance(), 0.01f)),
+        .far_plane = (std::max)(camera.far_plane, camera.near_distance() + 1.0f),
         .radius = (std::max)(camera.gtao_radius, 0.05f),
         .intensity = impl_->desc.enable_gtao ? (std::max)(camera.gtao_intensity, 0.0f) : 0.0f,
         .frame_index = camera.frame_index,
@@ -547,7 +548,8 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     def_const.inv_view_proj = camera.inv_view_proj;
     def_const.view = camera.view;
     def_const.view_proj = camera.view_proj;
-    def_const.camera_pos_near = {camera.position[0], camera.position[1], camera.position[2], camera.near_plane};
+    const auto eye = camera.shading_eye();
+    def_const.camera_pos_near = {eye[0], eye[1], eye[2], camera.near_plane};
     def_const.sun_dir_far = {l_to_sun.x, l_to_sun.y, l_to_sun.z, camera.far_plane};
     def_const.sun_radiance_shadows = {
         lights.sun.color[0] * sun_scale,

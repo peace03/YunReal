@@ -144,10 +144,13 @@ Result<void> ScreenFxPass::Impl::initialize(rhi::IRhiDevice& device) {
     const std::string path = postfx_detail::find_shader_path("shaders/postfx/screen_fx.slang");
     if (path.empty()) return fail({ErrorCode::NotFound, "shaders/postfx/screen_fx.slang not found."});
     const auto compile = [&](const char* entry, rhi::ShaderStage stage) -> Result<rhi::ShaderHandle> {
-        auto spirv = (*compiler)->compile({.source_path = path, .entry_point = entry, .target = asset::ShaderTarget::SpirV});
+        asset::ShaderCompileDesc source{.source_path = path, .entry_point = entry, .target = asset::ShaderTarget::SpirV};
+        auto spirv = (*compiler)->compile(source);
         if (!spirv) return std::unexpected(spirv.error());
         return device.create_shader({.stage = stage, .spirv = std::move(spirv->bytecode), .entry_point = "main",
-                                     .debug_name = std::string("screen_fx_") + entry});
+                                     .debug_name = std::string("screen_fx_") + entry,
+                                     .orthographic = asset::shader_variant(std::move(source), std::move(spirv->dependencies),
+                                                                           "YR_ORTHOGRAPHIC")});
     };
     auto v = compile("vs_main", rhi::ShaderStage::Vertex);
     if (!v) return fail(v.error());

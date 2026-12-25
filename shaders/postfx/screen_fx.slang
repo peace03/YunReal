@@ -177,7 +177,11 @@ float3 scan_color(float2 uv, int2 texel) {
     int2 o[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
     for (int i = 0; i < 5; ++i) {
         float d = g_depth.Load(int3(t + o[i], 0));
+#ifdef YR_ORTHOGRAPHIC // n is -near (common/depth.slang)
+        z[i] = (flags.x & kReversedZ) != 0u ? f - d * (f + n) : d * (f + n) - n;
+#else
         z[i] = (flags.x & kReversedZ) != 0u ? n * f / max(n + d * (f - n), 1e-6f) : n * f / max(f - d * (f - n), 1e-6f);
+#endif
     }
     float edge = saturate((abs(z[1] + z[2] - 2.0f * z[0]) + abs(z[3] + z[4] - 2.0f * z[0])) / (0.02f * z[0] + 0.02f));
     float3 N = g_normal.Load(int3(t, 0)).xyz;

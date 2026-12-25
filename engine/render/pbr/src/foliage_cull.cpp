@@ -244,7 +244,7 @@ Result<void> FoliagePassState::prepare_frame(rhi::IRhiDevice& device) {
 
 Result<void> FoliagePassState::cull_camera(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
                                            const PbrCameraData& camera, u32 phase) {
-    const bool occlusion = data->occlusion_culling;
+    const bool occlusion = data->occlusion_culling && !camera.orthographic(); // the sphere test is perspective
     if (phase == 0u) {
         // Camera counters, rejected and visible counts; shadow counters belong to cull_shadows.
         if (auto r = dispatch_small(ctx, cmd, *this, cs_reset, 0u, kFoliageCounterShadow, nullptr); !r) return r;

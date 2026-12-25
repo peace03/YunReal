@@ -556,7 +556,7 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         if (planar) {
             const pbr_detail::WaterPlanarConstantsGpu pc{.view_proj = camera.view_proj,
                                                          .inv_view_proj = camera.inv_view_proj,
-                                                         .plane = {w.sea_level_y, camera.near_plane, 0.0f, 0.0f}};
+                                                         .plane = {w.sea_level_y, camera.near_distance(), 0.0f, 0.0f}};
             auto pcb = ubo_arena.upload(device, pbr_detail::as_bytes(pc));
             if (!pcb) return std::unexpected(pcb.error());
             constexpr std::array<const char*, 3> names{"pbr_water_planar_clear", "pbr_water_planar_project",

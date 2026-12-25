@@ -153,7 +153,7 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
                           "execute_volumetric_fog requires a valid hdr_lit texture.");
     }
 
-    const f32 near_z = std::max(inputs.camera.near_plane, 0.05f);
+    const f32 near_z = std::max(inputs.camera.near_distance(), 0.05f);
     const f32 far_z = std::max(inputs.camera.far_plane, near_z + 1.0f);
     // Volume cap (default 200 m keeps the previous look); never beyond the camera far plane.
     const f32 requested_max = std::isfinite(settings.volume.fog_max_distance) ? settings.volume.fog_max_distance : 200.0f;
@@ -179,7 +179,7 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
     const FogConstants constants{
         .inv_view_proj = inputs.camera.inv_view_proj,
         .camera_pos = inputs.camera.position,
-        .near_plane = near_z,
+        .near_plane = inputs.camera.signed_near(near_z),
         .sun_direction = settings.sun_direction,
         .far_plane = far_z,
         .fog_density = std::max(settings.volume.fog_density, 0.0f),

@@ -34,13 +34,13 @@ cbuffer FogConstants {
 
 float slice_to_linear_depth(float slice_f, float near_z, float far_z, uint depth_slices) {
     float t = clamp(slice_f / float(depth_slices), 0.0f, 1.0f);
-    float n = max(near_z, 0.05f);
+    float n = max(YR_NEAR(near_z), 0.05f);
     float f = max(far_z, n + 1.0f);
     return n * pow(f / n, t);
 }
 
 float linear_depth_to_slice_w(float linear_z, float near_z, float far_z) {
-    float n = max(near_z, 0.05f);
+    float n = max(YR_NEAR(near_z), 0.05f);
     float f = max(far_z, n + 1.0f);
     float z = clamp(linear_z, n, f);
     return log(z / n) / max(log(f / n), 1e-5f);

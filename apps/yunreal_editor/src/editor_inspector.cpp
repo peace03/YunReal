@@ -307,6 +307,18 @@ void draw_additional_sections(EditorApp& app, std::string_view eid, flecs::entit
         changed |= row::DragFloat("Near Plane", &cam.near_plane, 0.01f, 0.01f, 10.0f);
         changed |= row::DragFloat("Far Plane", &cam.far_plane, 1.0f, 10.0f, 10000.0f);
         changed |= row::Checkbox("Primary", &cam.primary);
+        static constexpr std::array<const char*, 3> kProjections{"perspective", "orthographic", "isometric"};
+        int projection = cam.projection == "orthographic" ? 1 : cam.projection == "isometric" ? 2 : 0;
+        if (row::Combo("Projection", &projection, kProjections.data(), static_cast<int>(kProjections.size()))) {
+            cam.projection = kProjections[static_cast<usize>(projection)];
+            changed = true;
+        }
+        if (projection > 0) changed |= row::DragFloat("Ortho Height (m)", &cam.ortho_height_m, 0.1f, 0.1f, 1000.0f);
+        if (projection == 2) {
+            changed |= row::DragFloat("Iso Yaw (deg)", &cam.iso_yaw_deg, 1.0f, -360.0f, 360.0f);
+            changed |= row::DragFloat("Iso Pitch (deg)", &cam.iso_pitch_deg, 0.5f, 5.0f, 89.0f);
+            changed |= input_text_string("Iso Target", cam.iso_target);
+        }
         if (changed) {
             commit_component_patch(app, eid, "Camera", cam);
         }

@@ -59,7 +59,9 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
     const std::string shader_path =
         path_to_utf8(resolve_repo_or_existing_path("shaders/passes/pbr_forward.slang"));
     // Reversed-Z like the runtime (extract_active_camera uses ecs::perspective_reversed_z).
-    const std::vector<std::string> depth_defines{"YR_REVERSED_Z"};
+    const ActiveCamera cam = extract_active_camera(runtime.world(), width, height);
+    std::vector<std::string> depth_defines{"YR_REVERSED_Z"};
+    if (cam.near_plane < 0.0f) depth_defines.emplace_back("YR_ORTHOGRAPHIC");
     auto vs_comp = (*compiler_res)->compile(
         {.source_path = shader_path, .entry_point = "vs_main", .defines = depth_defines});
     if (!vs_comp) return std::unexpected(vs_comp.error());
@@ -169,7 +171,6 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
     if (!pso_r) return fail(pso_r.error());
     pso = *pso_r;
 
-    const ActiveCamera cam = extract_active_camera(runtime.world(), width, height);
     const DepthFrameConstants fc{
         .view_proj = cam.view_proj,
         .camera_pos = cam.pos,

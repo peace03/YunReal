@@ -18,8 +18,24 @@ float3 reconstruct_world_ray(float2 uv, float4x4 inv_view_proj, float3 camera_po
     float4 far_world = mul(inv_view_proj, float4(ndc.x, ndc.y, kFarDepth, 1.0f));
     float inv_w = (abs(far_world.w) > 1e-6f) ? (1.0f / far_world.w) : 1.0f;
     float3 world_pt = far_world.xyz * inv_w;
+#ifdef YR_ORTHOGRAPHIC // parallel rays along the view direction
+    float3 toward = mul(inv_view_proj, float4(0.0f, 0.0f, 1.0f, 0.0f)).xyz;
+#ifdef YR_REVERSED_Z
+    toward = -toward;
+#endif
+    return safe_normalize(toward, float3(0.0f, 0.0f, -1.0f));
+#endif
     return safe_normalize(world_pt - camera_pos, float3(0.0f, 0.0f, -1.0f));
 }
+
+#ifdef YR_ORTHOGRAPHIC
+// Start of the pixel's view ray: the point of the camera plane the parallel ray passes through.
+float3 reconstruct_ray_origin(float2 uv, float4x4 inv_view_proj, float3 camera_pos, float3 ray_dir) {
+    float4 p = mul(inv_view_proj, float4(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f, 0.5f, 1.0f));
+    float3 at = p.xyz / p.w;
+    return at - ray_dir * dot(at - camera_pos, ray_dir);
+}
+#endif
 
 float linearize_depth_zo(float depth_z, float near_plane, float far_plane) {
     float z = clamp(depth_z, 0.0f, 1.0f);

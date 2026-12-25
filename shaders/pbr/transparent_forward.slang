@@ -108,7 +108,7 @@ static const int kGlassSsrSteps = 32;
 static const int kGlassSsrRefine = 5;
 
 float4 glass_ssr(float3 P, float3 R, float2 pixel) {
-    float near_p = camera_pos_near.w;
+    float near_p = YR_NEAR(camera_pos_near.w);
     float4 c0 = mul(view_proj, float4(P, 1.0f));
     float4 dc = mul(view_proj, float4(R, 0.0f)); // clip-space change per meter along R
     float max_len = min(0.25f * sun_dir_far.w, 200.0f);

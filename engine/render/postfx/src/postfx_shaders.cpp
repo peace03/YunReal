@@ -69,12 +69,13 @@ Result<void> compile_compute_pipeline(
     std::vector<std::string> extra_defines) {
     if (reversed_z) extra_defines.emplace_back("YR_REVERSED_Z");
     const std::string full_path = find_shader_path(rel_path);
-    auto compiled = compiler.compile({
+    asset::ShaderCompileDesc source{
         .source_path = full_path,
         .entry_point = std::string(entry_point),
         .target = asset::ShaderTarget::SpirV,
         .defines = std::move(extra_defines),
-    });
+    };
+    auto compiled = compiler.compile(source);
     if (!compiled) {
         return std::unexpected(compiled.error());
     }
@@ -84,6 +85,7 @@ Result<void> compile_compute_pipeline(
         .spirv = compiled->bytecode,
         .entry_point = "main",
         .debug_name = std::string(debug_name) + "_CS",
+        .orthographic = asset::shader_variant(std::move(source), std::move(compiled->dependencies), "YR_ORTHOGRAPHIC"),
     });
     if (!shader) {
         return std::unexpected(shader.error());

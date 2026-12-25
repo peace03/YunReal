@@ -19,7 +19,8 @@ constexpr std::array kEventTools{"scene.patch",      "character.drive",  "narrat
                                  "forensics.scan",   "forensics.break",  "camera.director", "facial.play",
                                  "facial.set",       "weather.set",      "voxel.edit",    "ai.noise",
                                  "interact.input",   "trigger.teleport", "camera.splash",  "camera.lens",
-                                 "surface_fx.set",   "screen_fx.set",    "screen_fx.shockwave", "screen_fx.transition"};
+                                 "surface_fx.set",   "screen_fx.set",    "screen_fx.shockwave", "screen_fx.transition",
+                                 "render.set_style_preset", "camera.set_projection"};
 
 [[nodiscard]] Result<std::string> read_file(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);

@@ -63,6 +63,37 @@ TEST_CASE("Luau: yr.hold reads the fill of a Hold action", "[luau]") { // Phase 
     CHECK(*sys->state_json() == R"({"hold":0.5})");
 }
 
+TEST_CASE("Luau: yr.render calls the style and projection tools", "[luau]") {
+    ecs::World world;
+    std::vector<std::string> calls;
+    script::LuauHost host;
+    host.call = [&](std::string_view tool, std::string_view params) -> Result<std::string> {
+        calls.push_back(std::string(tool) + " " + std::string(params));
+        if (params.find("nope") != std::string_view::npos) return make_error(ErrorCode::InvalidArgument, "unknown preset");
+        return std::string(R"({"ok":true})");
+    };
+    auto sys = make_system(std::move(host));
+    REQUIRE(sys->load(R"(return { update = function(yr, batch, state)
+        state.ok = yr.render.set_style_preset("cel_shading").ok
+        yr.render.set_style_preset("pixel_art", {outline = 0.5})
+        yr.render.set_projection("isometric", {target = "Hero"})
+        yr.render.get_style_preset()
+        local r, message = yr.render.set_style_preset("nope")
+        state.message = message
+        state.sealed = not pcall(function() yr.render.extra = 1 end)
+    end })", "style").has_value());
+    REQUIRE(sys->update(world, 0.016f).has_value());
+    REQUIRE(calls.size() == 5u);
+    CHECK(calls[0] == R"(render.set_style_preset {"preset":"cel_shading"})");
+    CHECK(calls[1] == R"(render.set_style_preset {"outline":0.5,"preset":"pixel_art"})");
+    CHECK(calls[2] == R"(camera.set_projection {"target":"Hero","mode":"isometric"})");
+    CHECK(calls[3] == "render.get_style_preset {}");
+    const std::string state = *sys->state_json();
+    CHECK(state.find(R"("ok":true)") != std::string::npos);
+    CHECK(state.find("unknown preset") != std::string::npos);
+    CHECK(state.find(R"("sealed":true)") != std::string::npos);
+}
+
 TEST_CASE("Luau: SoA batch writes back to ECS; hot swap keeps state", "[luau]") {
     ecs::World world;
     world.raw().entity("a").set<ecs::Transform>({});

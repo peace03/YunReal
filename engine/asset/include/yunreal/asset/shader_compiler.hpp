@@ -82,6 +82,13 @@ inline constexpr u32 kMaxShaderPermutations = 256;
 /// shipped by package.ps1 is read but never written.
 [[nodiscard]] Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler();
 
+/// Deferred compile of `desc` with one more define, for a variant most sessions never need. The result
+/// is empty when neither the source nor its `dependencies` mention the define (nothing is compiled).
+/// All of them share one compiler, made on the first call. Not observed, not a counted permutation.
+[[nodiscard]] std::function<Result<std::vector<u8>>()> shader_variant(ShaderCompileDesc desc,
+                                                                      std::vector<std::filesystem::path> dependencies,
+                                                                      std::string define);
+
 /// Same, with one explicit cache folder (empty = no cache), keyed without any absolute path so it
 /// can be shipped. An entry stores the hash of every byte Slang read (#include / import,
 /// transitively) and every path it probed and did not find; a lookup must see the same bytes and the

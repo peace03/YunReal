@@ -301,7 +301,8 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
     }
     const std::string shader_path = find_repo_file("shaders/passes/pbr_forward.slang");
     // Reversed-Z like the runtime: ecs::perspective_reversed_z, depth clear 0, GreaterOrEqual.
-    const std::vector<std::string> depth_defines{"YR_REVERSED_Z"};
+    std::vector<std::string> depth_defines{"YR_REVERSED_Z"};
+    if (ecs::is_orthographic(cam_cfg)) depth_defines.emplace_back("YR_ORTHOGRAPHIC");
     auto vs_res = (*compiler_res)->compile({
         .source_path = shader_path,
         .entry_point = "vs_main",
@@ -435,17 +436,14 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         if (auto r = device->upload_buffer(obj.ubo, as_bytes(obj.material)); !r) return std::unexpected(r.error());
     }
 
+    cam_tr = ecs::camera_pose(cam_cfg, cam_tr, ecs::isometric_target_position(world, cam_cfg));
     const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
     const Mat4 cam_rot = yr::ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
     // NVRHI's Vulkan backend already applies VKViewportWithDXCoords; do not pre-flip Y in proj.
-    const Mat4 proj = yr::ecs::perspective_reversed_z(
-        glm::radians(cam_cfg.fov_deg),
-        static_cast<f32>(width) / static_cast<f32>(height),
-        cam_cfg.near_plane,
-        cam_cfg.far_plane);
+    const Mat4 proj = ecs::camera_projection(cam_cfg, static_cast<f32>(width) / static_cast<f32>(height));
 
     std::vector<std::string> written_paths;
     std::vector<ai_bridge::PassTimingReport> pass_reports;
@@ -456,7 +454,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         FrameConstants frame_const{
             .view_proj = proj * view,
             .camera_pos = cam_pos,
-            .near_plane = cam_cfg.near_plane,
+            .near_plane = ecs::is_orthographic(cam_cfg) ? -cam_cfg.near_plane : cam_cfg.near_plane, // sign: PbrCameraData
             .sun_dir = sun_dir,
             .far_plane = cam_cfg.far_plane,
             .sun_color = sun_color,

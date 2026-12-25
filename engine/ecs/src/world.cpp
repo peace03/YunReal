@@ -1,4 +1,5 @@
 #include "yunreal/ecs/world.hpp"
+#include "yunreal/ecs/render_style.hpp"
 
 #include <glaze/glaze.hpp>
 #include <glaze/json/schema.hpp>
@@ -21,7 +22,7 @@ void World::register_core_components() {
         .member<float>("near_plane")
         .member<float>("far_plane")
         .member<bool>("primary")
-        .add(flecs::OnInstantiate, flecs::Inherit);
+        .add(flecs::OnInstantiate, flecs::Inherit); // fields after `primary` hold strings: not reflected
 
     world_.component<DirectionalLight>("yr.DirectionalLight")
         .member<float>("color", 3)
@@ -213,6 +214,8 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<SurfaceFx>("yr.SurfaceFx")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<RenderStyle>("yr.RenderStyle")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<ScreenFx>("yr.ScreenFx")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<StreamedCell>("yr.StreamedCell");
@@ -392,6 +395,7 @@ template Result<std::string> World::json_schema_for<VfxEffect>();
 template Result<std::string> World::json_schema_for<LightShaft>();
 template Result<std::string> World::json_schema_for<SurfaceFx>();
 template Result<std::string> World::json_schema_for<ScreenFx>();
+template Result<std::string> World::json_schema_for<RenderStyle>();
 template Result<std::string> World::json_schema_for<Weather>();
 template Result<std::string> World::json_schema_for<Interactable>();
 template Result<std::string> World::json_schema_for<Interactor>();

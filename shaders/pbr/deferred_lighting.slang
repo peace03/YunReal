@@ -263,7 +263,7 @@ float evaluate_csm_shadow(float3 world_pos, float3 N, float3 L_sun, float view_d
     // Cross-fade into the next cascade over the last 10% of this one so the seam does not pop.
     if (c + 1u < cascade_count) {
         float split_far = csm_split_depths[c];
-        float split_near = (c == 0u) ? camera_pos_near.w : csm_split_depths[c - 1u];
+        float split_near = (c == 0u) ? YR_NEAR(camera_pos_near.w) : csm_split_depths[c - 1u];
         float blend_start = split_far - 0.1f * (split_far - split_near);
         float t = saturate((view_depth - blend_start) / max(split_far - blend_start, 1e-4f));
         if (t > 0.0f) {
@@ -295,8 +295,9 @@ float evaluate_contact_shadow(float3 world_pos, float3 N, float3 L_sun, float vi
             continue;
         }
         // Thin-occluder test: the ray must sit just behind the surface, not far behind a wall.
-        float dz = clip.w - linear_view_depth(scene_d);
-        if (dz > 0.002f * clip.w + 0.004f && dz < 0.08f + 0.01f * clip.w) {
+        float ray_z = YR_CLIP_VIEW_DEPTH(clip, camera_pos_near.w, sun_dir_far.w);
+        float dz = ray_z - linear_view_depth(scene_d);
+        if (dz > 0.002f * ray_z + 0.004f && dz < 0.08f + 0.01f * ray_z) {
             return 0.0f;
         }
     }
@@ -328,8 +329,9 @@ float4 trace_sky_occluder(float3 world_pos, float3 N, float3 R, float view_depth
             continue;
         }
         float scene_lin = linear_view_depth(scene_d);
-        float dz = clip.w - scene_lin;
-        if (dz > 0.01f * clip.w) { // behind on-screen geometry: occluded (no thickness limit, fewer leaf-gap misses)
+        float ray_z = YR_CLIP_VIEW_DEPTH(clip, camera_pos_near.w, sun_dir_far.w);
+        float dz = ray_z - scene_lin;
+        if (dz > 0.01f * ray_z) { // behind on-screen geometry: occluded (no thickness limit, fewer leaf-gap misses)
             float3 hit_albedo = g_albedo_tex.SampleLevel(g_point_clamp_sampler, suv, 0.0f).rgb;
             float3 hit_n = normalize(g_normal_tex.SampleLevel(g_point_clamp_sampler, suv, 0.0f).xyz);
             float3 hit_irr = g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, hit_n, 0.0f).rgb;
@@ -426,7 +428,7 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     float3 L_sun = normalize(sun_dir_far.xyz);
 
     float3 view_pos = mul(view, float4(world_pos, 1.0f)).xyz;
-    float view_depth = max(-view_pos.z, camera_pos_near.w);
+    float view_depth = max(-view_pos.z, YR_NEAR(camera_pos_near.w));
 
     float NdotV = max(dot(N, V), 0.0f);
     float3 F0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metallic);

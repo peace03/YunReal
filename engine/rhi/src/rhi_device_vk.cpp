@@ -721,8 +721,89 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
     return pipelines_.allocate(std::move(*pipeline));
 }
 
+Result<nvrhi::ShaderHandle> RhiDeviceVk::orthographic_module(ShaderHandle handle) {
+    ShaderDesc desc;
+    {
+        const std::scoped_lock lock(shader_pools_mutex_);
+        const InternalShader* s = shaders_.get(handle);
+        if (!s) return nvrhi::ShaderHandle{}; // the pass released its module: no variant
+        if (s->orthographic_resolved || !s->desc.orthographic) return s->orthographic;
+        desc = s->desc;
+    }
+    auto spirv = desc.orthographic(); // compiles outside the lock
+    if (!spirv) return std::unexpected(spirv.error());
+    nvrhi::ShaderHandle module;
+    if (!spirv->empty()) {
+        desc.spirv = std::move(*spirv);
+        desc.debug_name += "_ortho";
+        auto built = build_shader(desc);
+        if (!built) return built;
+        module = std::move(*built);
+    }
+    const std::scoped_lock lock(shader_pools_mutex_);
+    if (InternalShader* s = shaders_.get(handle)) {
+        s->orthographic_resolved = true;
+        s->orthographic = module;
+    }
+    return module;
+}
+
+Result<nvrhi::IGraphicsPipeline*> RhiDeviceVk::graphics_twin(PipelineHandle handle, bool wireframe, bool orthographic) {
+    InternalPipeline* p = pipelines_.get(handle);
+    if (!p) return make_error(ErrorCode::InvalidArgument, "Invalid pipeline handle.");
+    wireframe = wireframe && !p->desc.wireframe;
+    const usize index = (wireframe ? kTwinWireframe : 0u) | (orthographic ? kTwinOrthographic : 0u);
+    if (index == 0u) return p->pipeline.Get();
+    if (p->twins[index]) return p->twins[index].Get();
+
+    GraphicsPipelineDesc desc = p->desc;
+    nvrhi::ShaderHandle vs, fs;
+    bool differs = wireframe;
+    if (orthographic) {
+        auto v = orthographic_module(desc.vertex_shader);
+        if (!v) return std::unexpected(v.error());
+        auto f = orthographic_module(desc.fragment_shader);
+        if (!f) return std::unexpected(f.error());
+        vs = *v;
+        fs = *f;
+        differs = differs || vs || fs;
+    }
+    nvrhi::GraphicsPipelineHandle twin = p->pipeline;
+    if (differs) {
+        const auto* base_vs = shaders_.get(desc.vertex_shader);
+        const auto* base_fs = shaders_.get(desc.fragment_shader);
+        if (!base_vs || !base_fs) return make_error(ErrorCode::InvalidArgument, "Pipeline variant: the pipeline's shaders are gone.");
+        if (!vs) vs = base_vs->shader;
+        if (!fs) fs = base_fs->shader;
+        desc.wireframe = desc.wireframe || wireframe;
+        auto built = build_graphics(desc, vs, fs, &p->binding_layouts); // same sets fit both
+        if (!built) return std::unexpected(built.error());
+        twin = std::move(built->pipeline);
+    }
+    p->twins[index] = twin;
+    return p->twins[index].Get();
+}
+
+Result<nvrhi::IComputePipeline*> RhiDeviceVk::orthographic_twin(ComputePipelineHandle handle) {
+    InternalComputePipeline* p = compute_pipelines_.get(handle);
+    if (!p) return make_error(ErrorCode::InvalidArgument, "Invalid compute pipeline handle.");
+    if (!p->orthographic_twin) {
+        auto cs = orthographic_module(p->desc.compute_shader);
+        if (!cs) return std::unexpected(cs.error());
+        nvrhi::ComputePipelineHandle twin = p->pipeline;
+        if (*cs) {
+            auto built = build_compute(p->desc, *cs, &p->binding_layouts);
+            if (!built) return std::unexpected(built.error());
+            twin = std::move(built->pipeline);
+        }
+        p->orthographic_twin = twin;
+    }
+    return p->orthographic_twin.Get();
+}
+
 Result<InternalPipeline> RhiDeviceVk::build_graphics(const GraphicsPipelineDesc& desc, nvrhi::IShader* vs,
-                                                     nvrhi::IShader* fs) {
+                                                     nvrhi::IShader* fs,
+                                                     const std::vector<BindingSetLayoutInfo>* layouts) {
     if (desc.color_formats.empty() && desc.depth_format == Format::Unknown) {
         return make_error(ErrorCode::InvalidArgument,
                           "Graphics pipeline requires at least one color or depth format.");
@@ -811,7 +892,8 @@ Result<InternalPipeline> RhiDeviceVk::build_graphics(const GraphicsPipelineDesc&
         nvrhi_desc.renderState.depthStencilState.depthWriteEnable = false;
     }
 
-    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings, true);
+    auto layouts_res = layouts != nullptr ? Result<std::vector<BindingSetLayoutInfo>>(*layouts)
+                                          : build_binding_layouts(nvrhi_device_.Get(), desc.bindings, true);
     if (!layouts_res) {
         return std::unexpected(layouts_res.error());
     }
@@ -870,10 +952,12 @@ Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
     return compute_pipelines_.allocate(std::move(*pipeline));
 }
 
-Result<InternalComputePipeline> RhiDeviceVk::build_compute(const ComputePipelineDesc& desc, nvrhi::IShader* cs) {
+Result<InternalComputePipeline> RhiDeviceVk::build_compute(const ComputePipelineDesc& desc, nvrhi::IShader* cs,
+                                                           const std::vector<BindingSetLayoutInfo>* layouts) {
 
-    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings,
-                                             /*allow_volatile_cbs=*/false);
+    auto layouts_res = layouts != nullptr ? Result<std::vector<BindingSetLayoutInfo>>(*layouts)
+                                          : build_binding_layouts(nvrhi_device_.Get(), desc.bindings,
+                                                                  /*allow_volatile_cbs=*/false);
     if (!layouts_res) {
         return std::unexpected(layouts_res.error());
     }

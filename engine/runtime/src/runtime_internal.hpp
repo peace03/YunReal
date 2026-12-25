@@ -8,6 +8,7 @@
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
 #include "yunreal/ecs/lens_droplets.hpp"
+#include "yunreal/ecs/render_style.hpp"
 #include "yunreal/ecs/surface_fx.hpp"
 #include "yunreal/ecs/weather.hpp"
 #include "yunreal/render/diegetic_screen.hpp"
@@ -34,6 +35,7 @@
 #include "yunreal/render/rt_gi_pipeline.hpp"
 #include "yunreal/render/rt_lighting.hpp"
 #include "yunreal/render/effekseer_effects.hpp"
+#include "yunreal/render/style_pass.hpp"
 #include "yunreal/render/vfx_effects.hpp"
 #include "yunreal/render/weather_particles.hpp"
 #endif
@@ -602,6 +604,22 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> screen_fx_shockwave_json(std::string_view params);
     [[nodiscard]] Result<std::string> screen_fx_transition_json(std::string_view params);
     void register_fx_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
+    // Art style presets and the orthographic camera (runtime_style.cpp). Null while photoreal.
+    std::unique_ptr<render::StylePass> style_pass;
+    render::StyleFrame style_frame; ///< this frame's style; inactive = no pass
+    std::string style_warned;       ///< last invalid RenderStyle reported
+    void begin_style_frame();
+    /// Pose of an orthographic / isometric camera: rig target resolved, snapped to whole big pixels
+    /// while a pixel style is on (a scrolling view then does not shimmer).
+    [[nodiscard]] ecs::Transform resolve_ortho_camera(const ecs::Camera& cam, const ecs::Transform& authored);
+    [[nodiscard]] Result<void> register_style_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,
+                                                     const render::PbrCameraData& unjittered,
+                                                     const std::vector<render::PbrDrawItem>& draws);
+    void release_style();
+    [[nodiscard]] Result<std::string> style_json(std::string note);
+    [[nodiscard]] Result<std::string> set_style_json(std::string_view params);
+    [[nodiscard]] Result<std::string> set_projection_json(std::string_view params);
+    void register_style_tools(ai_bridge::IMcpToolRegistry& registry);
     /// Phase H-b grass biomes (runtime_grass_mcp.cpp): grass.set / grass.get.
     [[nodiscard]] flecs::entity rendered_terrain_entity();
     [[nodiscard]] Result<std::string> grass_set_json(std::string_view params);

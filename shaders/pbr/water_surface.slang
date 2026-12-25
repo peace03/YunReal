@@ -402,7 +402,7 @@ float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
     if (reflection.x < 0.5f) {
         return sky;
     }
-    float near_p = camera_pos_near.w;
+    float near_p = YR_NEAR(camera_pos_near.w);
     float4 c0 = mul(view_proj, float4(P, 1.0f));
     float4 dc = mul(view_proj, float4(R, 0.0f)); // clip-space change per meter along R
     float max_len = ocean_params.z > 0.0f ? ocean_params.z : 0.25f * sun_dir_far.w;

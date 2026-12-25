@@ -130,6 +130,14 @@
 - **유체 텍스처** (`FluidTextureCache`): VFX 플립북과 같은 CPU Stable Fluids 해석기(`fluid_sim.hpp`)를 작업자 스레드에서 64프레임으로 한 번 굽습니다. RGBA8 배열(색 혼합, 밀도, 움직임 벡터)과 밉이라 GPU 비용은 샘플링뿐입니다. 최대 8장이고 오래 안 쓴 것부터 버립니다.
 - Slang은 진입점 함수를 다른 진입점에서 부르면 컴파일러가 접근 위반으로 죽습니다. `transparent_forward.slang`의 `YR_TRANSPARENT_AS_FUNCTION` 분기가 그 우회입니다.
 
+### 그림체 프리셋과 직교 카메라 (기본 `photoreal`·원근, 꺼짐)
+
+- **스타일 패스** (`StylePass`, `shaders/postfx/style*.slang`): 톤맵·포렌식 뒤, 화면 효과(`screen_fx`)와 UI 앞에서 `final_ldr`을 다시 칠합니다. RDG 패스 `style`이 GPU 패스 `style_prep`(큰 픽셀 또는 반해상도 붓질)과 `style_final`을 기록합니다. `photoreal`이거나 `strength`가 0이면 패스·파이프라인·텍스처를 만들지 않습니다. TAA 뒤라 히스토리에 섞이지 않습니다.
+- **와이어프레임** (`register_wireframe_lines` + `IRhiCommandList::set_wireframe_override`): 재지정이 켜진 동안 `set_pipeline`이 같은 파이프라인의 선 채움 쌍둥이(첫 사용 때 생성)를 묶습니다. 그래서 G-버퍼 패스 전체(메시·캐릭터·지형·식생·잔디)를 `wire_*` 임시 타깃에 한 번 더 그려 실제 삼각형 선을 얻고, 장면 깊이와 비교해 가려진 선을 뺍니다. `StylePass`와 독립이라 다른 뷰(분할 화면 등)에서도 `wire_depth`만 읽으면 됩니다.
+- **직교 투영**: `PbrCameraData::near_plane`이 **음수**이면 직교 카메라이고 근평면 거리는 절댓값입니다. 부호가 그대로 셰이더에 갑니다. 새 코드는 `orthographic()`·`near_distance()`·`shading_eye()`를 쓰십시오.
+- **직교 셰이더 변형**: 직교용 셰이더 코드는 전부 `#ifdef YR_ORTHOGRAPHIC` 안에 둡니다. 실행 시 분기는 타지 않아도 원근 영상의 픽셀 몇 개를 1/255만큼 바꿨기 때문입니다(측정: 장면당 6~21픽셀). 프레임이 직교 카메라이면 런타임이 `IRhiCommandList::set_orthographic(true)`를 켜고, RHI는 바인딩된 파이프라인의 변형을 **처음 쓸 때** 만들어 끼웁니다(`ShaderDesc::orthographic`, `asset::shader_variant`). 정의를 언급하지 않는 셰이더는 원래 파이프라인을 그대로 씁니다. 직교 카메라를 안 쓰면 아무것도 컴파일하지 않습니다. 셰이더에서 뷰 거리가 필요하면 `clip.w` 대신 `YR_CLIP_VIEW_DEPTH`, 근평면 거리는 `YR_NEAR`를 쓰십시오.
+- **직교에서 달라지는 것**: CSM은 이때 4단을 균등 분할하고, 식생 Hi-Z 가림 컬링은 끕니다. 물·유리의 화면 공간 반사는 직교에서 하늘 반사로 대신합니다.
+
 ## 11. 캐릭터 GPU 스키닝·VAT·BLAS refit (항목 202)
 
 - `yr_render_skin` `CharacterSkinning`: 컴퓨트 `shaders/skin/character_skin.slang`(`cs_skin`, 64 스레드)이 팔레트로 4본 LBS를 계산해 인스턴스별 `asset::Vertex` 배치 정점 버퍼(정점 + 스토리지 + 가속 구조 입력)에 위치·법선·탄젠트를 직접 쓰고, 덮어쓰기 전 위치를 직전 위치 버퍼에 남깁니다. 그래서 기존 CSM·G-버퍼가 그대로 읽고, G-버퍼 전용 VS(`gbuffer_deform.slang` `vs_skinned`)가 직전 위치로 변형 모션 벡터를 냅니다. 팔레트·상수는 에포크 링, 버퍼 해제는 9 에포크 뒤.

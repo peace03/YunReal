@@ -18,6 +18,19 @@ export interface Camera {
     near_plane: number;
     far_plane: number;
     primary: boolean;
+    /** orthographic = parallel rays along the Transform; isometric = rig around iso_target / iso_focus */
+    projection?: "perspective" | "orthographic" | "isometric";
+    /** metres from the bottom to the top of the image */
+    ortho_height_m?: number;
+    iso_yaw_deg?: number;
+    /** 35.264 = true isometric, 30 = 2:1 pixel-art tiles */
+    iso_pitch_deg?: number;
+    /** 0 = automatic */
+    iso_distance_m?: number;
+    /** entity to follow, "" = the world origin */
+    iso_target?: string;
+    /** offset from the target (m) */
+    iso_focus?: Vec3;
 }
 
 export interface MeshRenderer {
@@ -296,6 +309,24 @@ export interface SurfaceFx {
         /** screen UV */
         center?: [number, number];
     };
+}
+/** Art style of the whole 3D image (first entity with it wins). photoreal = no pass. */
+export interface RenderStyle {
+    preset?: "photoreal" | "cel_shading" | "retro_3d" | "pixel_art" | "sketch" | "watercolor" | "1bit" | "wireframe";
+    /** 0-1 blend over the photoreal image */
+    strength?: number;
+    /** 0-2 line strength */
+    outline?: number;
+    /** 0.25-4 stroke spacing (sketch), paper and wash size (watercolor) */
+    pattern_scale?: number;
+    /** retro_3d, pixel_art, 1bit: image lines; 0 = preset default */
+    pixel_height?: number;
+    /** light bands (cel), lightness steps (pixel_art), steps per channel (retro_3d); 0 = preset default */
+    levels?: number;
+    /** dark / line colour, linear RGB */
+    ink?: [number, number, number];
+    /** light / background colour, linear RGB */
+    paper?: [number, number, number];
 }
 /** Phase I-4 screen effects (first entity with it wins), all off by default: layer reveal (3D image or frontend UI), refraction, fluid backdrop under the UI, look of scene / mode transitions. */
 export interface ScreenFx {

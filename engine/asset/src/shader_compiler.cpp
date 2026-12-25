@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -884,6 +885,43 @@ Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler() {
     }
 #endif
     return create_slang_compiler(default_shader_cache_dir());
+}
+
+std::function<Result<std::vector<u8>>()> shader_variant(ShaderCompileDesc desc, std::vector<std::filesystem::path> dependencies,
+                                                        std::string define) {
+    struct Shared {
+        std::mutex mutex;
+        std::unique_ptr<IShaderCompiler> compiler;
+    };
+    // Lives as long as any deferred variant does.
+    static std::mutex shared_mutex;
+    static std::weak_ptr<Shared> shared_weak;
+    std::shared_ptr<Shared> shared;
+    {
+        const std::scoped_lock lock(shared_mutex);
+        shared = shared_weak.lock();
+        if (!shared) shared_weak = shared = std::make_shared<Shared>();
+    }
+    dependencies.push_back(path_from_utf8(desc.source_path));
+    desc.defines.push_back(define);
+    desc.observe = false;
+    return [shared = std::move(shared), desc = std::move(desc), files = std::move(dependencies),
+            define = std::move(define)]() -> Result<std::vector<u8>> {
+        const bool mentioned = std::ranges::any_of(files, [&](const std::filesystem::path& file) {
+            std::ifstream in(file, std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(in), {}).find(define) != std::string::npos;
+        });
+        if (!mentioned) return std::vector<u8>{};
+        const std::scoped_lock lock(shared->mutex);
+        if (!shared->compiler) {
+            auto made = create_slang_compiler();
+            if (!made) return std::unexpected(made.error());
+            shared->compiler = std::move(*made);
+        }
+        auto compiled = shared->compiler->compile(desc);
+        if (!compiled) return std::unexpected(compiled.error());
+        return std::move(compiled->bytecode);
+    };
 }
 
 Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler(std::filesystem::path cache_dir) {

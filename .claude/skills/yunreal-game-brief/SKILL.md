@@ -1,6 +1,6 @@
 ---
 name: yunreal-game-brief
-description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질문 1라운드(6문항) → 1페이지 game-brief.md → 첫 3D 수직 슬라이스 자동 빌드(scripts/brief_to_slice.py, 엔진 MCP만) → 품질 게이트·개선 루프 점수 보고 → 브리프를 고쳐 다시 빌드. Use when the user pitches a new game idea, asks for a game brief / prototype / first vertical slice, or says "make me a game where ...".
+description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질문 1라운드(7문항) → 1페이지 game-brief.md → 첫 3D 수직 슬라이스 자동 빌드(scripts/brief_to_slice.py, 엔진 MCP만) → 품질 게이트·개선 루프 점수 보고 → 브리프를 고쳐 다시 빌드. Use when the user pitches a new game idea, asks for a game brief / prototype / first vertical slice, or says "make me a game where ...".
 ---
 
 # yunreal-game-brief — 아이디어 → 브리프 → 첫 수직 슬라이스
@@ -21,6 +21,7 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
    4. 분위기(시간대·날씨·빛) — 기본: 실내 중립 조명 / 실외 오후 맑음
    5. 색 팔레트 단어 2~3개(steel·rust·teal·sand·moss·stone·wood·ivory·crimson·amber·navy·concrete·brass, 한국어 가능) — 기본: 장소별
    6. 첫 슬라이스 크기(구역 2~4개) — 기본 3
+   7. 그림체와 시점: photoreal(실사) / cel_shading(만화) / retro_3d(옛 콘솔) / pixel_art(도트) / sketch(연필) / watercolor(수채화) / 1bit(흑백 2색) / wireframe(선), 필요하면 "쿼터뷰(isometric)" — 기본: photoreal, 원근 시점. 답은 브리프에 적고, 슬라이스가 생긴 뒤 `render.set_style_preset`·`camera.set_projection`으로 적용해 `scene.save`한다
 2. **1페이지 브리프 작성**: [`game-brief.template.md`](game-brief.template.md)를 복사해 채운다. 규칙:
    - `## In your words`에는 사용자의 말과 답을 **그대로** 옮긴다(요약·수정 금지). 이후 변경은 이 절과 대조한다.
    - 사용자가 주지 않은 값은 채우되 끝에 `*(guessed)*`, "알아서 해"에 대한 답은 `*(provisional)*`를 붙인다. 표시 없는 값 = 사용자가 말한 값.

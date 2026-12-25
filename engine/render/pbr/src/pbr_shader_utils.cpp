@@ -242,14 +242,15 @@ Result<rhi::ShaderHandle> compile_pbr_shader(rhi::IRhiDevice& device,
         extra_defines.insert(extra_defines.begin(), "YR_REVERSED_Z");
     }
 
-    auto compiled = compiler.compile({
+    asset::ShaderCompileDesc source{
         .source_path = path_to_utf8(src_path),
         .entry_point = std::string(entry_point),
         .target = asset::ShaderTarget::SpirV,
         .include_dirs = {path_to_utf8(shader_dir), path_to_utf8(common_dir)},
         .defines = std::move(extra_defines),
         .debug_info = true,
-    });
+    };
+    auto compiled = compiler.compile(source);
     if (!compiled) {
         return std::unexpected(compiled.error());
     }
@@ -259,6 +260,7 @@ Result<rhi::ShaderHandle> compile_pbr_shader(rhi::IRhiDevice& device,
         .spirv = std::move(compiled->bytecode),
         .entry_point = "main",
         .debug_name = std::string(debug_name),
+        .orthographic = asset::shader_variant(std::move(source), std::move(compiled->dependencies), "YR_ORTHOGRAPHIC"),
     });
 }
 
@@ -303,7 +305,7 @@ void compute_csm_cascades(const PbrCameraData& camera,
         CsmCascadeData::kMaxCascades);
     out_csm.cascade_count = count;
 
-    const f32 near_p = (std::max)(camera.near_plane, 0.01f);
+    const f32 near_p = (std::max)(camera.near_distance(), 0.01f);
     const f32 far_p = (std::max)(camera.far_plane, near_p + 1.0f);
 
     // DirectionalLight.shadow_max_distance: the cascades cover [near_p, min(far_p, cap)] in the
@@ -311,7 +313,10 @@ void compute_csm_cascades(const PbrCameraData& camera,
     const f32 cap = lights.sun.shadow_max_distance;
     const bool capped = std::isfinite(cap) && cap > 0.0f;
     if (capped) {
-        constexpr std::array<f32, CsmCascadeData::kMaxCascades> kRatios{0.04f, 0.12f, 0.36f, 1.0f};
+        // Orthographic: every depth fills the same share of the image, so the cascades split evenly.
+        static_assert(CsmCascadeData::kMaxCascades == 4u);
+        const std::array<f32, CsmCascadeData::kMaxCascades> kRatios =
+            camera.orthographic() ? std::array<f32, 4>{0.25f, 0.5f, 0.75f, 1.0f} : std::array<f32, 4>{0.04f, 0.12f, 0.36f, 1.0f};
         const f32 range = (std::max)((std::min)(far_p, cap), near_p + 1.0f) - near_p;
         for (u32 i = 0; i < count; ++i) {
             // Fewer cascades still end at the full range.
@@ -366,7 +371,12 @@ void compute_csm_cascades(const PbrCameraData& camera,
         frustum_near[i] = Vec3(n_h) / (std::abs(n_h.w) > 1e-6f ? n_h.w : 1.0f);
         frustum_far[i] = Vec3(f_h) / (std::abs(f_h.w) > 1e-6f ? f_h.w : 1.0f);
     }
-    if (glm::length(frustum_near[0] - frustum_near[2]) > glm::length(frustum_far[0] - frustum_far[2])) {
+    // A parallel frustum has no smaller end: compare the distances along the view direction instead.
+    const auto depth_of = [&](const Vec3& p) {
+        return -(camera.view[2] * p.x + camera.view[6] * p.y + camera.view[10] * p.z);
+    };
+    if (camera.orthographic() ? depth_of(frustum_near[0]) > depth_of(frustum_far[0])
+                              : glm::length(frustum_near[0] - frustum_near[2]) > glm::length(frustum_far[0] - frustum_far[2])) {
         std::swap(frustum_near, frustum_far); // Reversed-Z: NDC z = 0 is the far plane
     }
 

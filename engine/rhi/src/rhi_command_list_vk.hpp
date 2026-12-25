@@ -38,6 +38,8 @@ public:
     void begin() override;
     void begin_render_pass(const RenderPassDesc& desc) override;
     void set_pipeline(PipelineHandle pipeline) override;
+    void set_wireframe_override(bool enabled) override { wireframe_override_ = enabled; }
+    void set_orthographic(bool enabled) override { orthographic_ = enabled; }
     void set_vertex_buffer(u32 slot, BufferHandle buffer, u64 offset_bytes = 0) override;
     void set_index_buffer(BufferHandle buffer, u64 offset_bytes = 0,
                           bool index_32bit = true) override;
@@ -212,6 +214,9 @@ private:
     nvrhi::CommandListHandle nvrhi_cmd_;
 
     PipelineHandle current_pipeline_{};
+    bool wireframe_override_ = false;
+    bool orthographic_ = false;
+    nvrhi::IComputePipeline* bound_compute_ = nullptr; ///< current_compute_pipeline_ or its variant (retained)
     ComputePipelineHandle current_compute_pipeline_{};
     MeshletPipelineHandle current_meshlet_pipeline_{};
     std::map<std::pair<u32, u32>, AccelStructHandle> bound_accel_structs_;

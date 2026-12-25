@@ -115,6 +115,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.surface_fx.has_value()) {
         e.set<SurfaceFx>(*sc.surface_fx);
     }
+    if (sc.render_style.has_value()) {
+        e.set<RenderStyle>(*sc.render_style);
+    }
     if (sc.screen_fx.has_value()) {
         e.set<ScreenFx>(*sc.screen_fx);
     }
@@ -327,6 +330,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<SurfaceFx>()) {
         sc.surface_fx = e.get<SurfaceFx>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<RenderStyle>()) {
+        sc.render_style = e.get<RenderStyle>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<ScreenFx>()) {
@@ -1098,6 +1105,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_light_shaft = e.has<LightShaft>();
         bool has_surface_fx = e.has<SurfaceFx>();
         bool has_screen_fx = e.has<ScreenFx>();
+        bool has_render_style = e.has<RenderStyle>();
         bool has_weather = e.has<Weather>();
         bool has_interactable = e.has<Interactable>();
         bool has_interactor = e.has<Interactor>();
@@ -1210,6 +1218,9 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_surface_fx && std::string_view("surfacefx").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_render_style && std::string_view("renderstyle").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
             if (!matches && has_screen_fx && std::string_view("screenfx").find(lower_filter) != std::string_view::npos) {

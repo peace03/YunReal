@@ -25,8 +25,22 @@ bool depth_closer(float a, float b) {
 #endif
 
 // Linear view-space distance from a [0,1] depth sample; `eps` guards the denominator.
+// YR_ORTHOGRAPHIC: variant the RHI binds while an orthographic camera renders (rhi::ShaderDesc::
+// orthographic). `n` is then the signed near plane (-near) and depth is linear. A compile-time variant,
+// because even a never-taken branch here moved single pixels of perspective images by 1/255.
+#ifdef YR_ORTHOGRAPHIC
+#define YR_NEAR(n) abs(n)
+#define YR_CLIP_VIEW_DEPTH(clip, n, f) linearize_scene_depth((clip).z, n, f, 1e-6f)
+#else
+#define YR_NEAR(n) (n)
+#define YR_CLIP_VIEW_DEPTH(clip, n, f) ((clip).w)
+#endif
 float linearize_scene_depth(float d, float n, float f, float eps) {
-#ifdef YR_REVERSED_Z
+#if defined(YR_ORTHOGRAPHIC) && defined(YR_REVERSED_Z)
+    return f - d * (f + n);
+#elif defined(YR_ORTHOGRAPHIC)
+    return d * (f + n) - n;
+#elif defined(YR_REVERSED_Z)
     return n * f / max(n + d * (f - n), eps);
 #else
     return n * f / max(f - d * (f - n), eps);

@@ -58,7 +58,7 @@ void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offse
     }
 
     nvrhi::ComputeState state;
-    state.setPipeline(cp->pipeline).setIndirectParams(args);
+    state.setPipeline(bound_compute_).setIndirectParams(args);
     if (!build_binding_sets(cp->binding_layouts, state.bindings, "dispatch_indirect", BindPoint::Compute)) {
         return;
     }

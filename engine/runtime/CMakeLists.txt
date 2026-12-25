@@ -31,6 +31,7 @@ add_library(yr_runtime STATIC
     src/runtime_lens.cpp
     src/runtime_fx.cpp
     src/runtime_fx_mcp.cpp
+    src/runtime_style.cpp
     src/runtime_decal.cpp
     src/runtime_phase_e4.cpp
     src/runtime_frame.cpp

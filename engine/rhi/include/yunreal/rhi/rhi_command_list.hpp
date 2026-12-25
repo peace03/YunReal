@@ -15,6 +15,12 @@ public:
     virtual void begin() = 0;
     virtual void begin_render_pass(const RenderPassDesc& desc) = 0;
     virtual void set_pipeline(PipelineHandle pipeline) = 0;
+    /// While on, set_pipeline binds a line-fill twin of every graphics pipeline (made on first use),
+    /// so any existing pass can be recorded once more as a wireframe. Off by default.
+    virtual void set_wireframe_override(bool /*enabled*/) {}
+    /// While on, set_pipeline and set_compute_pipeline bind the orthographic variant of pipelines whose
+    /// shaders have one (ShaderDesc::orthographic; built on first use). Off by default.
+    virtual void set_orthographic(bool /*enabled*/) {}
     virtual void set_vertex_buffer(u32 slot, BufferHandle buffer, u64 offset_bytes = 0) = 0;
     virtual void set_index_buffer(BufferHandle buffer, u64 offset_bytes = 0,
                                   bool index_32bit = true) = 0;

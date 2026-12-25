@@ -45,6 +45,7 @@ void apply_scene_components(flecs::entity e, const ecs::SceneComponents& sc) {
     if (sc.light_shaft) e.set<ecs::LightShaft>(*sc.light_shaft);
     if (sc.surface_fx) e.set<ecs::SurfaceFx>(*sc.surface_fx);
     if (sc.screen_fx) e.set<ecs::ScreenFx>(*sc.screen_fx);
+    if (sc.render_style) e.set<ecs::RenderStyle>(*sc.render_style);
     if (sc.weather) e.set<ecs::Weather>(*sc.weather);
     if (sc.interactable) e.set<ecs::Interactable>(*sc.interactable);
     if (sc.interactor) e.set<ecs::Interactor>(*sc.interactor);
@@ -108,6 +109,7 @@ void apply_scene_components(flecs::entity e, const ecs::SceneComponents& sc) {
     if (const auto* c = e.try_get<ecs::LightShaft>()) sc.light_shaft = *c;
     if (const auto* c = e.try_get<ecs::SurfaceFx>()) sc.surface_fx = *c;
     if (const auto* c = e.try_get<ecs::ScreenFx>()) sc.screen_fx = *c;
+    if (const auto* c = e.try_get<ecs::RenderStyle>()) sc.render_style = *c;
     if (const auto* c = e.try_get<ecs::Weather>()) sc.weather = *c;
     if (const auto* c = e.try_get<ecs::Interactable>()) sc.interactable = *c;
     if (const auto* c = e.try_get<ecs::Interactor>()) sc.interactor = *c;

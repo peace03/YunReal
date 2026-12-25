@@ -72,9 +72,17 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
 
     float3 P = reconstruct_view_pos(uv, depth);
     float3 N = normalize(mul((float3x3)view, normalize(normal_sample.xyz)));
+#ifdef YR_ORTHOGRAPHIC
+    float3 V = float3(0.0f, 0.0f, 1.0f);
+#else
     float3 V = normalize(-P);
+#endif
 
+#ifdef YR_ORTHOGRAPHIC
+    float view_z = 1.0f;
+#else
     float view_z = max(-P.z, 0.05f);
+#endif
     float proj_scale = abs(proj[1][1]) * 0.5f * float(height);
     float raw_radius_px = (radius * proj_scale) / view_z;
     float screen_radius_px = clamp(raw_radius_px, 3.0f, 48.0f);

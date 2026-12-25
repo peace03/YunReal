@@ -2,6 +2,7 @@
 
 #include "player_options.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/ecs/render_style.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/asset/image_io.hpp"
 #ifdef YR_RUNTIME_HAS_PHASE3
@@ -68,20 +69,17 @@ ActiveCamera extract_active_camera(const ecs::World& world, u32 width, u32 heigh
         }
     });
 
+    cam_tr = ecs::camera_pose(cam_cfg, cam_tr, ecs::isometric_target_position(world, cam_cfg));
     const Vec3 pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
     const Mat4 rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
     const Vec3 fwd = glm::normalize(Vec3(rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 up = glm::normalize(Vec3(rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(pos, pos + fwd, up);
-    const Mat4 proj = ecs::perspective_reversed_z(
-        glm::radians(cam_cfg.fov_deg),
-        static_cast<f32>(width) / static_cast<f32>(height),
-        cam_cfg.near_plane,
-        cam_cfg.far_plane);
+    const Mat4 proj = ecs::camera_projection(cam_cfg, static_cast<f32>(width) / static_cast<f32>(height));
     return ActiveCamera{
         .view_proj = proj * view,
         .pos = pos,
-        .near_plane = cam_cfg.near_plane,
+        .near_plane = ecs::is_orthographic(cam_cfg) ? -cam_cfg.near_plane : cam_cfg.near_plane, // sign: PbrCameraData
         .far_plane = cam_cfg.far_plane,
     };
 }

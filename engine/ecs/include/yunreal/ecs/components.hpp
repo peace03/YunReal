@@ -28,6 +28,15 @@ struct Camera {
     f32 near_plane = 0.1f;
     f32 far_plane = 1000.0f;
     bool primary = false;
+    /// perspective | orthographic (parallel rays along the Transform) | isometric (orthographic rig
+    /// around iso_target / iso_focus; the Transform is not used and not changed)
+    std::string projection = "perspective";
+    f32 ortho_height_m = 12.0f;  ///< metres from the bottom to the top of the image
+    f32 iso_yaw_deg = 45.0f;     ///< isometric: side the camera stands on
+    f32 iso_pitch_deg = 35.264f; ///< isometric: 35.264 = true isometric, 30 = 2:1 pixel-art tiles
+    f32 iso_distance_m = 0.0f;   ///< isometric: camera distance; 0 = automatic
+    std::string iso_target;      ///< isometric: entity to follow ("" = the world origin)
+    std::array<f32, 3> iso_focus{0.0f, 0.0f, 0.0f}; ///< isometric: offset from the target (m)
 };
 
 /// Material override of some parts of a glTF mesh (FoliageSpecies trunk / leaves, MeshRenderer

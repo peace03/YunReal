@@ -126,7 +126,7 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     const pbr_detail::TransparentFrameConstantsGpu frame_const{
         .view_proj = camera.view_proj,
         .view = camera.view,
-        .camera_pos_near = {camera.position[0], camera.position[1], camera.position[2], camera.near_plane},
+        .camera_pos_near = {camera.shading_eye()[0], camera.shading_eye()[1], camera.shading_eye()[2], camera.near_plane},
         .sun_dir_far = {l_to_sun.x, l_to_sun.y, l_to_sun.z, camera.far_plane},
         .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
                          lights.sun.color[2] * sun_scale, time_sec},

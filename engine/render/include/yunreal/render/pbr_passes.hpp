@@ -63,6 +63,8 @@ struct PbrCameraData {
         0.0f, 0.0f, 0.0f, 1.0f,
     };
     std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    /// Negative = orthographic camera with near distance -near_plane: the sign reaches the shaders,
+    /// whose linearize_scene_depth (common/depth.slang) then treats depth as linear.
     f32 near_plane = 0.1f;
     f32 far_plane = 1000.0f;
     u32 width = 1280;
@@ -92,6 +94,18 @@ struct PbrCameraData {
     std::array<f32, 3> sky_radiance_scale{1.0f, 1.0f, 1.0f};
     /// SkyAtmosphere.ibl_intensity: scale of the image-based (environment) diffuse and specular light.
     f32 ibl_intensity = 1.0f;
+
+    [[nodiscard]] bool orthographic() const noexcept { return near_plane < 0.0f; }
+    [[nodiscard]] f32 near_distance() const noexcept { return near_plane < 0.0f ? -near_plane : near_plane; }
+    /// `distance` with the sign convention of near_plane (constants that shaders linearize depth with).
+    [[nodiscard]] f32 signed_near(f32 distance) const noexcept { return orthographic() ? -distance : distance; }
+    /// Eye for view vectors in shading. Orthographic rays are parallel: a point far behind the camera,
+    /// so normalize(eye - P) is the same for the whole image. Perspective: `position`, bit for bit.
+    [[nodiscard]] std::array<f32, 3> shading_eye() const noexcept {
+        if (!orthographic()) return position;
+        constexpr f32 kFar = 1.0e5f; // row 2 of `view` points at the viewer
+        return {position[0] + view[2] * kFar, position[1] + view[6] * kFar, position[2] + view[10] * kFar};
+    }
 };
 
 struct PbrLightData {

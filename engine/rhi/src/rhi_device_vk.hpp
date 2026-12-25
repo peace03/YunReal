@@ -67,6 +67,8 @@ struct InternalBuffer {
 struct InternalShader {
     nvrhi::ShaderHandle shader;
     ShaderDesc desc;
+    bool orthographic_resolved = false;    ///< desc.orthographic was asked
+    nvrhi::ShaderHandle orthographic;      ///< null: no variant, the normal module is used
 };
 
 struct BindingSetLayoutInfo {
@@ -79,10 +81,15 @@ struct BindingSetLayoutInfo {
     bool volatile_cbs = false;
 };
 
+inline constexpr usize kTwinWireframe = 1;
+inline constexpr usize kTwinOrthographic = 2;
+
 struct InternalPipeline {
     nvrhi::GraphicsPipelineHandle pipeline;
     std::vector<BindingSetLayoutInfo> binding_layouts;
     GraphicsPipelineDesc desc;
+    /// Built on first use, dropped with the pipeline; index = kTwinWireframe | kTwinOrthographic.
+    std::array<nvrhi::GraphicsPipelineHandle, 4> twins;
 };
 
 struct InternalSampler {
@@ -94,6 +101,7 @@ struct InternalComputePipeline {
     nvrhi::ComputePipelineHandle pipeline;
     std::vector<BindingSetLayoutInfo> binding_layouts;
     ComputePipelineDesc desc;
+    nvrhi::ComputePipelineHandle orthographic_twin; ///< built on first use, dropped with the pipeline
 };
 
 struct InternalMeshletPipeline {
@@ -271,6 +279,11 @@ public:
     [[nodiscard]] const InternalPipeline* get_pipeline(PipelineHandle handle) const noexcept {
         return pipelines_.get(handle);
     }
+
+    /// The pipeline as a line-fill and / or orthographic twin (IRhiCommandList::set_wireframe_override,
+    /// set_orthographic), built on first use; the pipeline itself when nothing differs. Frame thread.
+    [[nodiscard]] Result<nvrhi::IGraphicsPipeline*> graphics_twin(PipelineHandle handle, bool wireframe, bool orthographic);
+    [[nodiscard]] Result<nvrhi::IComputePipeline*> orthographic_twin(ComputePipelineHandle handle);
 
     [[nodiscard]] const InternalSampler* get_sampler(SamplerHandle handle) const noexcept {
         return samplers_.get(handle);
@@ -521,9 +534,13 @@ private:
     friend class ShaderSwapVk; // rhi_hot_swap_vk.cpp
     // Pipeline construction without touching the pools (any thread).
     [[nodiscard]] Result<nvrhi::ShaderHandle> build_shader(const ShaderDesc& desc);
+    /// Orthographic module of a shader, null when it has none.
+    [[nodiscard]] Result<nvrhi::ShaderHandle> orthographic_module(ShaderHandle handle);
     [[nodiscard]] Result<InternalPipeline> build_graphics(const GraphicsPipelineDesc& desc, nvrhi::IShader* vs,
-                                                          nvrhi::IShader* fs);
-    [[nodiscard]] Result<InternalComputePipeline> build_compute(const ComputePipelineDesc& desc, nvrhi::IShader* cs);
+                                                          nvrhi::IShader* fs,
+                                                          const std::vector<BindingSetLayoutInfo>* layouts = nullptr);
+    [[nodiscard]] Result<InternalComputePipeline> build_compute(const ComputePipelineDesc& desc, nvrhi::IShader* cs,
+                                                                const std::vector<BindingSetLayoutInfo>* layouts = nullptr);
     [[nodiscard]] Result<InternalMeshletPipeline> build_meshlet(const MeshletPipelineDesc& desc, nvrhi::IShader* ts,
                                                                 nvrhi::IShader* ms, nvrhi::IShader* ps);
     /// Held while the shader / pipeline pools change and while a shader swap reads them.

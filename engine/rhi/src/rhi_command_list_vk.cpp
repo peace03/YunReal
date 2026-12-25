@@ -31,6 +31,9 @@ void RhiCommandListVk::begin() {
     in_render_pass_ = false;
     is_closed_ = false;
     current_pipeline_ = PipelineHandle{};
+    wireframe_override_ = false;
+    orthographic_ = false;
+    bound_compute_ = nullptr;
     current_compute_pipeline_ = ComputePipelineHandle{};
     current_meshlet_pipeline_ = MeshletPipelineHandle{};
     bound_accel_structs_.clear();
@@ -216,9 +219,18 @@ void RhiCommandListVk::set_pipeline(PipelineHandle pipeline) {
         set_error(ErrorCode::InvalidArgument, "Invalid pipeline handle.");
         return;
     }
+    nvrhi::IGraphicsPipeline* bound = p->pipeline;
+    if (wireframe_override_ || orthographic_) {
+        auto twin = device_.graphics_twin(pipeline, wireframe_override_, orthographic_);
+        if (!twin) {
+            set_error(twin.error().code, twin.error().message);
+            return;
+        }
+        bound = *twin;
+    }
     current_pipeline_ = pipeline;
-    retained_resources_.push_back(p->pipeline);
-    current_graphics_state_.setPipeline(p->pipeline);
+    retained_resources_.push_back(bound);
+    current_graphics_state_.setPipeline(bound);
 }
 
 void RhiCommandListVk::set_vertex_buffer(u32 slot, BufferHandle buffer, u64 offset_bytes) {
@@ -818,8 +830,18 @@ void RhiCommandListVk::set_compute_pipeline(ComputePipelineHandle pipeline) {
         set_error(ErrorCode::InvalidArgument, "Invalid compute pipeline handle.");
         return;
     }
-    retained_resources_.push_back(cp->pipeline);
+    nvrhi::IComputePipeline* bound = cp->pipeline;
+    if (orthographic_) {
+        auto twin = device_.orthographic_twin(pipeline);
+        if (!twin) {
+            set_error(twin.error().code, twin.error().message);
+            return;
+        }
+        bound = *twin;
+    }
+    retained_resources_.push_back(bound);
     current_compute_pipeline_ = pipeline;
+    bound_compute_ = bound;
 }
 
 void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
@@ -846,7 +868,7 @@ void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
     }
 
     nvrhi::ComputeState compute_state;
-    compute_state.setPipeline(cp->pipeline);
+    compute_state.setPipeline(bound_compute_);
     if (!build_binding_sets(cp->binding_layouts, compute_state.bindings, "dispatch", BindPoint::Compute)) {
         return;
     }

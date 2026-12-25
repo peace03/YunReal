@@ -176,7 +176,11 @@ void cs_froxel_inject(uint3 gid : SV_DispatchThreadID) {
     float linear_z = slice_to_linear_depth(float(gid.z) + jitter, near_plane, fog_max_distance, froxel_depth);
 
     float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
+#ifdef YR_ORTHOGRAPHIC
+    float3 world_pos = reconstruct_ray_origin(uv, inv_view_proj, camera_pos, ray_dir) + ray_dir * linear_z;
+#else
     float3 world_pos = camera_pos + ray_dir * linear_z;
+#endif
     float3 sun_dir = safe_normalize(sun_direction, float3(0.4f, 0.8f, 0.3f));
 
     float height_falloff = exp(-max(world_pos.y - fog_base_height, 0.0f) * fog_height_falloff);

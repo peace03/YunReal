@@ -212,15 +212,9 @@ int yr_define(lua_State* L) {
     return 0;
 }
 
-/// yr.call(tool, params?) -> result table, or nil + message.
-int yr_call(lua_State* L) {
+/// Runs an engine tool with JSON parameters and pushes the result table, or nil + message.
+int call_tool(lua_State* L, std::string_view tool, const std::string& params) {
     auto& s = self(L);
-    const std::string_view tool = check_view(L, 1);
-    std::string params = "{}";
-    if (!lua_isnoneornil(L, 2)) {
-        glz::generic json;
-        if (!to_json(L, 2, json) || glz::write_json(json, params)) luaL_error(L, "yr.call: params must be plain data");
-    }
     const auto t0 = std::chrono::steady_clock::now();
     Result<std::string> result = s.host.call ? s.host.call(tool, params)
                                              : Result<std::string>(make_error(ErrorCode::NotFound, "no host"));
@@ -234,6 +228,39 @@ int yr_call(lua_State* L) {
     lua_pushstring(L, result ? "bad JSON result" : result.error().message.c_str());
     return 2;
 }
+
+/// yr.call(tool, params?) -> result table, or nil + message.
+int yr_call(lua_State* L) {
+    const std::string_view tool = check_view(L, 1);
+    std::string params = "{}";
+    if (!lua_isnoneornil(L, 2)) {
+        glz::generic json;
+        if (!to_json(L, 2, json) || glz::write_json(json, params)) luaL_error(L, "yr.call: params must be plain data");
+    }
+    return call_tool(L, tool, params);
+}
+
+/// fn(name, options?) as a tool call with `key` = name merged into the options.
+int call_named(lua_State* L, std::string_view tool, const char* key) {
+    std::string params = "{}";
+    glz::generic json;
+    if (lua_isnoneornil(L, 2)) {
+        json = glz::generic::object_t{};
+    } else if (!lua_istable(L, 2) || !to_json(L, 2, json)) {
+        luaL_error(L, "options must be a table of plain data");
+    }
+    if (!json.is_object()) json = glz::generic::object_t{}; // an empty table
+    json[key] = std::string(check_view(L, 1));
+    if (glz::write_json(json, params)) luaL_error(L, "options must be a table of plain data");
+    return call_tool(L, tool, params);
+}
+
+/// yr.render.set_style_preset("cel_shading", {outline = 0.5}?)
+int yr_set_style_preset(lua_State* L) { return call_named(L, "render.set_style_preset", "preset"); }
+/// yr.render.get_style_preset() -> {style = {...}, active, pixel_size, presets}
+int yr_get_style_preset(lua_State* L) { return call_tool(L, "render.get_style_preset", "{}"); }
+/// yr.render.set_projection("isometric", {target = "Hero", ortho_height_m = 10}?)
+int yr_set_projection(lua_State* L) { return call_named(L, "camera.set_projection", "mode"); }
 
 /// yr.hud(id, text?, x, y, size?, r?, g?, b?); nil text removes the line.
 int yr_hud(lua_State* L) {
@@ -263,6 +290,13 @@ constexpr luaL_Reg kYr[] = {
     {"axis2", yr_axis2},     {"hold", yr_hold},                 {"device", yr_device},             {"define", yr_define},
     {"push_context", yr_push_context}, {"pop_context", yr_pop_context},
     {"call", yr_call},       {"hud", yr_hud},                   {"log", yr_log},
+    {nullptr, nullptr},
+};
+
+constexpr luaL_Reg kYrRender[] = {
+    {"set_style_preset", yr_set_style_preset},
+    {"get_style_preset", yr_get_style_preset},
+    {"set_projection", yr_set_projection},
     {nullptr, nullptr},
 };
 
@@ -310,6 +344,13 @@ Result<std::unique_ptr<LuauSystem>> LuauSystem::create(const LuauDesc& desc, Lua
         lua_pushcfunction(L, r->func, r->name);
         lua_setfield(L, -2, r->name);
     }
+    lua_newtable(L); // yr.render
+    for (const luaL_Reg* r = kYrRender; r->name != nullptr; ++r) {
+        lua_pushcfunction(L, r->func, r->name);
+        lua_setfield(L, -2, r->name);
+    }
+    lua_setreadonly(L, -1, 1);
+    lua_setfield(L, -2, "render");
     lua_setreadonly(L, -1, 1);
     s.yr_ref = lua_ref(L, -1);
     lua_pop(L, 1);

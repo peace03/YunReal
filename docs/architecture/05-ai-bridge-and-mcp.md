@@ -37,6 +37,9 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `screen_fx.shockwave` | optional `uv` 또는 `position`/`entity`, `strength`, `radius`, `width`, `duration_s`, `dispersion`, `glow`, `progress`, `clear` | 한 번 퍼지는 굴절 링(동시 8개). 월드 중심이면 `radius`는 미터 |
 | `screen_fx.transition` | optional `duration_s`, `mask`, `refraction`, `center`, `progress`, `cancel` | 지금 화면을 얼린 뒤 새 화면이 굴절 리빌로 나타납니다. 호출 → 장면/모드 교체 → 계속 스텝 |
 | `screen_fx.hold` | `progress`(0~1) | 홀드 충전 값. 1에서 충격파 한 번. 창 모드 플레이어는 `transition.hold_action`의 Hold 입력에서 자동으로 넣습니다 |
+| `render.set_style_preset` | optional `preset`, `strength`, `outline`, `pattern_scale`, `pixel_height`, `levels`, `ink`, `paper` | 3D 화면 전체의 그림체(`RenderStyle`). 프리셋을 바꾸면 조정값은 그 프리셋 기본으로 돌아가고, 같은 프리셋에서는 준 키만 바뀝니다. 모르는 키·범위 밖 값은 오류 |
+| `render.get_style_preset` | 없음 | 현재 그림체, 큰 픽셀 크기, 프리셋 목록과 용도 |
+| `camera.set_projection` | optional `camera_entity`, `mode`(`perspective`/`orthographic`/`isometric`), `ortho_height_m`, `yaw_deg`, `pitch_deg`, `distance_m`, `target`, `focus` | 카메라 투영. `isometric`은 `target`을 따라가고 `Transform`은 그대로 둡니다. 응답 `position`은 실제 촬영 위치 |
 | `interact.input` | `grab_held`, `grab_pressed`, `throw_pressed`, `drag_dx`, `drag_dy`(px), `steps`(0~10000), `fixed_dt` | 항목 194. 장면 `Interactor`의 한 프레임 마우스 입력. `steps > 0`이면 그만큼 고정 스텝을 바로 돌립니다. 응답은 `interact.status`(지난 호출 이후 이벤트 포함) |
 | `interact.status` | optional `take_events`(기본 true) | `interactor`·`hovered`(+`hovered_kind`)·`grabbed`·`captures_mouse`·`mechanisms`·`hand`·잡기 분리/힘·충돌음 재생/제한 수·상호작용과 충돌음 CPU ms·렌더 보간 상태·`events`(`grab_begin`/`grab_end`/`thrown`/`grab_broke`/`opened`/`closed`/`valve_done`/`plugged`/`unplugged`) |
 | `physics.stats` | 없음 | 강체(동적/깨어 있음)·관절 수, 최대 선/각속도, 비유한 수, 마지막 스텝 충돌 수·버린 수, 마지막 sim 호출의 `PhysicsWorld::step` CPU ms |

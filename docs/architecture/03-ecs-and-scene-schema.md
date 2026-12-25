@@ -253,6 +253,12 @@ Validated against `schemas/yun.mat.schema.json`.
 - `edge_intensity`와 `fluid.intensity`는 노출의 영향을 받는 HDR 발광 배수이고, `ScreenFx`의 색은 톤매핑 뒤의 표시 값입니다.
 - 예제: `samples/fx/fx_showcase.yun.scene.json`(효과는 모두 꺼진 상태로 저장).
 
+### 그림체와 투영 (`RenderStyle`, `Camera.projection`)
+
+- `RenderStyle` (아무 엔티티 하나, 첫 번째만 적용): `preset`(`photoreal` 기본·`cel_shading`·`retro_3d`·`pixel_art`·`sketch`·`watercolor`·`1bit`·`wireframe`), `strength`, `outline`, `pattern_scale`, `pixel_height`, `levels`, `ink`·`paper`(선형 RGB). 0이나 생략은 프리셋 기본값입니다. 검사는 `validate_render_style`.
+- `Camera.projection`: `perspective`(기본), `orthographic`(`Transform` 방향의 평행 투영), `isometric`(`iso_target` 엔티티 + `iso_focus`를 `iso_yaw_deg`·`iso_pitch_deg`에서 보는 쿼터뷰). `ortho_height_m`은 화면 아래에서 위까지의 미터입니다. `isometric`은 카메라의 `Transform`을 쓰지도 바꾸지도 않으므로 `perspective`로 되돌리면 원래 화면이 나옵니다.
+- 카메라 행렬을 직접 만드는 코드는 `ecs::camera_pose`·`ecs::camera_projection`(`render_style.hpp`)을 쓰십시오.
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.

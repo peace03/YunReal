@@ -74,7 +74,14 @@
             "fov_deg": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 179.0 },
             "near_plane": { "type": "number", "exclusiveMinimum": 0.0 },
             "far_plane": { "type": "number", "exclusiveMinimum": 0.0 },
-            "primary": { "type": "boolean" }
+            "primary": { "type": "boolean" },
+            "projection": { "type": "string", "enum": ["perspective", "orthographic", "isometric"], "default": "perspective", "description": "orthographic = parallel rays along the Transform; isometric = orthographic rig around iso_target / iso_focus (the Transform is not used and not changed)" },
+            "ortho_height_m": { "type": "number", "minimum": 0.01, "maximum": 100000, "default": 12, "description": "metres from the bottom to the top of the image" },
+            "iso_yaw_deg": { "type": "number", "minimum": -360, "maximum": 360, "default": 45 },
+            "iso_pitch_deg": { "type": "number", "minimum": 5, "maximum": 89, "default": 35.264, "description": "35.264 = true isometric, 30 = 2:1 pixel-art tiles" },
+            "iso_distance_m": { "type": "number", "minimum": 0, "maximum": 100000, "default": 0, "description": "0 = automatic" },
+            "iso_target": { "type": "string", "description": "entity to follow, empty = the world origin" },
+            "iso_focus": { "$ref": "#/$defs/Vec3", "description": "offset from the target (m)" }
           }
         },
         "MeshRenderer": {
@@ -704,6 +711,21 @@
                 "center": { "type": "array", "items": {"type": "number", "minimum": -1, "maximum": 2}, "minItems": 2, "maxItems": 2, "default": [0.5, 0.5], "description": "screen UV" }
               }
             }
+          }
+        },
+        "RenderStyle": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Art style of the whole 3D image (first entity with it wins). photoreal = no pass. Set it with render.set_style_preset.",
+          "properties": {
+            "preset": { "type": "string", "enum": ["photoreal", "cel_shading", "retro_3d", "pixel_art", "sketch", "watercolor", "1bit", "wireframe"], "default": "photoreal" },
+            "strength": { "type": "number", "minimum": 0, "maximum": 1, "default": 1, "description": "blend over the photoreal image" },
+            "outline": { "type": "number", "minimum": 0, "maximum": 2, "default": 1, "description": "line strength" },
+            "pattern_scale": { "type": "number", "minimum": 0.25, "maximum": 4, "default": 1, "description": "stroke spacing (sketch), paper and wash size (watercolor)" },
+            "pixel_height": { "type": "integer", "minimum": 0, "maximum": 1080, "default": 0, "description": "retro_3d, pixel_art, 1bit: image lines; 0 = preset default" },
+            "levels": { "type": "integer", "minimum": 0, "maximum": 64, "default": 0, "description": "light bands (cel), lightness steps (pixel_art), steps per channel (retro_3d); 0 = preset default" },
+            "ink": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 3, "maxItems": 3, "description": "dark / line colour, linear RGB" },
+            "paper": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 3, "maxItems": 3, "description": "light / background colour, linear RGB" }
           }
         },
         "ScreenFx": {

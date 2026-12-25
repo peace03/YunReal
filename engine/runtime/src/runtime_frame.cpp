@@ -111,7 +111,8 @@ private:
 };
 
 /// Records and submits one graph without waiting: the GPU runs it while the CPU moves on.
-[[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device, render::RenderGraph& graph) {
+[[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device, render::RenderGraph& graph,
+                                              bool orthographic = false) {
     YR_PROFILE_SCOPE("record_submit_graph");
     auto cmd_res = device.create_command_list();
     if (!cmd_res) {
@@ -119,6 +120,7 @@ private:
     }
     auto& cmd = *cmd_res.value();
     cmd.begin();
+    cmd.set_orthographic(orthographic);
     if (auto r = graph.execute(device, cmd); !r) {
         return std::unexpected(r.error());
     }
@@ -236,6 +238,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     });
 
+    begin_style_frame();
+    const bool ortho = ecs::is_orthographic(cam_cfg);
+    if (ortho) cam_tr = resolve_ortho_camera(cam_cfg, cam_tr);
+
     render::PbrLightData lights{};
     Vec3 sun_to_sky = glm::normalize(Vec3(0.4f, 0.8f, 0.3f));
     world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::DirectionalLight& dl) {
@@ -348,11 +354,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
     update_lens_frame(postfx_settings, cam_pos, cam_fwd, view); // Phase H-b (no-op while off)
     // Reversed-Z (near 1, far 0): matches the reversed_z pipelines created in runtime_renderer.cpp.
-    const Mat4 proj_unjittered = ecs::perspective_reversed_z(
-        glm::radians(cam_cfg.fov_deg),
-        static_cast<f32>(width) / static_cast<f32>(height),
-        cam_cfg.near_plane,
-        cam_cfg.far_plane);
+    const Mat4 proj_unjittered = ecs::camera_projection(cam_cfg, static_cast<f32>(width) / static_cast<f32>(height));
+    const f32 signed_near = ortho ? -cam_cfg.near_plane : cam_cfg.near_plane; // PbrCameraData::near_plane
+    const f32 view_fov_deg = std::clamp(ecs::equivalent_fov_deg(cam_cfg), 1.0f, 170.0f);
     const Mat4 vp_unjittered = proj_unjittered * view;
 
     // 16-phase Halton(2,3) sub-pixel projection jitter for TAA (cancelled in gbuffer.slang velocity).
@@ -374,8 +378,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         jitter[1] = halton(phase, 3u) - 0.5f;
         // perspective_reversed_z (GLM RH_ZO, near/far swapped) keeps proj[2][3] = -1, so ndc.x
         // shifts by -proj[2][0]; the jitter only touches x/y and is depth-convention agnostic.
-        proj[2][0] -= (2.0f * jitter[0]) / static_cast<f32>(width);
-        proj[2][1] += (2.0f * jitter[1]) / static_cast<f32>(height);
+        // Orthographic: clip.w = 1, so the same shift is a translation.
+        const int column = ortho ? 3 : 2;
+        const f32 sign = ortho ? -1.0f : 1.0f;
+        proj[column][0] -= sign * (2.0f * jitter[0]) / static_cast<f32>(width);
+        proj[column][1] += sign * (2.0f * jitter[1]) / static_cast<f32>(height);
     }
     const Mat4 vp = proj * view;
 
@@ -386,7 +393,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .proj = mat4_to_array(proj),
         .prev_view_proj = has_prev_view_proj ? prev_view_proj : mat4_to_array(vp_unjittered),
         .position = {cam_pos.x, cam_pos.y, cam_pos.z},
-        .near_plane = cam_cfg.near_plane,
+        .near_plane = signed_near,
         .far_plane = cam_cfg.far_plane,
         .width = width,
         .height = height,
@@ -459,7 +466,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     std::array<u32, asset::kMeshLodCount> mesh_lod_instances{};
     // Screen size shrinks with a wider FOV: automatic LOD distances scale with it (1 at 60 deg).
     const f32 lod_fov_scale = std::tan(glm::radians(30.0f)) /
-                              std::tan(glm::radians(std::clamp(cam_cfg.fov_deg, 1.0f, 170.0f)) * 0.5f);
+                              std::tan(glm::radians(view_fov_deg) * 0.5f);
     detail::advance_material_cache_frame();
     // Every texture slot of every drawn part asks for its handle; the cache key below allocates, so
     // repeats within this frame are answered from the native path (no copy on a hit).
@@ -484,7 +491,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         });
     // Phase I-4 screen effects of this frame, and whether fluid bakes must finish first.
     fx_wait = exact_timings;
-    if (auto r = begin_fx_frame(vp_unjittered, proj_unjittered[1][1], cam_cfg.near_plane, cam_cfg.far_plane, fx_wait); !r) {
+    if (auto r = begin_fx_frame(vp_unjittered, proj_unjittered[1][1], signed_near, cam_cfg.far_plane, fx_wait); !r) {
         return std::unexpected(r.error());
     }
     // Item 205: forensic timeline keyframe / scrub pose for this render (no-op without forensic
@@ -698,7 +705,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // Item 202 skinned characters / VAT crowds: own vertex buffers, appended after the batches.
         YR_PROFILE_SCOPE("update_characters");
         const CharacterFrameView cview{.camera = cam_pos,
-                                       .fov_y_rad = glm::radians(std::clamp(cam_cfg.fov_deg, 1.0f, 170.0f)),
+                                       .fov_y_rad = glm::radians(view_fov_deg),
                                        .viewport_height = height};
 #ifdef YR_RUNTIME_HAS_PHASE3
         auto* rt_out = rt_gi_initialized ? &rt_draws : nullptr;
@@ -994,6 +1001,13 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // Item 205 scan / hologram / overlay passes on final_ldr after tone mapping (none = no pass).
         if (auto r = register_forensic_passes(render_graph, camera); !r) return std::unexpected(r.error());
     }
+    {
+        // The lines of the wireframe style need the un-jittered camera: it runs after TAA.
+        render::PbrCameraData still = camera;
+        still.view_proj = mat4_to_array(vp_unjittered);
+        still.jitter = {0.0f, 0.0f};
+        if (auto r = register_style_passes(render_graph, camera, still, draws); !r) return std::unexpected(r.error());
+    }
     if (auto r = register_fx_pass(render_graph); !r) return std::unexpected(r.error()); // Phase I-4 (off = no pass)
     if (auto r = render_graph.mark_output("final_ldr"); !r) {
         return std::unexpected(r.error());
@@ -1018,7 +1032,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // 4K). Profiling/capture frames therefore start on an idle queue.
         device->wait_for_submission(device->last_submission_id());
     }
-    if (auto r = execute_graph_once(*device, render_graph); !r) {
+    if (auto r = execute_graph_once(*device, render_graph, ortho); !r) {
         return std::unexpected(r.error());
     }
 

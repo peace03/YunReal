@@ -796,6 +796,7 @@ void EngineRuntime::Impl::shutdown_gpu() {
 
     upscaler.destroy(*device);
     release_fx(); // Phase I-4
+    release_style();
     upscaled_frame = false;
     dynamic_resolution_active = false;
     if (postfx_initialized) {
