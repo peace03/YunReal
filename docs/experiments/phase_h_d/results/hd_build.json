@@ -1,0 +1,116 @@
+{
+ "flat": {
+  "layout_hash": 13832563076610609186,
+  "entity_count": 255,
+  "scene_build_ms": 9.6129,
+  "physics_bodies": 109,
+  "nav_polys": 148,
+  "floor_hits": 10,
+  "trim": null
+ },
+ "multi": {
+  "layout_hash": 13832563076610609186,
+  "entity_count": 255,
+  "scene_build_ms": 8.6373,
+  "physics_bodies": 109,
+  "nav_polys": 148,
+  "floor_hits": 10,
+  "trim": null
+ },
+ "trim": {
+  "layout_hash": 13832563076610609186,
+  "entity_count": 127,
+  "scene_build_ms": 20.6986,
+  "physics_bodies": 109,
+  "nav_polys": 148,
+  "floor_hits": 10,
+  "trim": {
+   "mesh_path": "trim.glb",
+   "material": "../../samples/trim_sheets/industrial/industrial.yun.mat.json",
+   "sheet": "industrial",
+   "sheet_license": "CC0-1.0",
+   "triangles": 5762,
+   "texels_per_meter": 512,
+   "density_min": 511.98645,
+   "density_max": 512.00793,
+   "triangles_outside_strip": 0,
+   "strip_area_m2": {
+    "wall_panel": 2715.4165,
+    "floor_panel": 1000.5499,
+    "vent": 35.498753,
+    "baseboard": 177.48775,
+    "door_frame": 34.323757,
+    "pipe": 29.100006,
+    "bolt_strip": 49.650063,
+    "bevel_edge": 55.006466
+   },
+   "replaced_mesh_entities": 129,
+   "decals": 0,
+   "build_ms": 11.8338
+  }
+ },
+ "trim_bc": {
+  "layout_hash": 13832563076610609186,
+  "entity_count": 127,
+  "scene_build_ms": 34.2163,
+  "physics_bodies": 109,
+  "nav_polys": 148,
+  "floor_hits": 10,
+  "trim": {
+   "mesh_path": "trim_bc.glb",
+   "material": "industrial_bc/industrial.yun.mat.json",
+   "sheet": "industrial",
+   "sheet_license": "CC0-1.0",
+   "triangles": 5762,
+   "texels_per_meter": 512,
+   "density_min": 511.98645,
+   "density_max": 512.00793,
+   "triangles_outside_strip": 0,
+   "strip_area_m2": {
+    "wall_panel": 2715.4165,
+    "floor_panel": 1000.5499,
+    "vent": 35.498753,
+    "baseboard": 177.48775,
+    "door_frame": 34.323757,
+    "pipe": 29.100006,
+    "bolt_strip": 49.650063,
+    "bevel_edge": 55.006466
+   },
+   "replaced_mesh_entities": 129,
+   "decals": 0,
+   "build_ms": 24.8331
+  }
+ },
+ "decor": {
+  "layout_hash": 13832563076610609186,
+  "entity_count": 277,
+  "scene_build_ms": 19.0693,
+  "physics_bodies": 109,
+  "nav_polys": 148,
+  "floor_hits": 10,
+  "trim": {
+   "mesh_path": "decor.glb",
+   "material": "../../samples/trim_sheets/industrial/industrial.yun.mat.json",
+   "sheet": "industrial",
+   "sheet_license": "CC0-1.0",
+   "triangles": 5762,
+   "texels_per_meter": 512,
+   "density_min": 511.98645,
+   "density_max": 512.00793,
+   "triangles_outside_strip": 0,
+   "strip_area_m2": {
+    "wall_panel": 2715.4165,
+    "floor_panel": 1000.5499,
+    "vent": 35.498753,
+    "baseboard": 177.48775,
+    "door_frame": 34.323757,
+    "pipe": 29.100006,
+    "bolt_strip": 49.650063,
+    "bevel_edge": 55.006466
+   },
+   "replaced_mesh_entities": 129,
+   "decals": 150,
+   "build_ms": 11.2645
+  }
+ }
+}

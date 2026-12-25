@@ -1,0 +1,385 @@
+{
+ "runs": 3,
+ "resolution": "1920x1080",
+ "median": {
+  "flat": {
+   "p50_ms": 2.741,
+   "p99_ms": 4.208,
+   "total_gpu_ms": 2.153,
+   "vram_usage_mb": 412.188,
+   "scene_draws": 6,
+   "scene_materials": 6,
+   "scene_instances": 130,
+   "material_mb": 0.0,
+   "draw_calls": 46,
+   "p50_runs": [
+    2.75,
+    2.68,
+    2.74
+   ],
+   "p99_runs": [
+    4.21,
+    3.81,
+    4.23
+   ],
+   "passes": {
+    "csm_cascade_0": [
+     0.045,
+     6
+    ],
+    "csm_cascade_1": [
+     0.049,
+     6
+    ],
+    "csm_cascade_2": [
+     0.023,
+     6
+    ],
+    "csm_cascade_3": [
+     0.015,
+     6
+    ],
+    "pbr_gbuffer": [
+     0.45,
+     6
+    ],
+    "pbr_gtao": [
+     0.39,
+     1
+    ],
+    "pbr_deferred_lighting": [
+     0.572,
+     1
+    ],
+    "PostFx_Sky": [
+     0.06,
+     1
+    ],
+    "PostFx_TAA": [
+     0.265,
+     1
+    ],
+    "PostFx_BloomPrefilter": [
+     0.033,
+     1
+    ],
+    "PostFx_BloomDown": [
+     0.003,
+     1
+    ],
+    "PostFx_BloomUp": [
+     0.024,
+     1
+    ],
+    "PostFx_TonemapAgX": [
+     0.17,
+     1
+    ]
+   }
+  },
+  "multi": {
+   "p50_ms": 3.937,
+   "p99_ms": 5.655,
+   "total_gpu_ms": 3.709,
+   "vram_usage_mb": 732.812,
+   "scene_draws": 6,
+   "scene_materials": 6,
+   "scene_instances": 130,
+   "material_mb": 320.024,
+   "draw_calls": 46,
+   "p50_runs": [
+    3.94,
+    3.89,
+    3.95
+   ],
+   "p99_runs": [
+    6.4,
+    5.04,
+    5.66
+   ],
+   "passes": {
+    "csm_cascade_0": [
+     0.048,
+     6
+    ],
+    "csm_cascade_1": [
+     0.05,
+     6
+    ],
+    "csm_cascade_2": [
+     0.024,
+     6
+    ],
+    "csm_cascade_3": [
+     0.015,
+     6
+    ],
+    "pbr_gbuffer": [
+     1.536,
+     6
+    ],
+    "pbr_gtao": [
+     0.636,
+     1
+    ],
+    "pbr_deferred_lighting": [
+     0.621,
+     1
+    ],
+    "PostFx_Sky": [
+     0.189,
+     1
+    ],
+    "PostFx_TAA": [
+     0.326,
+     1
+    ],
+    "PostFx_BloomPrefilter": [
+     0.033,
+     1
+    ],
+    "PostFx_BloomDown": [
+     0.004,
+     1
+    ],
+    "PostFx_BloomUp": [
+     0.026,
+     1
+    ],
+    "PostFx_TonemapAgX": [
+     0.192,
+     1
+    ]
+   }
+  },
+  "trim": {
+   "p50_ms": 3.014,
+   "p99_ms": 4.272,
+   "total_gpu_ms": 2.587,
+   "vram_usage_mb": 476.992,
+   "scene_draws": 2,
+   "scene_materials": 2,
+   "scene_instances": 2,
+   "material_mb": 64.005,
+   "draw_calls": 26,
+   "p50_runs": [
+    2.98,
+    3.01,
+    3.03
+   ],
+   "p99_runs": [
+    4.81,
+    4.27,
+    4.27
+   ],
+   "passes": {
+    "csm_cascade_0": [
+     0.055,
+     2
+    ],
+    "csm_cascade_1": [
+     0.058,
+     2
+    ],
+    "csm_cascade_2": [
+     0.027,
+     2
+    ],
+    "csm_cascade_3": [
+     0.016,
+     2
+    ],
+    "pbr_gbuffer": [
+     0.71,
+     2
+    ],
+    "pbr_gtao": [
+     0.423,
+     1
+    ],
+    "pbr_deferred_lighting": [
+     0.65,
+     1
+    ],
+    "PostFx_Sky": [
+     0.07,
+     1
+    ],
+    "PostFx_TAA": [
+     0.286,
+     1
+    ],
+    "PostFx_BloomPrefilter": [
+     0.037,
+     1
+    ],
+    "PostFx_BloomDown": [
+     0.004,
+     1
+    ],
+    "PostFx_BloomUp": [
+     0.026,
+     1
+    ],
+    "PostFx_TonemapAgX": [
+     0.182,
+     1
+    ]
+   }
+  },
+  "trim_bc": {
+   "p50_ms": 2.948,
+   "p99_ms": 4.343,
+   "total_gpu_ms": 2.49,
+   "vram_usage_mb": 428.992,
+   "scene_draws": 2,
+   "scene_materials": 2,
+   "scene_instances": 2,
+   "material_mb": 16.006,
+   "draw_calls": 26,
+   "p50_runs": [
+    2.95,
+    2.94,
+    2.96
+   ],
+   "p99_runs": [
+    4.38,
+    4.34,
+    4.31
+   ],
+   "passes": {
+    "csm_cascade_0": [
+     0.053,
+     2
+    ],
+    "csm_cascade_1": [
+     0.056,
+     2
+    ],
+    "csm_cascade_2": [
+     0.026,
+     2
+    ],
+    "csm_cascade_3": [
+     0.015,
+     2
+    ],
+    "pbr_gbuffer": [
+     0.662,
+     2
+    ],
+    "pbr_gtao": [
+     0.408,
+     1
+    ],
+    "pbr_deferred_lighting": [
+     0.632,
+     1
+    ],
+    "PostFx_Sky": [
+     0.068,
+     1
+    ],
+    "PostFx_TAA": [
+     0.278,
+     1
+    ],
+    "PostFx_BloomPrefilter": [
+     0.037,
+     1
+    ],
+    "PostFx_BloomDown": [
+     0.004,
+     1
+    ],
+    "PostFx_BloomUp": [
+     0.025,
+     1
+    ],
+    "PostFx_TonemapAgX": [
+     0.181,
+     1
+    ]
+   }
+  },
+  "decor": {
+   "p50_ms": 3.713,
+   "p99_ms": 5.29,
+   "total_gpu_ms": 3.422,
+   "vram_usage_mb": 476.992,
+   "scene_draws": 2,
+   "scene_materials": 2,
+   "scene_instances": 2,
+   "material_mb": 64.005,
+   "draw_calls": 176,
+   "p50_runs": [
+    3.71,
+    3.68,
+    3.73
+   ],
+   "p99_runs": [
+    5.29,
+    4.8,
+    5.49
+   ],
+   "passes": {
+    "csm_cascade_0": [
+     0.057,
+     2
+    ],
+    "csm_cascade_1": [
+     0.057,
+     2
+    ],
+    "csm_cascade_2": [
+     0.027,
+     2
+    ],
+    "csm_cascade_3": [
+     0.015,
+     2
+    ],
+    "pbr_gbuffer": [
+     1.135,
+     2
+    ],
+    "pbr_decals": [
+     0.216,
+     150
+    ],
+    "pbr_gtao": [
+     0.438,
+     1
+    ],
+    "pbr_deferred_lighting": [
+     0.654,
+     1
+    ],
+    "PostFx_Sky": [
+     0.105,
+     1
+    ],
+    "PostFx_TAA": [
+     0.35,
+     1
+    ],
+    "PostFx_BloomPrefilter": [
+     0.037,
+     1
+    ],
+    "PostFx_BloomDown": [
+     0.004,
+     1
+    ],
+    "PostFx_BloomUp": [
+     0.026,
+     1
+    ],
+    "PostFx_TonemapAgX": [
+     0.253,
+     1
+    ]
+   }
+  }
+ }
+}

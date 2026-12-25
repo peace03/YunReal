@@ -23,7 +23,7 @@ namespace {
 const fs::path kSheet = fs::path(YR_TRIM_SHEETS_DIR) / "industrial" / "trim_sheet.json";
 
 std::string slurp(const fs::path& p) {
-    std::ifstream f(p, std::ios::binary);
+    std::ifstream f(p); // text mode: a Windows checkout may have CRLF
     std::ostringstream ss;
     ss << f.rdbuf();
     return ss.str();

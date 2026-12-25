@@ -1,0 +1,12 @@
+{
+ "trim": {
+  "corr_full": 0.997,
+  "corr_16px": 1.0,
+  "mean_abs_diff_255": 0.47
+ },
+ "decor": {
+  "corr_full": 0.695,
+  "corr_16px": 0.674,
+  "mean_abs_diff_255": 14.41
+ }
+}
