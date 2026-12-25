@@ -1,0 +1,55 @@
+{
+ "fx_showcase": {
+  "differing_px": 0,
+  "images_base": [
+   "c971d37cf7be4212"
+  ],
+  "images_new": [
+   "c971d37cf7be4212"
+  ],
+  "runs": 1
+ },
+ "arena": {
+  "differing_px": 0,
+  "images_base": [
+   "4679778d2fea7109"
+  ],
+  "images_new": [
+   "4679778d2fea7109"
+  ],
+  "runs": 1
+ },
+ "pbr_gallery": {
+  "differing_px": 0,
+  "images_base": [
+   "e5972c2cf672c9b7"
+  ],
+  "images_new": [
+   "e5972c2cf672c9b7"
+  ],
+  "runs": 1
+ },
+ "skyline_pose": {
+  "differing_px": 0,
+  "images_base": [
+   "7db2908b207b9512"
+  ],
+  "images_new": [
+   "7db2908b207b9512"
+  ],
+  "runs": 1
+ },
+ "grass_demo": {
+  "differing_px": 0,
+  "images_base": [
+   "ce7b8028b9be881a",
+   "38fab5915ab277cc"
+  ],
+  "images_new": [
+   "ac87987f822edee3",
+   "ffd4f7dec85c8cbb",
+   "ce7b8028b9be881a"
+  ],
+  "runs": 5
+ }
+}

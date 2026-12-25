@@ -1,0 +1,83 @@
+{
+ "dissolve_3_objects": {
+  "total_off_ms": 2.042,
+  "total_on_ms": 2.091,
+  "passes": {
+   "pbr_gbuffer": 0.034,
+   "csm_cascade_0": 0.02
+  }
+ },
+ "cloak_android": {
+  "total_off_ms": 2.058,
+  "total_on_ms": 1.959,
+  "passes": {
+   "pbr_gbuffer": -0.04,
+   "pbr_transparent_forward": 0.029,
+   "pbr_deferred_lighting": -0.025,
+   "csm_cascade_0": -0.012,
+   "pbr_gtao": -0.012
+  }
+ },
+ "screen_reveal_scan": {
+  "total_off_ms": 1.968,
+  "total_on_ms": 2.115,
+  "passes": {
+   "screen_fx": 0.124,
+   "pbr_deferred_lighting": 0.01
+  }
+ },
+ "screen_reveal_ink": {
+  "total_off_ms": 1.987,
+  "total_on_ms": 2.081,
+  "passes": {
+   "screen_fx": 0.11,
+   "csm_cascade_0": -0.012
+  }
+ },
+ "shockwave_1_ring": {
+  "total_off_ms": 2.121,
+  "total_on_ms": 2.159,
+  "passes": {
+   "screen_fx": 0.044,
+   "PostFx_TAA": -0.018,
+   "csm_cascade_0": -0.012
+  }
+ },
+ "heat_haze": {
+  "total_off_ms": 2.039,
+  "total_on_ms": 2.301,
+  "passes": {
+   "screen_fx": 0.231
+  }
+ },
+ "underwater": {
+  "total_off_ms": 2.113,
+  "total_on_ms": 2.039,
+  "passes": {
+   "screen_fx": 0.063
+  }
+ },
+ "transition_half": {
+  "total_off_ms": 2.008,
+  "total_on_ms": 2.155,
+  "passes": {
+   "screen_fx": 0.128,
+   "csm_cascade_0": 0.01
+  }
+ },
+ "fluid_backdrop": {
+  "total_off_ms": 2.004,
+  "total_on_ms": 2.051,
+  "passes": {
+   "screen_fx": 0.071
+  }
+ },
+ "fluid_shield_and_portal": {
+  "total_off_ms": 2.134,
+  "total_on_ms": 2.258,
+  "passes": {
+   "pbr_transparent_forward": 0.138,
+   "pbr_gbuffer": 0.014
+  }
+ }
+}
