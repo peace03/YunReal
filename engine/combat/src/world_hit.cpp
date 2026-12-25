@@ -27,6 +27,13 @@ Capsule CombatWorld::hurtbox(const Actor& a, u32 index) const noexcept {
     return {detail::to_world(h.a, a.position, a.yaw_deg), detail::to_world(h.b, a.position, a.yaw_deg), h.radius};
 }
 
+bool CombatWorld::walled(Vec3 from, Vec3 to) const noexcept {
+    for (u32 w = 0; w < wall_count_; ++w) {
+        if (sweep_sphere_aabb(from, to, 0.0f, walls_[w])) return true;
+    }
+    return false;
+}
+
 std::optional<Capsule> CombatWorld::weapon(ActorHandle h) const noexcept {
     const Actor* a = actor(h);
     if (a == nullptr || a->active_slot == kNone) return std::nullopt;
@@ -90,7 +97,8 @@ void CombatWorld::sweep_melee(Actor& a, u32 index) noexcept {
                 }
             }
         }
-        if (best_box == kNone) continue;
+        // A swing does not reach through a wall: the line from the pivot to the contact must be clear.
+        if (best_box == kNone || walled(detail::to_world(m.pivot, a.position, a.yaw_deg), best_point)) continue;
         if (tagged(target, tables_->tag_invulnerable)) {
             // Not added to hit_mask: a swing that is still out when the i-frames end can connect.
             if ((a.evaded_mask >> t & 1u) == 0) {

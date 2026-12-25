@@ -166,6 +166,8 @@ private:
     void kill_if_dead(u32 index) noexcept;
     void push_event(Event e) noexcept;
     void spawn_fx(FxKind kind, Vec3 position, Vec3 normal) noexcept;
+    /// True when a wall lies between the two points.
+    [[nodiscard]] bool walled(Vec3 from, Vec3 to) const noexcept;
 
     const Tables* tables_;
     std::array<Actor, kMaxActors> actors_{};

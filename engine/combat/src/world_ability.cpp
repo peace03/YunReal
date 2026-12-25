@@ -94,8 +94,10 @@ void CombatWorld::tick_ability(Actor& a, u32 index) noexcept {
     if (def.projectile != kNone && a.active_elapsed == def.startup_ticks + 1) {
         const Vec3 forward = detail::facing(a.yaw_deg);
         const ActorDef& owner = tables_->actors[a.def];
-        const Vec3 muzzle = a.position + Vec3(0.0f, owner.capsule_height * 0.65f, 0.0f) +
-                            forward * (owner.capsule_radius + tables_->projectiles[def.projectile].radius + 0.05f);
+        const Vec3 chest = a.position + Vec3(0.0f, owner.capsule_height * 0.65f, 0.0f);
+        Vec3 muzzle = chest + forward * (owner.capsule_radius + tables_->projectiles[def.projectile].radius + 0.05f);
+        // Pressed against a thin wall the muzzle would be on the far side: start at the chest instead.
+        if (walled(chest, muzzle)) muzzle = chest;
         spawn_projectile(def.projectile, muzzle, forward, {index, a.generation});
     }
     if (a.active_elapsed > def.startup_ticks + def.active_ticks + def.recovery_ticks) {

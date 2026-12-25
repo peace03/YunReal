@@ -104,6 +104,22 @@ TEST_CASE("thin walls stop projectiles and knocked-back movement capsules", "[co
     CHECK(d.count(EventType::WallImpact) == 1u);
 }
 
+TEST_CASE("neither a swing nor a muzzle reaches through a thin wall", "[combat][sweep]") {
+    Duel d(1.2f);
+    REQUIRE(d.world->add_wall({{-3.0f, 0.0f, 0.55f}, {3.0f, 3.0f, 0.6f}}));
+    REQUIRE(d.use(d.hero, "LightSlash") == ActivateResult::Activated);
+    d.steps(40);
+    CHECK(d.health(d.grunt) == 80.0f);
+    CHECK(d.count(EventType::Hit) == 0u);
+    d.steps(60);
+    Duel e(1.6f);
+    REQUIRE(e.world->add_wall({{-3.0f, 0.0f, 0.4f}, {3.0f, 3.0f, 0.45f}})); // muzzle would be at z = 0.58
+    REQUIRE(e.use(e.hero, "Fireball") == ActivateResult::Activated);
+    e.steps(40);
+    CHECK(e.health(e.grunt) == 80.0f);
+    CHECK(e.count(EventType::WallImpact) == 1u);
+}
+
 TEST_CASE("movement capsule and hurtboxes are separate layers", "[combat][layers]") {
     Duel d(0.2f); // overlapping movement capsules get separated
     d.steps(5);
