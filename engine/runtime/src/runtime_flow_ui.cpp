@@ -237,6 +237,7 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
         desc.height = h > 0u ? h : config.height;
         desc.initial_locale = locale.empty() ? "ko" : std::string(locale);
         desc.shader_root = config.shader_root;
+        desc.dp_ratio = ui::reference_dp_ratio(desc.width, desc.height);
         desc.enable_debugger = true;
         if (auto r = rt->ui->initialize(desc); !r) return r;
 
@@ -446,7 +447,7 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
             if (!p || p->path.empty()) return make_error(ErrorCode::InvalidArgument, "ui.capture_screen requires path.");
             const u32 w = std::clamp(p->width, 320u, 3840u);
             const u32 h = std::clamp(p->height, 240u, 2160u);
-            flow_ui_rt->ui->set_viewport(w, h, 1.0f);
+            flow_ui_rt->ui->set_viewport(w, h, ui::reference_dp_ratio(w, h)); // as the player draws it
             flow_ui_rt->ui->update(0.016f);
 
             const std::filesystem::path dst = detail::path_from_utf8(p->path);

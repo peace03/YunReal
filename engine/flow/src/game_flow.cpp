@@ -736,11 +736,11 @@ void GameFlowStack::refresh_slots() { slots_ = save_slots_.list_slots(); }
 
 void GameFlowStack::sync_document_visibility() {
     if (!ui_) return;
-    // Show the topmost active screen; if it is a transparent modal over Gameplay, keep Gameplay
-    // HUD underneath while hiding intermediate modal menus so cards never visually overlap.
+    // Show the topmost active screen; under Pause keep the Gameplay HUD, and hide intermediate modal
+    // menus so cards never visually overlap. The Settings card fills the safe area, HUD included.
     const std::string top_doc = stack_.empty() ? std::string{} : stack_.back().policy.doc_id;
     const bool show_gameplay_under =
-        !stack_.empty() && stack_.back().policy.transparent && stack_.back().policy.id != ScreenId::Gameplay &&
+        !stack_.empty() && stack_.back().policy.id == ScreenId::Pause &&
         std::ranges::any_of(stack_, [](const StackFrame& f) { return f.policy.id == ScreenId::Gameplay; });
 
     for (const ScreenId sid : kBuiltInScreens) {

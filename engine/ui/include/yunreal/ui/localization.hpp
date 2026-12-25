@@ -66,6 +66,7 @@ struct LocaleOverflowSummary {
     f32 max_overflow_x_px = 0.0f;
     f32 max_overflow_y_px = 0.0f;
     std::vector<std::string> offending_elements;
+    std::vector<std::string> layout_violations; ///< target size / gap / safe area; not part of `passed`
 };
 
 struct LocalizationQaReport {

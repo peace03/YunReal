@@ -1,5 +1,6 @@
 add_executable(yr_editor_overlay_tests
     test_editor_overlay.cpp
+    test_overlay_layout.cpp
 )
 
 target_link_libraries(yr_editor_overlay_tests

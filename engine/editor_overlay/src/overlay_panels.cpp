@@ -1,12 +1,14 @@
 #include "yunreal/editor_overlay/overlay_panel.hpp"
 
 #include "yunreal/ecs/components.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 #include "yunreal/prefab/schema_validator.hpp"
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <glaze/glaze.hpp>
@@ -42,11 +44,10 @@ public:
     std::string_view category() const noexcept override { return "World"; }
     bool visible() const noexcept override { return visible_; }
     void set_visible(bool v) noexcept override { visible_ = v; }
+    PanelDock dock() const noexcept override { return {PanelDock::Column::Left, 320.0f}; }
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        ImGui::SetNextWindowPos(ImVec2(12.0f, 56.0f), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(310.0f, 348.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Scene & Sparse Prefabs", &visible_)) {
             ImGui::End();
             return;
@@ -65,7 +66,7 @@ public:
                         if (ctx.selected_entity_id) *ctx.selected_entity_id = inst->entity_id;
                     }
                     if (sel && !inst->overrides.empty()) {
-                        ImGui::Indent(12.0f);
+                        ImGui::Indent();
                         for (usize i = 0; i < inst->overrides.size(); ++i) {
                             const auto& ov = inst->overrides[i];
                             ImGui::PushID(static_cast<int>(i));
@@ -107,14 +108,16 @@ public:
                             }
                             ImGui::PopID();
                         }
-                        ImGui::Unindent(12.0f);
+                        ImGui::Unindent();
                     }
                 }
             }
         }
 
         if (ctx.world && ImGui::CollapsingHeader("Scene Entities", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::BeginChild("##entity_list", ImVec2(0.0f, 170.0f), true);
+            // Fills the rest of the panel, at least four rows (the panel scrolls below that).
+            const f32 list_height = (std::max)(ImGui::GetContentRegionAvail().y, 4.0f * ImGui::GetTextLineHeightWithSpacing());
+            ImGui::BeginChild("##entity_list", ImVec2(0.0f, list_height), true);
             ctx.world->raw().each([&](flecs::entity e, const ecs::Transform&) {
                 const char* nm = e.name().c_str();
                 if (!nm || nm[0] == '\0') return;
@@ -142,32 +145,31 @@ public:
     std::string_view category() const noexcept override { return "Editing"; }
     bool visible() const noexcept override { return visible_; }
     void set_visible(bool v) noexcept override { visible_ = v; }
+    PanelDock dock() const noexcept override { return {PanelDock::Column::Right, 432.0f}; }
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        ImGui::SetNextWindowPos(ImVec2(static_cast<f32>(ctx.viewport_width) - 362.0f, 56.0f),
-                                ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(350.0f, 394.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Transform & Gizmo", &visible_)) {
             ImGui::End();
             return;
         }
 
         if (ctx.gizmo) {
+            // Two columns, so every label is whole at the panel's width.
+            const f32 second_column = std::floor(ImGui::GetWindowWidth() * 0.5f);
             int mode = static_cast<int>(ctx.gizmo->mode());
             if (ImGui::RadioButton("Move (W)", &mode, 0)) ctx.gizmo->set_mode(GizmoMode::Translate);
-            ImGui::SameLine();
-            if (ImGui::RadioButton("Rot (E)", &mode, 1)) ctx.gizmo->set_mode(GizmoMode::Rotate);
-            ImGui::SameLine();
+            ImGui::SameLine(second_column);
+            if (ImGui::RadioButton("Rotate (E)", &mode, 1)) ctx.gizmo->set_mode(GizmoMode::Rotate);
             if (ImGui::RadioButton("Scale (R)", &mode, 2)) ctx.gizmo->set_mode(GizmoMode::Scale);
-            ImGui::SameLine();
+            ImGui::SameLine(second_column);
             if (ImGui::RadioButton("Bounds (B)", &mode, 3)) ctx.gizmo->set_mode(GizmoMode::Bounds);
 
             bool local = ctx.gizmo->space() == GizmoSpace::Local;
             if (ImGui::Checkbox("Local Space", &local)) {
                 ctx.gizmo->set_space(local ? GizmoSpace::Local : GizmoSpace::World);
             }
-            ImGui::SameLine();
+            ImGui::SameLine(second_column);
             bool snap = ctx.gizmo->snap_enabled();
             if (ImGui::Checkbox("Snap (Ctrl)", &snap)) {
                 ctx.gizmo->set_snap_enabled(snap);
@@ -178,12 +180,16 @@ public:
         const std::string sel_id = ctx.selected_entity_id ? *ctx.selected_entity_id : std::string{};
         flecs::entity e = find_entity(ctx.world, sel_id);
         if (e.is_valid() && e.has<ecs::Transform>()) {
-            ImGui::Text("Selected: %s", sel_id.c_str());
+            tool_style::field_label("Selected");
+            ImGui::TextUnformatted(sel_id.c_str());
             ecs::Transform tr = e.get<ecs::Transform>();
             const ecs::Transform prev = tr;
-            bool edited_pos = ImGui::DragFloat3("Position", tr.position.data(), 0.05f);
-            bool edited_rot = ImGui::DragFloat3("Rotation", tr.rotation_euler_deg.data(), 0.5f);
-            bool edited_scl = ImGui::DragFloat3("Scale", tr.scale.data(), 0.05f, 0.05f, 100.0f);
+            tool_style::field_label("Position");
+            const bool edited_pos = ImGui::DragFloat3("##Position", tr.position.data(), 0.05f);
+            tool_style::field_label("Rotation");
+            const bool edited_rot = ImGui::DragFloat3("##Rotation", tr.rotation_euler_deg.data(), 0.5f);
+            tool_style::field_label("Scale");
+            const bool edited_scl = ImGui::DragFloat3("##Scale", tr.scale.data(), 0.05f, 0.05f, 100.0f);
 
             auto push_vec3 = [&](const char* label, const char* path, const char* mkey,
                                  const std::array<f32, 3>& before, const std::array<f32, 3>& after) {
@@ -217,7 +223,8 @@ public:
 
             if (const auto* col = e.try_get<ecs::Collider>()) {
                 ecs::Collider next_col = *col;
-                if (ImGui::DragFloat3("Collider HalfExt", next_col.half_extents.data(), 0.02f, 0.05f, 100.0f)) {
+                tool_style::field_label("Half extents", "Collider half extents");
+                if (ImGui::DragFloat3("##HalfExtents", next_col.half_extents.data(), 0.02f, 0.05f, 100.0f)) {
                     e.set<ecs::Collider>(next_col);
                     push_vec3("Bounds", "/Collider/half_extents", "ui:bounds", col->half_extents, next_col.half_extents);
                 }
@@ -245,11 +252,10 @@ public:
     std::string_view category() const noexcept override { return "Debug"; }
     bool visible() const noexcept override { return visible_; }
     void set_visible(bool v) noexcept override { visible_ = v; }
+    PanelDock dock() const noexcept override { return {PanelDock::Column::Left, 256.0f}; }
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_ || !ctx.debug_flags) return;
-        ImGui::SetNextWindowPos(ImVec2(12.0f, 416.0f), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(335.0f, 195.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Debug Lines", &visible_)) {
             ImGui::End();
             return;
@@ -261,9 +267,10 @@ public:
         ImGui::Checkbox("Selected Bounds", &f.bounds);
         ImGui::Separator();
         ImGui::Checkbox("Hardware Depth Test (G)", &f.depth_test);
-        ImGui::SliderFloat("Line Width (px)", &f.line_width_px, 1.0f, 5.0f, "%.2f");
+        tool_style::field_label("Line width");
+        ImGui::SliderFloat("##LineWidth", &f.line_width_px, 1.0f, 5.0f, "%.1f px");
         if (ctx.last_line_stats) {
-            ImGui::Text("Depth: %u | Overlay: %u | Draws: %u (%s)",
+            ImGui::TextWrapped("Depth: %u | Overlay: %u | Draws: %u (%s)",
                         ctx.last_line_stats->depth_tested_segments,
                         ctx.last_line_stats->overlay_segments,
                         ctx.last_line_stats->draw_calls,
@@ -284,12 +291,10 @@ public:
     std::string_view category() const noexcept override { return "Editing"; }
     bool visible() const noexcept override { return visible_; }
     void set_visible(bool v) noexcept override { visible_ = v; }
+    PanelDock dock() const noexcept override { return {PanelDock::Column::Right, 216.0f}; }
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_ || !ctx.commands) return;
-        ImGui::SetNextWindowPos(ImVec2(static_cast<f32>(ctx.viewport_width) - 362.0f, 458.0f),
-                                ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(350.0f, 225.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Undo / Redo History", &visible_)) {
             ImGui::End();
             return;
@@ -298,11 +303,11 @@ public:
         ImGui::BeginDisabled(!ctx.commands->can_undo());
         if (ImGui::Button("Undo (Ctrl+Z)")) (void)ctx.commands->undo();
         ImGui::EndDisabled();
-        ImGui::SameLine();
+        tool_style::same_line_if_fits(tool_style::button_width("Redo (Ctrl+Y)"));
         ImGui::BeginDisabled(!ctx.commands->can_redo());
         if (ImGui::Button("Redo (Ctrl+Y)")) (void)ctx.commands->redo();
         ImGui::EndDisabled();
-        ImGui::SameLine();
+        tool_style::same_line_if_fits(tool_style::button_width("Validate JSON"));
         if (ImGui::Button("Validate JSON")) {
             if (auto json = ctx.commands->export_history_json()) {
                 const auto rep = prefab::validate_edit_command_json(*json);
@@ -316,7 +321,8 @@ public:
             ImGui::TextWrapped("%s", last_validation_.c_str());
         }
         ImGui::Separator();
-        ImGui::BeginChild("##cmd_scroll", ImVec2(0.0f, 100.0f), true);
+        const f32 list_height = (std::max)(ImGui::GetContentRegionAvail().y, 3.0f * ImGui::GetTextLineHeightWithSpacing());
+        ImGui::BeginChild("##cmd_scroll", ImVec2(0.0f, list_height), true);
         const auto stack = ctx.commands->undo_stack();
         for (usize i = stack.size(); i > 0u; --i) {
             const auto& c = stack[i - 1u];
@@ -341,11 +347,10 @@ public:
     std::string_view category() const noexcept override { return "Diagnostics"; }
     bool visible() const noexcept override { return visible_; }
     void set_visible(bool v) noexcept override { visible_ = v; }
+    PanelDock dock() const noexcept override { return {PanelDock::Column::Center, 420.0f}; }
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        ImGui::SetNextWindowPos(ImVec2(12.0f, 56.0f), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(335.0f, 348.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("F3-A Subsystem Inspector", &visible_)) {
             ImGui::End();
             return;
@@ -364,6 +369,7 @@ public:
             insp->set_enabled(true);
         }
 
+        ImGui::SetNextItemWidth(-(tool_style::checkbox_width("Writable") + ImGui::GetStyle().ItemSpacing.x));
         ImGui::InputTextWithHint("##search", "Filter property...", search_buf_.data(), search_buf_.size());
         ImGui::SameLine();
         ImGui::Checkbox("Writable", &only_writable_);
@@ -382,13 +388,13 @@ public:
             if (!ImGui::CollapsingHeader(hdr.c_str())) continue;
             for (const auto& prop : sub.properties) {
                 ImGui::PushID((sub.id + "." + prop.key).c_str());
+                tool_style::field_label(prop.key.c_str());
                 if (!prop.writable) {
-                    ImGui::Text("%s: %s %s", prop.key.c_str(), prop.value.c_str(), prop.unit.c_str());
+                    ImGui::TextWrapped("%s %s", prop.value.c_str(), prop.unit.c_str());
                 } else {
                     std::array<char, 128> buf{};
                     std::snprintf(buf.data(), buf.size(), "%s", prop.value.c_str());
-                    ImGui::SetNextItemWidth(130.0f);
-                    if (ImGui::InputText(prop.key.c_str(), buf.data(), buf.size(),
+                    if (ImGui::InputText("##value", buf.data(), buf.size(),
                                          ImGuiInputTextFlags_EnterReturnsTrue)) {
                         const std::string next_val(buf.data());
                         if (next_val != prop.value) {

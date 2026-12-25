@@ -5,6 +5,7 @@
 
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/editor/editor_app.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -13,6 +14,7 @@
 #include <array>
 #include <cctype>
 #include <cstring>
+#include <format>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -20,7 +22,15 @@
 
 namespace yr::editor {
 
+namespace tool_style = editor_overlay::tool_style;
+
 namespace {
+
+/// Tab bar, two rows of controls and the window padding.
+[[nodiscard]] f32 toolbar_height() {
+    return ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y + 2.0f * tool_style::kRowHeight +
+           tool_style::kTight;
+}
 
 [[nodiscard]] std::string to_lower(std::string_view sv) {
     std::string out;
@@ -43,10 +53,19 @@ void build_default_dock_layout(ImGuiID dockspace_id, ImVec2 pos, ImVec2 size) {
     ImGuiID right_id = 0;
     ImGuiID bottom_id = 0;
 
-    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Up, 0.11f, &top_id, &main_id);
-    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Left, 0.21f, &left_id, &main_id);
-    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Right, 0.26f, &right_id, &main_id);
-    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Down, 0.28f, &bottom_id, &main_id);
+    // Panels have a size in pixels, a little more on large screens; the viewport takes the rest.
+    const f32 left_width = std::clamp(size.x * 0.2f, 280.0f, 360.0f);
+    const f32 right_width = std::clamp(size.x * 0.22f, 360.0f, 440.0f);
+    const f32 body_height = size.y - toolbar_height();
+    const f32 bottom_height = (std::max)(body_height * 0.28f, 240.0f);
+    const auto share = [](f32 px, f32 total) { return std::clamp(px / (std::max)(total, 1.0f), 0.05f, 0.4f); };
+    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Up, share(toolbar_height(), size.y), &top_id, &main_id);
+    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Left, share(left_width, size.x), &left_id, &main_id);
+    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Right, share(right_width, size.x - left_width), &right_id, &main_id);
+    ImGui::DockBuilderSplitNode(main_id, ImGuiDir_Down, share(bottom_height, body_height), &bottom_id, &main_id);
+    if (ImGuiDockNode* top = ImGui::DockBuilderGetNode(top_id)) {
+        top->SetLocalFlags(top->LocalFlags | ImGuiDockNodeFlags_NoResizeY);
+    }
 
     ImGui::DockBuilderDockWindow("Transport Toolbar", top_id);
     ImGui::DockBuilderDockWindow("Scene Hierarchy", left_id);
@@ -93,18 +112,21 @@ void draw_transport_toolbar_panel(EditorApp& app) {
         }
     }
 
+    ImGui::SameLine(0.0f, 2.0f * tool_style::kGap);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("AOV");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(145.0f);
+    ImGui::SetNextItemWidth(144.0f);
     int aov_idx = static_cast<int>(app.active_aov());
     std::array<const char*, kAovChannelCount> aov_labels{};
     for (u32 i = 0; i < kAovChannelCount; ++i) {
         aov_labels[i] = aov_channel_label(static_cast<AovChannel>(i));
     }
-    if (ImGui::Combo("AOV", &aov_idx, aov_labels.data(), static_cast<int>(kAovChannelCount))) {
+    if (ImGui::Combo("##AOV", &aov_idx, aov_labels.data(), static_cast<int>(kAovChannelCount))) {
         app.set_active_aov(static_cast<AovChannel>(aov_idx));
     }
 
-    ImGui::SameLine();
+    ImGui::SameLine(0.0f, 2.0f * tool_style::kGap);
     const auto op = app.gizmo_operation();
     if (ImGui::RadioButton("Translate", op == GizmoOperation::Translate)) {
         app.set_gizmo_operation(GizmoOperation::Translate);
@@ -118,7 +140,7 @@ void draw_transport_toolbar_panel(EditorApp& app) {
         app.set_gizmo_operation(GizmoOperation::Scale);
     }
 
-    ImGui::SameLine();
+    ImGui::SameLine(0.0f, 2.0f * tool_style::kGap);
     const auto space = app.gizmo_space();
     if (ImGui::RadioButton("World", space == GizmoSpace::World)) {
         app.set_gizmo_space(GizmoSpace::World);
@@ -128,8 +150,9 @@ void draw_transport_toolbar_panel(EditorApp& app) {
         app.set_gizmo_space(GizmoSpace::Local);
     }
 
-    ImGui::SameLine();
-    ImGui::TextDisabled("| %s", app.status_message().c_str());
+    // Second row, so a long message is never cut by the controls.
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("%s", app.status_message().c_str());
 
     ImGui::End();
 }
@@ -175,6 +198,10 @@ void draw_hierarchy_node(
     if (ImGui::IsItemClicked()) {
         app.select_entity(id_str);
     }
+    const f32 label_x = ImGui::GetItemRectMin().x + ImGui::GetTreeNodeToLabelSpacing();
+    if (ImGui::IsItemHovered() && label_x + ImGui::CalcTextSize(label.c_str()).x > ImGui::GetItemRectMax().x) {
+        ImGui::SetTooltip("%s", label.c_str()); // the panel edge cuts it
+    }
 
     if (has_children && open) {
         for (flecs::entity child : child_it->second) {
@@ -196,6 +223,7 @@ void draw_scene_hierarchy_panel(EditorApp& app) {
     if (copy_len > 0) {
         std::memcpy(filter_buf.data(), cur_filter.data(), copy_len);
     }
+    ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::InputTextWithHint("##hierarchy_filter", "Search entities...", filter_buf.data(),
                                  filter_buf.size())) {
         app.hierarchy_filter() = std::string(filter_buf.data());
@@ -232,6 +260,13 @@ void draw_scene_hierarchy_panel(EditorApp& app) {
     ImGui::End();
 }
 
+/// Numbers line up on their last digit.
+void right_aligned(const std::string& text) {
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                         (std::max)(0.0f, ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(text.c_str()).x));
+    ImGui::TextUnformatted(text.c_str());
+}
+
 void draw_profiler_panel(EditorApp& app) {
     if (!ImGui::Begin("GPU Profiler & Telemetry")) {
         ImGui::End();
@@ -244,11 +279,10 @@ void draw_profiler_panel(EditorApp& app) {
     if (ImGui::Button("Refresh Profile (MCP)")) {
         app.defer_ui_action([&app] { (void)app.refresh_profiler(1); });
     }
-    ImGui::SameLine();
-    ImGui::Text("Frame #%llu | %ux%u | CPU: %.2f ms | GPU: %.2f ms | VRAM: %.0f MB",
+    ImGui::TextWrapped("Frame #%llu | %ux%u | CPU: %.2f ms | GPU: %.2f ms | VRAM: %.0f MB",
                 static_cast<unsigned long long>(rep.frame_index), rep.width, rep.height,
                 rep.total_cpu_ms, rep.total_gpu_ms, rep.vram_used_mb);
-    ImGui::Text(
+    ImGui::TextWrapped(
         "Draws: %u | Passes: %u | Particles: %u | Validation Errors: %u | Physics Hash: 0x%llX",
         stats.draw_calls, stats.active_passes, stats.alive_particles, rep.validation_errors,
         static_cast<unsigned long long>(app.last_physics_state_hash()));
@@ -257,25 +291,30 @@ void draw_profiler_panel(EditorApp& app) {
     if (ImGui::BeginTable("PassTimingsTable", 5,
                           ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
                               ImGuiTableFlags_ScrollY)) {
-        ImGui::TableSetupColumn("Pass");
+        ImGui::TableSetupColumn("Pass", ImGuiTableColumnFlags_WidthStretch, 2.0f);
         ImGui::TableSetupColumn("GPU (ms)");
         ImGui::TableSetupColumn("Draw Calls");
         ImGui::TableSetupColumn("Triangles");
         ImGui::TableSetupColumn("Meshlets");
-        ImGui::TableHeadersRow();
+        ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+        for (int c = 0; c < ImGui::TableGetColumnCount(); ++c) {
+            ImGui::TableSetColumnIndex(c);
+            if (c == 0) ImGui::TextUnformatted(ImGui::TableGetColumnName(c));
+            else right_aligned(ImGui::TableGetColumnName(c));
+        }
 
         for (const auto& pass : rep.passes) {
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::TextUnformatted(pass.pass_name.c_str());
             ImGui::TableSetColumnIndex(1);
-            ImGui::Text("%.3f", pass.gpu_time_ms);
+            right_aligned(std::format("{:.3f}", pass.gpu_time_ms));
             ImGui::TableSetColumnIndex(2);
-            ImGui::Text("%llu", static_cast<unsigned long long>(pass.draw_calls));
+            right_aligned(std::to_string(pass.draw_calls));
             ImGui::TableSetColumnIndex(3);
-            ImGui::Text("%llu", static_cast<unsigned long long>(pass.triangles));
+            right_aligned(std::to_string(pass.triangles));
             ImGui::TableSetColumnIndex(4);
-            ImGui::Text("%llu", static_cast<unsigned long long>(pass.meshlets));
+            right_aligned(std::to_string(pass.meshlets));
         }
         ImGui::EndTable();
     }
@@ -296,30 +335,31 @@ void draw_mcp_console_panel(EditorApp& app) {
             (void)app.execute_mcp_json_rpc(R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})");
         });
     }
-    ImGui::SameLine();
+    tool_style::same_line_if_fits(tool_style::button_width("scene.inspect"));
     if (ImGui::Button("scene.inspect")) {
         app.defer_ui_action([&app] {
             (void)app.execute_mcp_json_rpc(
                 R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"scene.inspect","arguments":{}}})");
         });
     }
-    ImGui::SameLine();
+    tool_style::same_line_if_fits(tool_style::button_width("sim.step"));
     if (ImGui::Button("sim.step")) {
         app.defer_ui_action([&app] { (void)app.step_simulation_once(); });
     }
-    ImGui::SameLine();
+    tool_style::same_line_if_fits(tool_style::button_width("render.profile_frame"));
     if (ImGui::Button("render.profile_frame")) {
         app.defer_ui_action([&app] { (void)app.refresh_profiler(1); });
     }
-    ImGui::SameLine();
+    tool_style::same_line_if_fits(tool_style::button_width("script.reload"));
     if (ImGui::Button("script.reload")) {
         app.defer_ui_action([&app] { (void)app.reload_scripts(); });
     }
-    ImGui::SameLine();
+    tool_style::same_line_if_fits(tool_style::button_width("Clear"));
     if (ImGui::Button("Clear")) {
         app.clear_mcp_console();
     }
-    ImGui::SameLine();
+    tool_style::same_line_if_fits(ImGui::CalcTextSize("Live Sync Events: 000").x);
+    ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("Live Sync Events: %llu",
                         static_cast<unsigned long long>(app.live_sync_count()));
 
@@ -329,12 +369,13 @@ void draw_mcp_console_panel(EditorApp& app) {
     if (copy_len > 0) {
         std::memcpy(req_buf.data(), input_str.data(), copy_len);
     }
-    ImGui::SetNextItemWidth(-120.0f);
+    constexpr f32 kSendWidth = 112.0f;
+    ImGui::SetNextItemWidth(-(kSendWidth + tool_style::kGap));
     const bool submitted = ImGui::InputText("##mcp_rpc_input", req_buf.data(), req_buf.size(),
                                             ImGuiInputTextFlags_EnterReturnsTrue);
     input_str = std::string(req_buf.data());
     ImGui::SameLine();
-    if (ImGui::Button("Send RPC", ImVec2(110.0f, 0.0f)) || submitted) {
+    if (ImGui::Button("Send RPC", ImVec2(kSendWidth, 0.0f)) || submitted) {
         if (!input_str.empty()) {
             app.defer_ui_action([&app, request = input_str] {
                 (void)app.execute_mcp_json_rpc(request);

@@ -39,19 +39,38 @@ namespace yr::player {
 
 namespace {
 
-/// --hot-reload: broken files stay on screen as red lines until they are fixed.
-void show_reload_errors(const hot_reload::HotReloader& reloader, PlayerHudOverlay& hud, u32 fb_height) {
-    constexpr usize kLines = 4;
-    const auto errors = reloader.diagnostics();
+constexpr usize kReloadErrorLines = 4;
+
+/// --hot-reload: one line per broken file, until it is fixed.
+[[nodiscard]] std::vector<std::string> reload_error_lines(const hot_reload::HotReloader& reloader) {
+    std::vector<std::string> lines;
+    for (const auto& error : reloader.diagnostics()) {
+        if (lines.size() == kReloadErrorLines) break;
+        // "material:C:/long/path/a.json" -> "material a.json": the reason has to fit on the line.
+        std::string source = error.group.substr(0, error.group.find(':'));
+        if (const auto slash = error.group.find_last_of("/\\"); slash != std::string::npos) {
+            const std::string file = error.group.substr(slash + 1u);
+            if (!error.message.starts_with(file)) source += " " + file;
+        }
+        lines.push_back("[hot reload] " + source + ": " + error.message);
+        std::ranges::replace(lines.back(), '\n', ' ');
+        const auto gap = std::ranges::unique(lines.back(), [](char x, char y) { return x == ' ' && y == ' '; });
+        lines.back().erase(gap.begin(), gap.end());
+    }
+    return lines;
+}
+
+/// The lines as red HUD text. The edit overlay shows them in its own message area instead, so the
+/// caller passes none while that is open.
+void show_reload_errors(std::span<const std::string> errors, PlayerHudOverlay& hud, u32 fb_height) {
     const f32 scale = static_cast<f32>(fb_height) / 720.0f;
-    std::array<script::ScriptHudCommand, kLines> lines{};
-    for (usize i = 0; i < kLines; ++i) {
+    std::array<script::ScriptHudCommand, kReloadErrorLines> lines{};
+    for (usize i = 0; i < lines.size(); ++i) {
         script::ScriptHudCommand& c = lines[i];
         c.id = "hot_reload_" + std::to_string(i);
         c.remove = i >= errors.size();
         if (c.remove) continue;
-        c.text = "[hot reload] " + errors[i].group + ": " + errors[i].message.substr(0, 160);
-        std::ranges::replace(c.text, '\n', ' ');
+        c.text = errors[i];
         c.x = 16.0f * scale;
         c.y = (560.0f + 22.0f * static_cast<f32>(i)) * scale;
         c.size = 16.0f * scale;
@@ -223,7 +242,8 @@ void present_frame(rhi::IRhiDevice& device,
                    u32 fb_h,
                    FlowSession* frontend = nullptr,
                    editor_overlay::EditorOverlay* edit_overlay = nullptr,
-                   f32 frame_dt = 1.0f / 60.0f) {
+                   f32 frame_dt = 1.0f / 60.0f,
+                   std::vector<std::string> alerts = {}) {
     auto bb_res = device.begin_swapchain_frame();
     if (!bb_res) {
         yr::log_warn("Swapchain acquire failed: " + bb_res.error().message);
@@ -285,6 +305,7 @@ void present_frame(rhi::IRhiDevice& device,
         op.height = fb_h;
         op.dt = frame_dt;
         op.timestamp_ms = ts_ms;
+        op.alerts = std::move(alerts);
         if (auto r = edit_overlay->render(device, op); !r) {
             yr::log_warn("Edit overlay render failed: " + r.error().message);
         }
@@ -540,7 +561,11 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             quit_requested = quit_requested || scripts->quit_requested(); // ctx.quit()
         }
         if (play) hud.apply_commands(play->take_hud_commands(fb_h));
-        if (auto* reloader = runtime.hot_reloader()) show_reload_errors(*reloader, hud, fb_h);
+        std::vector<std::string> reload_errors;
+        if (const auto* reloader = runtime.hot_reloader()) {
+            reload_errors = reload_error_lines(*reloader);
+            show_reload_errors(edit_overlay.is_enabled() ? std::span<const std::string>{} : reload_errors, hud, fb_h);
+        }
         if (frontend) frontend->after_steps(); // the script may have ended the game: drops its session and HUD
         sequence_overlay.update(runtime, hud, frontend ? frontend->locale() : std::string("ko")); // item 239
         quit_requested = quit_requested || (driver && driver->quit_requested());
@@ -586,7 +611,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         {
             YR_PROFILE_SCOPE("present_frame");
             present_frame(*device, runtime, blitter, hud, fb_w, fb_h, frontend.get(),
-                          edit_overlay.is_enabled() ? &edit_overlay : nullptr, frame_dt);
+                          edit_overlay.is_enabled() ? &edit_overlay : nullptr, frame_dt, std::move(reload_errors));
         }
         frame_log.mark(FrameLog::Present);
         frame_log.end_frame(static_cast<u32>(device->pipeline_create_counters().created - pso_before));

@@ -228,6 +228,61 @@ void collect_overflows(const std::string& doc_id,
     }
 }
 
+[[nodiscard]] std::string element_label(const Rml::Element* el) {
+    return el->GetId().empty() ? el->GetTagName() + "." + el->GetClassNames() : "#" + el->GetId();
+}
+
+/// Everything that paints a background or holds text must keep 5% of the screen free on each side.
+/// Boxes that cover the whole viewport (backdrops) are meant to bleed.
+void collect_unsafe(const std::string& doc_id, Rml::Element* el, f32 vp_w, f32 vp_h, UiOverflowReport& report) {
+    if (!el->IsVisible(true)) return;
+    const BoxRect r = element_screen_rect(el);
+    const bool full_bleed = r.w >= vp_w - 1.0f && r.h >= vp_h - 1.0f;
+    // What the player sees or presses: a painted box, a focusable element, or a box that holds text.
+    bool matters = el->GetComputedValues().background_color().alpha > 0 ||
+                   el->GetComputedValues().tab_index() == Rml::Style::TabIndex::Auto;
+    for (int i = 0; i < el->GetNumChildren() && !matters; ++i) matters = el->GetChild(i)->GetTagName() == "#text";
+    if (matters && !full_bleed && el->GetTagName() != "#text" && r.w > 0.0f && r.h > 0.0f) {
+        const f32 mx = vp_w * 0.05f - 1.0f;
+        const f32 my = vp_h * 0.05f - 1.0f;
+        if (r.x < mx || r.y < my || r.x + r.w > vp_w - mx || r.y + r.h > vp_h - my) {
+            report.layout_violations.push_back(doc_id + element_label(el) + ": outside the 5% safe area");
+        }
+    }
+    for (int i = 0; i < el->GetNumChildren(); ++i) collect_unsafe(doc_id, el->GetChild(i), vp_w, vp_h, report);
+}
+
+void collect_targets(const std::string& doc_id, Rml::Element* doc, UiOverflowReport& report) {
+    constexpr f32 kMinTarget = 44.0f - 0.5f;
+    constexpr f32 kMinGap = 8.0f - 0.5f;
+    std::vector<Rml::Element*> targets;
+    f32 min_gap = (std::numeric_limits<f32>::max)();
+    collect_focusables(doc, targets);
+    for (usize i = 0; i < targets.size(); ++i) {
+        const BoxRect a = element_screen_rect(targets[i]);
+        const f32 side = (std::min)(a.w, a.h);
+        report.min_target_px = report.target_count == 0u ? side : (std::min)(report.min_target_px, side);
+        ++report.target_count;
+        if (side < kMinTarget) {
+            report.layout_violations.push_back(doc_id + element_label(targets[i]) + ": target " +
+                                               std::to_string(std::lround(side)) + " px");
+        }
+        for (usize j = i + 1u; j < targets.size(); ++j) {
+            const BoxRect b = element_screen_rect(targets[j]);
+            const f32 dx = (std::max)({a.x - (b.x + b.w), b.x - (a.x + a.w), 0.0f});
+            const f32 dy = (std::max)({a.y - (b.y + b.h), b.y - (a.y + a.h), 0.0f});
+            const f32 gap = std::hypot(dx, dy);
+            report.min_target_gap_px = (std::min)(min_gap, gap);
+            min_gap = report.min_target_gap_px;
+            if (gap < kMinGap) {
+                report.layout_violations.push_back(doc_id + element_label(targets[i]) + " / " +
+                                                   element_label(targets[j]) + ": gap " +
+                                                   std::to_string(std::lround(gap)) + " px");
+            }
+        }
+    }
+}
+
 class ActionClickListener final : public Rml::EventListener {
 public:
     std::function<void(std::string_view, std::string_view)> on_trigger;
@@ -782,6 +837,8 @@ public:
             if (!doc_id.empty() && id != doc_id) continue;
             if (!d.doc || !d.visible) continue;
             collect_overflows(id, d.doc, width_, height_, tolerance_px, report);
+            collect_unsafe(id, d.doc, static_cast<f32>(width_), static_cast<f32>(height_), report);
+            collect_targets(id, d.doc, report);
         }
         return report;
     }

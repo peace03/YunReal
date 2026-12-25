@@ -6,6 +6,7 @@
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/editor/editor_app.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 
 #include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/core/source_path.hpp"
@@ -539,9 +540,11 @@ TEST_CASE("Editor: injected wheel, modifiers and drag samples reach ImGui (slow-
     REQUIRE(hero.is_valid());
     const auto before = hero.get<yr::ecs::Transform>().position;
     bool saw_dragging = false;
-    // The first item below the "Transform" header is Position.x (a DragFloat). Hover-scan for it.
+    // The first control below the "Transform" header is Position.x (a DragFloat). Hover-scan for it.
     const ImGuiID header_id = insp->GetID("Transform");
-    const float x = insp->Pos.x + insp->Size.x * 0.17f;
+    // The value column starts right of the fixed label column.
+    const float x = insp->Pos.x + yr::editor_overlay::tool_style::kPanelPadding +
+                    yr::editor_overlay::tool_style::kLabelColumn + 24.0f;
     for (float y = insp->Pos.y + 30.0f; y < insp->Pos.y + 200.0f; y += 3.0f) {
         send({{x, y, 0u}});
         tick(2);

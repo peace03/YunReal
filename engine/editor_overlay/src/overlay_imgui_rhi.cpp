@@ -118,29 +118,8 @@ Result<void> OverlayImGuiRhi::initialize(rhi::IRhiDevice& device,
     sampler_ = *samp_r;
 
     ImGuiIO& io = ImGui::GetIO();
-    unsigned char* pixels = nullptr;
-    int fw = 0, fh = 0;
-    io.Fonts->GetTexDataAsRGBA32(&pixels, &fw, &fh);
-    if (!pixels || fw <= 0 || fh <= 0) {
-        destroy(device);
-        return make_error(ErrorCode::RhiError, "Failed to build ImGui 1.93.1 RGBA32 font atlas.");
-    }
-    auto tex_r = device.create_texture({
-        .width = static_cast<u32>(fw),
-        .height = static_cast<u32>(fh),
-        .format = rhi::Format::RGBA8_UNORM,
-        .render_target = false,
-        .debug_name = "overlay_imgui_font",
-    });
-    if (!tex_r) { destroy(device); return std::unexpected(tex_r.error()); }
-    font_tex_ = *tex_r;
-    if (auto up = device.upload_texture(font_tex_, std::span<const u8>(pixels, static_cast<usize>(fw) * fh * 4u)); !up) {
-        destroy(device);
-        return up;
-    }
-    io.Fonts->SetTexID(encode_tex(font_tex_));
     io.BackendRendererName = "yunreal_overlay_rhi";
-    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures;
 
     auto cmd_r = device.create_command_list();
     if (!cmd_r) { destroy(device); return std::unexpected(cmd_r.error()); }
@@ -168,11 +147,45 @@ void OverlayImGuiRhi::destroy(rhi::IRhiDevice& device) {
         if (p.is_valid()) device.destroy_pipeline(p);
     }
     pipelines_.clear();
-    if (font_tex_.is_valid()) { device.destroy_texture(font_tex_); font_tex_ = {}; }
+    for (ImTextureData* tex : ImGui::GetPlatformIO().Textures) {
+        if (const auto h = decode_tex(tex->TexID); h.is_valid()) device.destroy_texture(h);
+        tex->SetTexID(ImTextureID_Invalid);
+        tex->SetStatus(ImTextureStatus_Destroyed);
+    }
     if (sampler_.is_valid()) { device.destroy_sampler(sampler_); sampler_ = {}; }
     if (fs_.is_valid()) { device.destroy_shader(fs_); fs_ = {}; }
     if (vs_.is_valid()) { device.destroy_shader(vs_); vs_ = {}; }
     initialized_ = false;
+}
+
+Result<void> OverlayImGuiRhi::update_texture(rhi::IRhiDevice& device, ImTextureData& tex) {
+    if (tex.Status == ImTextureStatus_WantDestroy) {
+        if (tex.UnusedFrames == 0) return {}; // still referenced by this frame's draw lists
+        if (const auto h = decode_tex(tex.TexID); h.is_valid()) device.destroy_texture(h);
+        tex.SetTexID(ImTextureID_Invalid);
+        tex.SetStatus(ImTextureStatus_Destroyed);
+        return {};
+    }
+    if (tex.Status != ImTextureStatus_WantCreate && tex.Status != ImTextureStatus_WantUpdates) return {};
+    if (tex.Format != ImTextureFormat_RGBA32) {
+        return make_error(ErrorCode::UnsupportedFeature, "ImGui font texture is not RGBA32.");
+    }
+    if (tex.Status == ImTextureStatus_WantCreate) {
+        auto created = device.create_texture({
+            .width = static_cast<u32>(tex.Width),
+            .height = static_cast<u32>(tex.Height),
+            .format = rhi::Format::RGBA8_UNORM,
+            .render_target = false,
+            .debug_name = "overlay_imgui_font",
+        });
+        if (!created) return std::unexpected(created.error());
+        tex.SetTexID(encode_tex(*created));
+    }
+    // The whole texture: it starts at 512x128 and only changes on frames that show a new glyph.
+    const std::span<const u8> pixels(static_cast<const u8*>(tex.GetPixels()), static_cast<usize>(tex.GetSizeInBytes()));
+    if (auto r = device.upload_texture(decode_tex(tex.TexID), pixels); !r) return r;
+    tex.SetStatus(ImTextureStatus_OK);
+    return {};
 }
 
 void OverlayImGuiRhi::collect_retired(rhi::IRhiDevice& device) {
@@ -245,6 +258,11 @@ Result<OverlayImGuiStats> OverlayImGuiRhi::render(rhi::IRhiDevice& device,
                                                   u32 height,
                                                   const ImDrawData* draw_data) {
     OverlayImGuiStats stats{};
+    if (initialized_ && draw_data != nullptr && draw_data->Textures != nullptr) {
+        for (ImTextureData* tex : *draw_data->Textures) {
+            if (auto r = update_texture(device, *tex); !r) return std::unexpected(r.error());
+        }
+    }
     if (!initialized_ || !cmd_ || !draw_data || draw_data->TotalVtxCount <= 0 || draw_data->TotalIdxCount <= 0) {
         return stats;
     }
@@ -304,8 +322,8 @@ Result<OverlayImGuiStats> OverlayImGuiRhi::render(rhi::IRhiDevice& device,
             const f32 cmaxy = (std::min)(static_cast<f32>(height), (pcmd.ClipRect.w - dy) * sy);
             if (cmaxx <= cminx || cmaxy <= cminy) continue;
 
-            rhi::TextureHandle tex = decode_tex(pcmd.GetTexID());
-            if (!tex.is_valid()) tex = font_tex_;
+            const rhi::TextureHandle tex = decode_tex(pcmd.GetTexID());
+            if (!tex.is_valid()) continue;
 
             const u64 uoff = static_cast<u64>(recs.size()) * kUboSliceAlignment;
             ubytes.resize(static_cast<usize>(uoff + kUboSliceAlignment), 0u);

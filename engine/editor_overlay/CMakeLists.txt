@@ -3,9 +3,11 @@ add_library(yr_editor_overlay STATIC
     src/debug_line_renderer.cpp
     src/gizmo_controller.cpp
     src/overlay_imgui_rhi.cpp
+    src/overlay_layout.cpp
     src/overlay_look_panels.cpp
     src/overlay_panels.cpp
     src/editor_overlay.cpp
+    src/tool_style.cpp
 )
 add_library(yr::editor_overlay ALIAS yr_editor_overlay)
 

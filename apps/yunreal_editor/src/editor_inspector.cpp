@@ -3,6 +3,7 @@
 
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/editor/editor_app.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 
 #include <imgui.h>
 
@@ -17,6 +18,33 @@
 namespace yr::editor {
 
 namespace {
+
+/// The ImGui controls with their label in the fixed left column. "Radius##pl" shows "Radius"; the
+/// whole string stays the ImGui id, so two components can use the same label.
+namespace row {
+
+template <typename Control>
+bool labelled(const char* label, Control&& control) {
+    editor_overlay::tool_style::field_label(label);
+    return control(("##" + std::string(label)).c_str());
+}
+#define YR_LABELLED_ROW(name)                                                                       \
+    template <typename... Args>                                                                     \
+    bool name(const char* label, Args... args) {                                                    \
+        return labelled(label, [&](const char* id) { return ImGui::name(id, args...); });            \
+    }
+YR_LABELLED_ROW(DragFloat)
+YR_LABELLED_ROW(DragFloat3)
+YR_LABELLED_ROW(DragInt)
+YR_LABELLED_ROW(SliderFloat)
+YR_LABELLED_ROW(ColorEdit3)
+YR_LABELLED_ROW(ColorEdit4)
+YR_LABELLED_ROW(Checkbox)
+YR_LABELLED_ROW(Combo)
+YR_LABELLED_ROW(InputText)
+#undef YR_LABELLED_ROW
+
+} // namespace row
 
 template <typename T>
 void commit_component_patch(EditorApp& app,
@@ -57,7 +85,7 @@ bool input_text_string(const char* label, std::string& value, size_t max_len = 2
     if (copy_len > 0) {
         std::memcpy(buf.data(), value.data(), copy_len);
     }
-    if (ImGui::InputText(label, buf.data(), buf.size(), ImGuiInputTextFlags_EnterReturnsTrue)) {
+    if (row::InputText(label, buf.data(), buf.size(), ImGuiInputTextFlags_EnterReturnsTrue)) {
         value = std::string(buf.data());
         return true;
     }
@@ -71,9 +99,9 @@ void draw_transform_section(EditorApp& app, std::string_view eid, flecs::entity 
     }
     ecs::Transform tr = e.get<ecs::Transform>();
     bool changed = false;
-    changed |= ImGui::DragFloat3("Position", tr.position.data(), 0.05f);
-    changed |= ImGui::DragFloat3("Rotation (deg)", tr.rotation_euler_deg.data(), 0.5f);
-    changed |= ImGui::DragFloat3("Scale", tr.scale.data(), 0.05f, 0.01f, 100.0f);
+    changed |= row::DragFloat3("Position", tr.position.data(), 0.05f);
+    changed |= row::DragFloat3("Rotation (deg)", tr.rotation_euler_deg.data(), 0.5f);
+    changed |= row::DragFloat3("Scale", tr.scale.data(), 0.05f, 0.01f, 100.0f);
     if (changed) {
         commit_component_patch(app, eid, "Transform", tr);
     }
@@ -84,10 +112,10 @@ void draw_lighting_sections(EditorApp& app, std::string_view eid, flecs::entity 
         ImGui::CollapsingHeader("DirectionalLight", ImGuiTreeNodeFlags_DefaultOpen)) {
         ecs::DirectionalLight dl = e.get<ecs::DirectionalLight>();
         bool changed = false;
-        changed |= ImGui::ColorEdit3("Sun Color", dl.color.data());
-        changed |= ImGui::DragFloat("Intensity (lux)", &dl.intensity_lux, 500.0f, 0.0f, 500000.0f);
-        changed |= ImGui::Checkbox("Cast Shadows##dir", &dl.cast_shadows);
-        changed |= ImGui::DragFloat("Shadow Distance (m)", &dl.shadow_max_distance, 1.0f, 0.0f, 2000.0f);
+        changed |= row::ColorEdit3("Sun Color", dl.color.data());
+        changed |= row::DragFloat("Intensity (lux)", &dl.intensity_lux, 500.0f, 0.0f, 500000.0f);
+        changed |= row::Checkbox("Cast Shadows##dir", &dl.cast_shadows);
+        changed |= row::DragFloat("Shadow Distance (m)", &dl.shadow_max_distance, 1.0f, 0.0f, 2000.0f);
         if (changed) {
             commit_component_patch(app, eid, "DirectionalLight", dl);
         }
@@ -97,9 +125,9 @@ void draw_lighting_sections(EditorApp& app, std::string_view eid, flecs::entity 
         ImGui::CollapsingHeader("PointLight", ImGuiTreeNodeFlags_DefaultOpen)) {
         ecs::PointLight pl = e.get<ecs::PointLight>();
         bool changed = false;
-        changed |= ImGui::ColorEdit3("Light Color", pl.color.data());
-        changed |= ImGui::DragFloat("Intensity (lm)", &pl.intensity_lumens, 25.0f, 0.0f, 100000.0f);
-        changed |= ImGui::DragFloat("Radius##pl", &pl.radius, 0.1f, 0.05f, 200.0f);
+        changed |= row::ColorEdit3("Light Color", pl.color.data());
+        changed |= row::DragFloat("Intensity (lm)", &pl.intensity_lumens, 25.0f, 0.0f, 100000.0f);
+        changed |= row::DragFloat("Radius##pl", &pl.radius, 0.1f, 0.05f, 200.0f);
         if (changed) {
             commit_component_patch(app, eid, "PointLight", pl);
         }
@@ -111,17 +139,17 @@ void draw_environment_sections(EditorApp& app, std::string_view eid, flecs::enti
         ImGui::CollapsingHeader("SkyAtmosphere", ImGuiTreeNodeFlags_DefaultOpen)) {
         ecs::SkyAtmosphere sky = e.get<ecs::SkyAtmosphere>();
         bool changed = false;
-        changed |= ImGui::DragFloat("Sun Intensity", &sky.sun_intensity, 0.2f, 0.0f, 100.0f);
-        changed |= ImGui::DragFloat3("Rayleigh", sky.rayleigh_scattering.data(), 1e-6f, 0.0f, 1e-3f,
+        changed |= row::DragFloat("Sun Intensity", &sky.sun_intensity, 0.2f, 0.0f, 100.0f);
+        changed |= row::DragFloat3("Rayleigh", sky.rayleigh_scattering.data(), 1e-6f, 0.0f, 1e-3f,
                                      "%.7f");
-        changed |= ImGui::DragFloat("Mie Scattering", &sky.mie_scattering, 1e-6f, 0.0f, 1e-3f,
+        changed |= row::DragFloat("Mie Scattering", &sky.mie_scattering, 1e-6f, 0.0f, 1e-3f,
                                     "%.7f");
-        changed |= ImGui::SliderFloat("Mie Anisotropy", &sky.mie_anisotropy, 0.0f, 0.99f);
-        changed |= ImGui::DragFloat("Planet Radius (km)", &sky.planet_radius_km, 10.0f, 100.0f,
+        changed |= row::SliderFloat("Mie Anisotropy", &sky.mie_anisotropy, 0.0f, 0.99f);
+        changed |= row::DragFloat("Planet Radius (km)", &sky.planet_radius_km, 10.0f, 100.0f,
                                     50000.0f);
-        changed |= ImGui::DragFloat("Atmosphere Height (km)", &sky.atmosphere_height_km, 1.0f, 1.0f,
+        changed |= row::DragFloat("Atmosphere Height (km)", &sky.atmosphere_height_km, 1.0f, 1.0f,
                                     500.0f);
-        changed |= ImGui::SliderFloat("Ozone Density", &sky.ozone_density, 0.0f, 4.0f);
+        changed |= row::SliderFloat("Ozone Density", &sky.ozone_density, 0.0f, 4.0f);
         if (changed) {
             commit_component_patch(app, eid, "SkyAtmosphere", sky);
         }
@@ -131,26 +159,26 @@ void draw_environment_sections(EditorApp& app, std::string_view eid, flecs::enti
         ImGui::CollapsingHeader("PostProcessVolume", ImGuiTreeNodeFlags_DefaultOpen)) {
         ecs::PostProcessVolume pp = e.get<ecs::PostProcessVolume>();
         bool changed = false;
-        changed |= ImGui::Checkbox("Bloom Enabled", &pp.bloom_enabled);
-        changed |= ImGui::SliderFloat("Bloom Intensity", &pp.bloom_intensity, 0.0f, 2.0f);
-        changed |= ImGui::DragFloat("Bloom Threshold", &pp.bloom_threshold, 0.05f, 0.0f, 20.0f);
-        changed |= ImGui::Checkbox("TAA Enabled", &pp.taa_enabled);
-        changed |= ImGui::SliderFloat("Exposure (EV)", &pp.exposure_ev, -6.0f, 6.0f);
-        changed |= ImGui::Checkbox("Volumetric Fog", &pp.volumetric_fog_enabled);
-        changed |= ImGui::DragFloat("Fog Density", &pp.fog_density, 0.001f, 0.0f, 1.0f, "%.4f");
-        changed |= ImGui::SliderFloat("Fog Anisotropy", &pp.fog_anisotropy, -0.9f, 0.9f);
-        changed |= ImGui::DragFloat("GTAO Radius", &pp.gtao_radius, 0.05f, 0.05f, 10.0f);
-        changed |= ImGui::SliderFloat("GTAO Intensity", &pp.gtao_intensity, 0.0f, 3.0f);
-        changed |= ImGui::DragFloat("Fog Max Distance", &pp.fog_max_distance, 1.0f, 1.0f, 5000.0f, "%.0f");
-        changed |= ImGui::DragFloat("Fog Height Falloff", &pp.fog_height_falloff, 0.001f, 0.0f, 1.0f, "%.4f");
-        changed |= ImGui::DragFloat("Fog Base Height", &pp.fog_base_height, 0.1f, -1000.0f, 1000.0f);
-        changed |= ImGui::SliderFloat("Aerial Perspective", &pp.aerial_perspective_strength, 0.0f, 4.0f);
-        changed |= ImGui::SliderFloat("Tonemap Contrast", &pp.tonemap_contrast, 0.5f, 2.0f);
-        changed |= ImGui::SliderFloat("Tonemap Saturation", &pp.tonemap_saturation, 0.0f, 2.0f);
+        changed |= row::Checkbox("Bloom Enabled", &pp.bloom_enabled);
+        changed |= row::SliderFloat("Bloom Intensity", &pp.bloom_intensity, 0.0f, 2.0f);
+        changed |= row::DragFloat("Bloom Threshold", &pp.bloom_threshold, 0.05f, 0.0f, 20.0f);
+        changed |= row::Checkbox("TAA Enabled", &pp.taa_enabled);
+        changed |= row::SliderFloat("Exposure (EV)", &pp.exposure_ev, -6.0f, 6.0f);
+        changed |= row::Checkbox("Volumetric Fog", &pp.volumetric_fog_enabled);
+        changed |= row::DragFloat("Fog Density", &pp.fog_density, 0.001f, 0.0f, 1.0f, "%.4f");
+        changed |= row::SliderFloat("Fog Anisotropy", &pp.fog_anisotropy, -0.9f, 0.9f);
+        changed |= row::DragFloat("GTAO Radius", &pp.gtao_radius, 0.05f, 0.05f, 10.0f);
+        changed |= row::SliderFloat("GTAO Intensity", &pp.gtao_intensity, 0.0f, 3.0f);
+        changed |= row::DragFloat("Fog Max Distance", &pp.fog_max_distance, 1.0f, 1.0f, 5000.0f, "%.0f");
+        changed |= row::DragFloat("Fog Height Falloff", &pp.fog_height_falloff, 0.001f, 0.0f, 1.0f, "%.4f");
+        changed |= row::DragFloat("Fog Base Height", &pp.fog_base_height, 0.1f, -1000.0f, 1000.0f);
+        changed |= row::SliderFloat("Aerial Perspective", &pp.aerial_perspective_strength, 0.0f, 4.0f);
+        changed |= row::SliderFloat("Tonemap Contrast", &pp.tonemap_contrast, 0.5f, 2.0f);
+        changed |= row::SliderFloat("Tonemap Saturation", &pp.tonemap_saturation, 0.0f, 2.0f);
         {
             constexpr std::array<const char*, 2> kLooks = {"Default", "Punchy"};
             int look = pp.tonemap_look == 1u ? 1 : 0;
-            if (ImGui::Combo("Tonemap Look", &look, kLooks.data(), static_cast<int>(kLooks.size()))) {
+            if (row::Combo("Tonemap Look", &look, kLooks.data(), static_cast<int>(kLooks.size()))) {
                 pp.tonemap_look = static_cast<u32>(look);
                 changed = true;
             }
@@ -174,15 +202,15 @@ void draw_physics_sections(EditorApp& app, std::string_view eid, flecs::entity e
                 break;
             }
         }
-        if (ImGui::Combo("Motion Type", &motion_idx, kMotionTypes.data(), 3)) {
+        if (row::Combo("Motion Type", &motion_idx, kMotionTypes.data(), 3)) {
             rb.motion_type = kMotionTypes[static_cast<usize>(motion_idx)];
             changed = true;
         }
-        changed |= ImGui::DragFloat("Mass", &rb.mass, 0.1f, 0.0f, 10000.0f);
-        changed |= ImGui::SliderFloat("Linear Damping", &rb.linear_damping, 0.0f, 5.0f);
-        changed |= ImGui::SliderFloat("Angular Damping", &rb.angular_damping, 0.0f, 5.0f);
-        changed |= ImGui::DragFloat("Gravity Factor", &rb.gravity_factor, 0.05f, -5.0f, 5.0f);
-        changed |= ImGui::Checkbox("Allow Sleeping", &rb.allow_sleeping);
+        changed |= row::DragFloat("Mass", &rb.mass, 0.1f, 0.0f, 10000.0f);
+        changed |= row::SliderFloat("Linear Damping", &rb.linear_damping, 0.0f, 5.0f);
+        changed |= row::SliderFloat("Angular Damping", &rb.angular_damping, 0.0f, 5.0f);
+        changed |= row::DragFloat("Gravity Factor", &rb.gravity_factor, 0.05f, -5.0f, 5.0f);
+        changed |= row::Checkbox("Allow Sleeping", &rb.allow_sleeping);
         if (changed) {
             commit_component_patch(app, eid, "RigidBody", rb);
         }
@@ -200,16 +228,16 @@ void draw_physics_sections(EditorApp& app, std::string_view eid, flecs::entity e
                 break;
             }
         }
-        if (ImGui::Combo("Shape", &shape_idx, kShapes.data(), 3)) {
+        if (row::Combo("Shape", &shape_idx, kShapes.data(), 3)) {
             col.shape = kShapes[static_cast<usize>(shape_idx)];
             changed = true;
         }
-        changed |= ImGui::DragFloat3("Half Extents", col.half_extents.data(), 0.05f, 0.01f, 100.0f);
-        changed |= ImGui::DragFloat("Radius##col", &col.radius, 0.05f, 0.01f, 100.0f);
-        changed |= ImGui::DragFloat("Height##col", &col.height, 0.05f, 0.01f, 100.0f);
-        changed |= ImGui::SliderFloat("Friction", &col.friction, 0.0f, 2.0f);
-        changed |= ImGui::SliderFloat("Restitution", &col.restitution, 0.0f, 1.0f);
-        changed |= ImGui::Checkbox("Is Trigger", &col.is_trigger);
+        changed |= row::DragFloat3("Half Extents", col.half_extents.data(), 0.05f, 0.01f, 100.0f);
+        changed |= row::DragFloat("Radius##col", &col.radius, 0.05f, 0.01f, 100.0f);
+        changed |= row::DragFloat("Height##col", &col.height, 0.05f, 0.01f, 100.0f);
+        changed |= row::SliderFloat("Friction", &col.friction, 0.0f, 2.0f);
+        changed |= row::SliderFloat("Restitution", &col.restitution, 0.0f, 1.0f);
+        changed |= row::Checkbox("Is Trigger", &col.is_trigger);
         if (changed) {
             commit_component_patch(app, eid, "Collider", col);
         }
@@ -221,15 +249,15 @@ void draw_vfx_audio_anim_sections(EditorApp& app, std::string_view eid, flecs::e
         ImGui::CollapsingHeader("ParticleEmitter", ImGuiTreeNodeFlags_DefaultOpen)) {
         ecs::ParticleEmitter pe = e.get<ecs::ParticleEmitter>();
         bool changed = false;
-        changed |= ImGui::Checkbox("Enabled##pe", &pe.enabled);
-        changed |= ImGui::DragFloat("Rate / sec", &pe.rate_per_sec, 1.0f, 0.0f, 10000.0f);
-        changed |= ImGui::DragFloat("Lifetime (s)", &pe.lifetime_sec, 0.05f, 0.01f, 30.0f);
-        changed |= ImGui::DragFloat("Start Speed", &pe.start_speed, 0.05f, 0.0f, 100.0f);
-        changed |= ImGui::DragFloat("Start Size", &pe.start_size, 0.01f, 0.005f, 10.0f);
-        changed |= ImGui::ColorEdit4("Start Color", pe.start_color.data());
-        changed |= ImGui::DragFloat3("Gravity##pe", pe.gravity.data(), 0.1f);
+        changed |= row::Checkbox("Enabled##pe", &pe.enabled);
+        changed |= row::DragFloat("Rate / sec", &pe.rate_per_sec, 1.0f, 0.0f, 10000.0f);
+        changed |= row::DragFloat("Lifetime (s)", &pe.lifetime_sec, 0.05f, 0.01f, 30.0f);
+        changed |= row::DragFloat("Start Speed", &pe.start_speed, 0.05f, 0.0f, 100.0f);
+        changed |= row::DragFloat("Start Size", &pe.start_size, 0.01f, 0.005f, 10.0f);
+        changed |= row::ColorEdit4("Start Color", pe.start_color.data());
+        changed |= row::DragFloat3("Gravity##pe", pe.gravity.data(), 0.1f);
         int max_p = static_cast<int>(pe.max_particles);
-        if (ImGui::DragInt("Max Particles", &max_p, 32, 16, 65536)) {
+        if (row::DragInt("Max Particles", &max_p, 32.0f, 16, 65536)) {
             pe.max_particles = static_cast<u32>((std::max)(16, max_p));
             changed = true;
         }
@@ -243,13 +271,13 @@ void draw_vfx_audio_anim_sections(EditorApp& app, std::string_view eid, flecs::e
         ecs::AudioSource as = e.get<ecs::AudioSource>();
         bool changed = false;
         changed |= input_text_string("Clip##audio", as.clip);
-        changed |= ImGui::SliderFloat("Volume", &as.volume, 0.0f, 2.0f);
-        changed |= ImGui::SliderFloat("Pitch", &as.pitch, 0.25f, 4.0f);
-        changed |= ImGui::Checkbox("Looping##audio", &as.looping);
-        changed |= ImGui::Checkbox("Play On Start", &as.play_on_start);
-        changed |= ImGui::Checkbox("Spatial", &as.spatial);
-        changed |= ImGui::DragFloat("Min Distance", &as.min_distance, 0.1f, 0.01f, 500.0f);
-        changed |= ImGui::DragFloat("Max Distance", &as.max_distance, 0.5f, 0.1f, 2000.0f);
+        changed |= row::SliderFloat("Volume", &as.volume, 0.0f, 2.0f);
+        changed |= row::SliderFloat("Pitch", &as.pitch, 0.25f, 4.0f);
+        changed |= row::Checkbox("Looping##audio", &as.looping);
+        changed |= row::Checkbox("Play On Start", &as.play_on_start);
+        changed |= row::Checkbox("Spatial", &as.spatial);
+        changed |= row::DragFloat("Min Distance", &as.min_distance, 0.1f, 0.01f, 500.0f);
+        changed |= row::DragFloat("Max Distance", &as.max_distance, 0.5f, 0.1f, 2000.0f);
         if (changed) {
             commit_component_patch(app, eid, "AudioSource", as);
         }
@@ -261,10 +289,10 @@ void draw_vfx_audio_anim_sections(EditorApp& app, std::string_view eid, flecs::e
         bool changed = false;
         changed |= input_text_string("Skeleton", ap.skeleton);
         changed |= input_text_string("Clip##anim", ap.clip);
-        changed |= ImGui::DragFloat("Speed", &ap.speed, 0.05f, 0.0f, 10.0f);
-        changed |= ImGui::DragFloat("Time (s)", &ap.time_sec, 0.01f, 0.0f, 1000.0f);
-        changed |= ImGui::Checkbox("Looping##anim", &ap.looping);
-        changed |= ImGui::Checkbox("Playing##anim", &ap.playing);
+        changed |= row::DragFloat("Speed", &ap.speed, 0.05f, 0.0f, 10.0f);
+        changed |= row::DragFloat("Time (s)", &ap.time_sec, 0.01f, 0.0f, 1000.0f);
+        changed |= row::Checkbox("Looping##anim", &ap.looping);
+        changed |= row::Checkbox("Playing##anim", &ap.playing);
         if (changed) {
             commit_component_patch(app, eid, "AnimationPlayer", ap);
         }
@@ -275,10 +303,10 @@ void draw_additional_sections(EditorApp& app, std::string_view eid, flecs::entit
     if (e.has<ecs::Camera>() && ImGui::CollapsingHeader("Camera")) {
         ecs::Camera cam = e.get<ecs::Camera>();
         bool changed = false;
-        changed |= ImGui::SliderFloat("FOV (deg)", &cam.fov_deg, 15.0f, 120.0f);
-        changed |= ImGui::DragFloat("Near Plane", &cam.near_plane, 0.01f, 0.01f, 10.0f);
-        changed |= ImGui::DragFloat("Far Plane", &cam.far_plane, 1.0f, 10.0f, 10000.0f);
-        changed |= ImGui::Checkbox("Primary", &cam.primary);
+        changed |= row::SliderFloat("FOV (deg)", &cam.fov_deg, 15.0f, 120.0f);
+        changed |= row::DragFloat("Near Plane", &cam.near_plane, 0.01f, 0.01f, 10.0f);
+        changed |= row::DragFloat("Far Plane", &cam.far_plane, 1.0f, 10.0f, 10000.0f);
+        changed |= row::Checkbox("Primary", &cam.primary);
         if (changed) {
             commit_component_patch(app, eid, "Camera", cam);
         }
@@ -289,9 +317,9 @@ void draw_additional_sections(EditorApp& app, std::string_view eid, flecs::entit
         bool changed = false;
         changed |= input_text_string("Mesh", mr.mesh);
         changed |= input_text_string("Material", mr.material);
-        changed |= ImGui::Checkbox("Cast Shadows##mr", &mr.cast_shadows);
-        changed |= ImGui::Checkbox("Distance LOD##mr", &mr.lod_enabled);
-        changed |= ImGui::Checkbox("Visible", &mr.visible);
+        changed |= row::Checkbox("Cast Shadows##mr", &mr.cast_shadows);
+        changed |= row::Checkbox("Distance LOD##mr", &mr.lod_enabled);
+        changed |= row::Checkbox("Visible", &mr.visible);
         if (changed) {
             commit_component_patch(app, eid, "MeshRenderer", mr);
         }
@@ -302,7 +330,7 @@ void draw_additional_sections(EditorApp& app, std::string_view eid, flecs::entit
         bool changed = false;
         changed |= input_text_string("Module Path", sc.module_path);
         changed |= input_text_string("Props JSON", sc.props_json, 512);
-        changed |= ImGui::Checkbox("Enabled##sc", &sc.enabled);
+        changed |= row::Checkbox("Enabled##sc", &sc.enabled);
         if (changed) {
             commit_component_patch(app, eid, "ScriptComponent", sc);
         }
@@ -311,8 +339,8 @@ void draw_additional_sections(EditorApp& app, std::string_view eid, flecs::entit
     if (e.has<ecs::AudioListener>() && ImGui::CollapsingHeader("AudioListener")) {
         ecs::AudioListener al = e.get<ecs::AudioListener>();
         bool changed = false;
-        changed |= ImGui::Checkbox("Active##al", &al.active);
-        changed |= ImGui::SliderFloat("Master Volume", &al.master_volume, 0.0f, 2.0f);
+        changed |= row::Checkbox("Active##al", &al.active);
+        changed |= row::SliderFloat("Master Volume", &al.master_volume, 0.0f, 2.0f);
         if (changed) {
             commit_component_patch(app, eid, "AudioListener", al);
         }

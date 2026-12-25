@@ -65,6 +65,7 @@ ALLOWED_ORPHANS = [
     "meta-llama/meta-llama-3-8b-instruct",  # Phase H-c2 official text encoder base, gated, local cache only
     "mcgill-nlp/llm2vec-meta-llama-3-8b-instruct-mntp",  # Phase H-c2 LoRA adapters, local model cache only
     "bitsandbytes 0.51.0",  # Phase H-c2 optional CPU quantization, model cache venv only
+    "notofonts/noto-cjk",  # Phase I-3: OFL 1.1 font file committed under assets/fonts, not a CMake dependency
 ]
 
 

@@ -89,7 +89,14 @@ struct FontFaceData {
         .corner_sin = 0.141f,
         .width_scale = kWidthScale,
     };
-    return asset::build_msdf_atlas(face.ttf, one, desc);
+    auto tile = asset::build_msdf_atlas(face.ttf, one, desc);
+    if (!tile) return tile;
+    // Alpha is the true distance. Where it says "far outside", the colour channels can still cross zero along the
+    // extended edges of a glyph (the arms of "k" and "x"), which drew a stray dash to the right of the letter.
+    for (usize i = 0; i + 3u < tile->rgba.size(); i += 4u) {
+        if (tile->rgba[i + 3u] == 0u) tile->rgba[i] = tile->rgba[i + 1u] = tile->rgba[i + 2u] = 0u;
+    }
+    return tile;
 }
 
 /// Phase G1.5: tiles baked ahead on worker threads. The font faces must not change while it runs.
@@ -262,6 +269,16 @@ struct MsdfUiFont::Impl {
         return primary.valid ? &primary : nullptr;
     }
 
+    /// Glyph sizes are relative to the face's own line height, which differs between fonts. This factor gives
+    /// a fallback face the em size of the primary one, or kanji come out larger than the text around them.
+    f32 em_match_of(const FontFaceData& face) const noexcept {
+        if (&face == &primary || !primary.valid) return 1.0f;
+        const auto em_norm = [](const FontFaceData& f) {
+            return 1.0f / (stbtt_ScaleForMappingEmToPixels(&f.info, 1.0f) * f.line_height_units);
+        };
+        return em_norm(primary) / em_norm(face);
+    }
+
     const MsdfGlyphEntry& bake_glyph(char32_t cp) {
         if (auto it = glyphs.find(cp); it != glyphs.end()) {
             return it->second;
@@ -284,6 +301,8 @@ struct MsdfUiFont::Impl {
         if (entry.advance_norm <= 0.0f) {
             entry.advance_norm = (cp == U' ') ? 0.30f : 0.55f;
         }
+        const f32 em_match = em_match_of(*face);
+        entry.advance_norm *= em_match;
 
         if (is_blank(cp)) {
             entry.has_outline = false;
@@ -331,6 +350,7 @@ struct MsdfUiFont::Impl {
         entry.quad_y0_norm = -face_ascent_norm - pad_norm;
         entry.quad_x1_norm = entry.quad_x0_norm + (static_cast<f32>(copy_w) - 1.0f) * inv_cell_h;
         entry.quad_y1_norm = entry.quad_y0_norm + (static_cast<f32>(copy_h) - 1.0f) * inv_cell_h;
+        for (f32* v : {&entry.quad_x0_norm, &entry.quad_y0_norm, &entry.quad_x1_norm, &entry.quad_y1_norm}) *v *= em_match;
         entry.has_outline = true;
 
         ++version;
@@ -442,7 +462,8 @@ f32 MsdfUiFont::measure_width_px(std::string_view utf8, f32 font_size_px) const 
         } else if (const FontFaceData* face = impl_->face_for(cp)) {
             int adv = 0, lsb = 0;
             stbtt_GetCodepointHMetrics(&face->info, static_cast<int>(cp), &adv, &lsb);
-            const f32 norm = adv > 0 ? static_cast<f32>(adv) / face->line_height_units : 0.5f;
+            const f32 norm =
+                adv > 0 ? static_cast<f32>(adv) / face->line_height_units * impl_->em_match_of(*face) : 0.5f;
             w += norm * font_size_px;
         } else {
             const bool wide = (cp >= 0x1100u && cp <= 0xD7FFu) || (cp >= 0x3000u && cp <= 0x9FFFu);

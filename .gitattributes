@@ -1,3 +1,7 @@
 # Item 211: vendored third-party shader sources must stay byte-identical to their pinned upstream
 # commit (cmake/Dependencies.cmake compares SHA256), so no end-of-line conversion.
 shaders/third_party/** -text
+
+# Phase I-3: bundled fonts and their license texts stay byte-identical to upstream.
+*.otf binary
+assets/fonts/**/OFL.txt -text

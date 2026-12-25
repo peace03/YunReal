@@ -5,12 +5,12 @@
 
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/grass_biome.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <glaze/glaze.hpp>
 #include <string>
 #include <vector>
@@ -19,69 +19,16 @@ namespace yr::editor_overlay {
 
 namespace {
 
-// Layout tokens (4 px base, 8 px rhythm; dense tool panel).
-constexpr f32 kGap = 8.0f;            ///< between related controls
-constexpr f32 kPanelPadding = 12.0f;  ///< inside the window
-constexpr f32 kControlHeight = 24.0f; ///< sliders and buttons
-constexpr f32 kLabelColumn = 128.0f;  ///< fixed label column, controls fill the rest
-constexpr f32 kPanelWidth = 360.0f;
-constexpr f32 kTop = 56.0f;           ///< below the (up to two-row) top bar
-constexpr f32 kDefaultRight = 374.0f; ///< column of the default right panels plus margins
-constexpr f32 kDefaultLeft = 360.0f;  ///< column of the default left panels plus margins
-
-struct ScopedPanelStyle {
-    ScopedPanelStyle() {
-        const f32 pad_y = (std::max)(0.0f, (kControlHeight - ImGui::GetFontSize()) * 0.5f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(kPanelPadding, kPanelPadding));
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(kGap, pad_y));
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(kGap, 4.0f));
-    }
-    ~ScopedPanelStyle() { ImGui::PopStyleVar(3); }
-    ScopedPanelStyle(const ScopedPanelStyle&) = delete;
-    ScopedPanelStyle& operator=(const ScopedPanelStyle&) = delete;
-};
-
-/// Opens a panel in the free space between the default left and right panels. `slot` 0 and 1 sit side
-/// by side; on a narrow viewport they share one column, top and bottom. Content scrolls.
-[[nodiscard]] bool begin_panel(const char* title, bool* open, const OverlayFrameContext& ctx, f32 height, int slot) {
-    const f32 w = static_cast<f32>(ctx.viewport_width);
-    const f32 h = static_cast<f32>(ctx.viewport_height);
-    const f32 pw = (std::min)(kPanelWidth, w - 2.0f * kPanelPadding);
-    const f32 room = h - kTop - kPanelPadding;
-    f32 x = (std::max)(kPanelPadding, w - kDefaultRight - pw);
-    f32 y = kTop;
-    f32 ph = (std::min)(height, room);
-    if (x - pw - kGap >= kDefaultLeft) {
-        x -= static_cast<f32>(slot) * (pw + kGap);
-    } else {
-        const f32 top = std::floor(room * 0.6f);
-        ph = (std::min)(height, slot == 0 ? top : room - top - kGap);
-        y += slot == 0 ? 0.0f : top + kGap;
-    }
-    ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(pw, ph), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints(ImVec2((std::min)(pw, 320.0f), 160.0f), ImVec2(w, h));
-    return ImGui::Begin(title, open);
-}
-
-void section(const char* text) {
-    ImGui::Dummy(ImVec2(0.0f, 4.0f));
-    ImGui::SeparatorText(text);
-}
-
-/// Label in the fixed column; the control that follows fills the row.
-void label(const char* text, const char* tip) {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(text);
-    if (tip != nullptr && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
-    ImGui::SameLine(kPanelPadding + kLabelColumn);
-    ImGui::SetNextItemWidth(-1.0f);
-}
+using tool_style::field_label;
+using tool_style::kGap;
+using tool_style::kRowHeight;
+using tool_style::section;
 
 [[nodiscard]] bool button_row(const char* text, int columns) {
-    const f32 avail = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - kPanelPadding;
+    // Of the whole row, also for the second button on it.
+    const f32 avail = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::GetStyle().WindowPadding.x;
     const f32 n = static_cast<f32>(columns);
-    return ImGui::Button(text, ImVec2((avail - kGap * (n - 1.0f)) / n, kControlHeight));
+    return ImGui::Button(text, ImVec2((avail - kGap * (n - 1.0f)) / n, kRowHeight));
 }
 
 template <class T>
@@ -129,7 +76,7 @@ void slider(OverlayFrameContext& ctx, flecs::entity e, const char* component, co
     C next = e.get<C>();
     const f32 before = next.*row.member;
     ImGui::PushID(row.key);
-    label(row.text, row.tip);
+    field_label(row.text, row.tip);
     if (ImGui::SliderFloat("##v", &(next.*row.member), row.lo, row.hi, row.format, ImGuiSliderFlags_AlwaysClamp)) {
         commit(ctx, e, next, std::string("/") + component + "/" + row.key, before, next.*row.member, row.text);
     }
@@ -146,11 +93,11 @@ public:
     std::string_view category() const noexcept override { return "World"; }
     bool visible() const noexcept override { return visible_; }
     void set_visible(bool v) noexcept override { visible_ = v; }
+    PanelDock dock() const noexcept override { return {PanelDock::Column::Center, 756.0f}; }
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        const ScopedPanelStyle style;
-        if (begin_panel("Biome Grass", &visible_, ctx, 720.0f, 0)) draw_body(ctx);
+        if (ImGui::Begin("Biome Grass", &visible_)) draw_body(ctx);
         ImGui::End();
     }
 
@@ -229,7 +176,7 @@ private:
     static void height_range(OverlayFrameContext& ctx, flecs::entity e) {
         const Grass before = e.get<Grass>();
         Grass next = before;
-        label("Height min / max", "Metres");
+        field_label("Height min / max", "Metres");
         std::array<f32, 2> h{before.min_height_m, before.max_height_m};
         if (!ImGui::SliderFloat2("##height", h.data(), 0.02f, 2.5f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) return;
         // The end that moved pushes the other one along.
@@ -245,7 +192,7 @@ private:
         Grass next = e.get<Grass>();
         const std::array<f32, 3> before = next.*member;
         ImGui::PushID(key);
-        label(text, "Linear albedo");
+        field_label(text, "Linear albedo");
         if (ImGui::ColorEdit3("##c", (next.*member).data(), ImGuiColorEditFlags_Float)) {
             for (f32& v : next.*member) v = (std::max)(v, 0.0f);
             commit(ctx, e, next, std::string("/GrassField/") + key, before, next.*member, text);
@@ -265,11 +212,11 @@ public:
     std::string_view category() const noexcept override { return "Render"; }
     bool visible() const noexcept override { return visible_; }
     void set_visible(bool v) noexcept override { visible_ = v; }
+    PanelDock dock() const noexcept override { return {PanelDock::Column::Center, 420.0f}; }
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        const ScopedPanelStyle style;
-        if (begin_panel("Lens Droplets", &visible_, ctx, 400.0f, 1)) draw_body(ctx);
+        if (ImGui::Begin("Lens Droplets", &visible_)) draw_body(ctx);
         ImGui::End();
     }
 
@@ -305,7 +252,7 @@ private:
         section("Event: camera.splash");
         const bool can_splash = next.lens_droplets_enabled && static_cast<bool>(ctx.camera_splash);
         ImGui::BeginDisabled(!can_splash);
-        label("Intensity", nullptr);
+        field_label("Intensity");
         (void)ImGui::SliderFloat("##splash", &splash_, 0.05f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         if (button_row("Water splash", 2)) ctx.camera_splash("water", splash_);
         ImGui::SameLine();

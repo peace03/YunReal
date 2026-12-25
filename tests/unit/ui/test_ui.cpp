@@ -84,6 +84,32 @@ TEST_CASE("MsdfUiFont bakes proportional MSDF glyphs for Korean, English, Japane
     }
 }
 
+TEST_CASE("MsdfUiFont draws fallback kanji at the size of the text around them", "[ui][i3]") {
+    MsdfUiFont font;
+    if (!font.load_default_system_fonts()) SKIP("no system font");
+    // U+65E5 is in the Korean primary font, U+691C and U+50CD (Japanese forms) only in the fallback.
+    const f32 primary = font.measure_width_px("\xE6\x97\xA5", 100.0f);
+    for (const char* kanji : {"\xE6\xA4\x9C", "\xE5\x83\x8D"}) {
+        const f32 w = font.measure_width_px(kanji, 100.0f);
+        CHECK(w > primary * 0.92f);
+        CHECK(w < primary * 1.08f);
+    }
+}
+
+TEST_CASE("MsdfUiFont tiles have no ink far outside the glyph", "[ui][i3]") {
+    MsdfUiFont font;
+    if (!font.load_default_system_fonts()) SKIP("no system font");
+    for (const char32_t c : {U'k', U'x', U'K', U'X', U'A', U'e'}) (void)font.ensure_glyph(c);
+    const auto snap = font.atlas_snapshot();
+    usize stray = 0;
+    for (usize i = 0; i + 3u < snap.rgba.size(); i += 4u) {
+        const u8 r = snap.rgba[i], g = snap.rgba[i + 1u], b = snap.rgba[i + 2u];
+        const u8 median = (std::max)((std::min)(r, g), (std::min)((std::max)(r, g), b));
+        if (snap.rgba[i + 3u] == 0u && median > 0u) ++stray;
+    }
+    CHECK(stray == 0u);
+}
+
 TEST_CASE("MsdfUiFont prebake: worker tiles give the same atlas as baking on demand", "[ui][g1_5]") {
     MsdfUiFont on_demand;
     MsdfUiFont warmed;

@@ -51,6 +51,10 @@ enum class UiKey : u8 {
     F12,
 };
 
+/// dp ratio of a frontend viewport: 1dp = 1px between 1280x720 and 1920x1080, so text and targets keep
+/// their size there; larger screens scale from 1920x1080, smaller ones shrink from 1280x720.
+[[nodiscard]] f32 reference_dp_ratio(u32 width, u32 height) noexcept;
+
 struct UiBackendDesc {
     u32 width = 1280;
     u32 height = 720;
@@ -85,6 +89,11 @@ struct UiOverflowReport {
     u32 overflow_count = 0;
     f32 tolerance_px = 1.5f;
     std::vector<UiOverflowItem> items;
+    // Layout rules (ui-layout-spec): interactive targets and the 5% safe area.
+    u32 target_count = 0;
+    f32 min_target_px = 0.0f;     ///< smallest width or height of a focusable element (rule: >= 44)
+    f32 min_target_gap_px = 0.0f; ///< smallest distance between two of them (rule: >= 8), 0 with fewer than 2
+    std::vector<std::string> layout_violations; ///< "<document>#<element>: <rule>"
 };
 
 struct UiBackendStats {

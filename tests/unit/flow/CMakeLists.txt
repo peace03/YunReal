@@ -1,5 +1,6 @@
 add_executable(yr_flow_tests
     test_flow.cpp
+    test_flow_layout.cpp
 )
 
 target_link_libraries(yr_flow_tests

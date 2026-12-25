@@ -26,6 +26,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace yr::editor_overlay {
@@ -47,6 +48,9 @@ struct OverlayRenderParams {
     u32 height = 720;
     f32 dt = 1.0f / 60.0f;
     u64 timestamp_ms = 0;
+    /// Errors to keep on screen (e.g. hot reload), one line each. They get their own area at the bottom;
+    /// the panels make room.
+    std::vector<std::string> alerts;
 };
 
 struct OverlayFrameStats {
@@ -117,6 +121,10 @@ public:
 private:
     struct GpuState;
 
+    void draw_top_bar(u32 width);
+    [[nodiscard]] f32 draw_alerts(const std::vector<std::string>& alerts, f32 width, f32 height);
+    void draw_panels(OverlayFrameContext& ctx, f32 bottom_inset, OverlayFrameStats& stats);
+
     [[nodiscard]] Result<void> ensure_initialized(rhi::IRhiDevice& device);
     void ensure_default_panels();
 
@@ -124,7 +132,8 @@ private:
     bool default_panels_installed_ = false;
     bool wants_mouse_ = false;
     bool wants_keyboard_ = false;
-    f32 bar_height_ = 34.0f; ///< top bar, grows by a row when the toggles wrap
+    f32 bar_height_ = 40.0f; ///< top bar, grows by a row when the toggles wrap
+    std::unordered_map<std::string, OverlayRect> placed_; ///< last rectangle given to each docked panel
 
     std::filesystem::path shader_root_;
     GizmoController gizmo_;

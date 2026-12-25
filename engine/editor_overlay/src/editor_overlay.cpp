@@ -1,11 +1,14 @@
 #include "yunreal/editor_overlay/editor_overlay.hpp"
 
 #include "overlay_imgui_rhi.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -120,11 +123,8 @@ Result<void> EditorOverlay::ensure_initialized(rhi::IRhiDevice& device) {
         ImGuiIO& io = ImGui::GetIO();
         io.IniFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-        ImGui::StyleColorsDark();
-        ImGuiStyle& st = ImGui::GetStyle();
-        st.WindowRounding = 5.0f;
-        st.FrameRounding = 3.0f;
-        st.Colors[ImGuiCol_WindowBg].w = 0.86f;
+        tool_style::apply();
+        (void)tool_style::add_font(*io.Fonts);
     }
 
     ScopedImGuiContext scope(gpu_->imgui_ctx);
@@ -155,6 +155,7 @@ void EditorOverlay::shutdown(rhi::IRhiDevice* device) {
         gpu_->imgui_ctx = nullptr;
     }
     gpu_.reset();
+    placed_.clear();
     wants_mouse_ = false;
     wants_keyboard_ = false;
 }
@@ -235,6 +236,114 @@ OverlayInputResult EditorOverlay::handle_event(const platform::Event& ev,
     return out;
 }
 
+/// Panel toggles, depth mode and the last status message.
+void EditorOverlay::draw_top_bar(u32 width) {
+    const ImGuiStyle& st = ImGui::GetStyle();
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(static_cast<f32>(width), bar_height_));
+    constexpr ImGuiWindowFlags kBarFlags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.0f, 1.0f)); // the bars are lower than any panel
+    if (ImGui::Begin("##g2a_overlay_bar", nullptr, kBarFlags)) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "Overlay (F1)");
+        // Wraps instead of being cut off on narrow viewports.
+        for (auto& panel : panels_) {
+            if (!panel) continue;
+            tool_style::same_line_if_fits(tool_style::checkbox_width(panel->title().data()));
+            bool vis = panel->visible();
+            if (ImGui::Checkbox(panel->title().data(), &vis)) {
+                panel->set_visible(vis);
+            }
+        }
+        const char* depth = debug_flags_.depth_test ? "Depth: on" : "Depth: x-ray";
+        tool_style::same_line_if_fits(ImGui::CalcTextSize("Depth: x-ray").x);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", depth);
+        if (!status_message_.empty()) {
+            tool_style::same_line_if_fits(ImGui::CalcTextSize(status_message_.c_str()).x);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(ImVec4(0.95f, 0.85f, 0.35f, 1.0f), "%s", status_message_.c_str());
+        }
+        bar_height_ = ImGui::GetCursorPosY() - st.ItemSpacing.y + st.WindowPadding.y;
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+}
+
+/// Error lines across the full width at the bottom, above every panel. Returns their height.
+f32 EditorOverlay::draw_alerts(const std::vector<std::string>& alerts, f32 width, f32 height) {
+    if (alerts.empty()) return 0.0f;
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const f32 rows = static_cast<f32>(alerts.size());
+    const f32 area = rows * ImGui::GetTextLineHeight() + (rows - 1.0f) * st.ItemSpacing.y + 2.0f * st.WindowPadding.y;
+    ImGui::SetNextWindowPos(ImVec2(0.0f, height - area));
+    ImGui::SetNextWindowSize(ImVec2(width, area));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.0f, 1.0f)); // the bars are lower than any panel
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.18f, 0.04f, 0.05f, 0.97f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.98f, 0.30f, 0.34f, 1.0f));
+    if (ImGui::Begin("##overlay_alerts", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking)) {
+        // A panel the user dragged down here goes below the message, not over it.
+        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
+        const f32 text_width = ImGui::GetContentRegionAvail().x;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.78f, 0.78f, 1.0f));
+        for (const std::string& line : alerts) {
+            const ImVec2 pos = ImGui::GetCursorScreenPos();
+            ImGui::Dummy(ImVec2(text_width, ImGui::GetTextLineHeight()));
+            ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), pos, ImGui::GetItemRectMax(), pos.x + text_width,
+                                      line.data(), line.data() + line.size(), nullptr);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", line.c_str());
+        }
+        ImGui::PopStyleColor();
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+    return area;
+}
+
+void EditorOverlay::draw_panels(OverlayFrameContext& ctx, f32 bottom_inset, OverlayFrameStats& stats) {
+    std::vector<IOverlayPanel*> shown;
+    std::vector<PanelDock> docks;
+    for (auto& panel : panels_) {
+        if (!panel || !panel->visible()) continue;
+        shown.push_back(panel.get());
+        docks.push_back(panel->dock());
+    }
+    const std::vector<OverlayRect> rects =
+        layout_panels(docks, static_cast<f32>(ctx.viewport_width), static_cast<f32>(ctx.viewport_height), bar_height_,
+                      bottom_inset);
+    for (usize i = 0; i < shown.size(); ++i) {
+        if (docks[i].column != PanelDock::Column::Floating) {
+            const OverlayRect& r = rects[i];
+            const auto it = placed_.find(std::string(shown[i]->id()));
+            // A window that is not where it was put was moved by the user: it stays there.
+            bool moved = false;
+            if (it != placed_.end()) {
+                if (const ImGuiWindow* w = ImGui::FindWindowByName(shown[i]->title().data()); w != nullptr) {
+                    const OverlayRect& p = it->second;
+                    moved = std::abs(w->Pos.x - p.x) > 1.0f || std::abs(w->Pos.y - p.y) > 1.0f ||
+                            std::abs(w->SizeFull.x - p.w) > 1.0f || std::abs(w->SizeFull.y - p.h) > 1.0f;
+                }
+            }
+            if (!moved && (it == placed_.end() || it->second != r)) {
+                ImGui::SetNextWindowPos(ImVec2(r.x, r.y));
+                ImGui::SetNextWindowSize(ImVec2(r.w, r.h));
+                placed_[std::string(shown[i]->id())] = r;
+            }
+        }
+        shown[i]->draw(ctx);
+        // A panel with nothing to show opens no window: its placement must not reach the next one.
+        ImGui::GetCurrentContext()->NextWindowData.ClearFlags();
+        ++stats.visible_panels;
+    }
+}
+
 Result<OverlayFrameStats> EditorOverlay::render(rhi::IRhiDevice& device,
                                                 const OverlayRenderParams& params) {
     OverlayFrameStats stats{};
@@ -306,41 +415,9 @@ Result<OverlayFrameStats> EditorOverlay::render(rhi::IRhiDevice& device,
 
     ImGui::NewFrame();
 
-    // Compact top control bar for panel toggles, gizmo mode, depth test, and undo/redo.
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
-    ImGui::SetNextWindowSize(ImVec2(static_cast<f32>(params.width), bar_height_));
-    constexpr ImGuiWindowFlags kBarFlags =
-        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
-    if (ImGui::Begin("##g2a_overlay_bar", nullptr, kBarFlags)) {
-        ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "Overlay (F1)");
-        ImGui::SameLine();
-        ImGui::TextDisabled("|");
-        const ImGuiStyle& st = ImGui::GetStyle();
-        const f32 right = static_cast<f32>(params.width) - st.WindowPadding.x;
-        // Stays on the row while it fits, otherwise wraps: nothing is cut off on narrow viewports.
-        const auto same_line_if_fits = [&](f32 item_width) {
-            if (ImGui::GetItemRectMax().x + st.ItemSpacing.x + item_width <= right) ImGui::SameLine();
-        };
-        for (auto& panel : panels_) {
-            if (!panel) continue;
-            same_line_if_fits(ImGui::GetFrameHeight() + st.ItemInnerSpacing.x +
-                              ImGui::CalcTextSize(panel->title().data()).x);
-            bool vis = panel->visible();
-            if (ImGui::Checkbox(panel->title().data(), &vis)) {
-                panel->set_visible(vis);
-            }
-        }
-        same_line_if_fits(ImGui::CalcTextSize("| Depth:X-RAY").x);
-        ImGui::Text("| Depth:%s", debug_flags_.depth_test ? "ON" : "X-RAY");
-        if (!status_message_.empty()) {
-            const std::string status = "| " + status_message_;
-            same_line_if_fits(ImGui::CalcTextSize(status.c_str()).x);
-            ImGui::TextColored(ImVec4(0.95f, 0.85f, 0.35f, 1.0f), "%s", status.c_str());
-        }
-        bar_height_ = (std::max)(34.0f, ImGui::GetCursorPosY() - st.ItemSpacing.y + st.WindowPadding.y);
-    }
-    ImGui::End();
+    draw_top_bar(params.width);
+    const f32 alert_height =
+        draw_alerts(params.alerts, static_cast<f32>(params.width), static_cast<f32>(params.height));
 
     OverlayFrameContext fctx{
         .world = params.world,
@@ -359,12 +436,7 @@ Result<OverlayFrameStats> EditorOverlay::render(rhi::IRhiDevice& device,
         .viewport_height = params.height,
     };
 
-    for (auto& panel : panels_) {
-        if (panel && panel->visible()) {
-            panel->draw(fctx);
-            ++stats.visible_panels;
-        }
-    }
+    draw_panels(fctx, alert_height, stats);
 
     ImGui::Render();
     wants_mouse_ = io.WantCaptureMouse || gizmo_res.dragging || gizmo_res.hovered;

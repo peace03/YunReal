@@ -5,6 +5,7 @@
 
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -120,19 +121,21 @@ Result<void> EditorApp::initialize(const EditorConfig& config) {
     if (config.headless) {
         io.IniFilename = nullptr;
     }
-    ImGui::StyleColorsDark();
-    // Hangul needs a real font (ProggyClean has none). The system Malgun Gothic is used when
-    // present; otherwise ImGui's built-in font stays (Hangul then renders as '?').
+    namespace tool_style = editor_overlay::tool_style;
+    tool_style::apply();
+    // Hangul needs a real font (ProggyClean has none): the bundled Noto Sans KR, else the system's
+    // Malgun Gothic, else ImGui's built-in font (Hangul then renders as '?').
     {
         // ponytail: fixed system path; use SHGetKnownFolderPath(FOLDERID_Fonts) if Windows lives elsewhere.
         const std::filesystem::path malgun = "C:/Windows/Fonts/malgun.ttf";
-        if (!load_korean_font(io, malgun)) {
+        if (!load_korean_font(io, tool_style::korean_font_path(), tool_style::kFontPx) &&
+            !load_korean_font(io, malgun, tool_style::kFontPx)) {
             io.Fonts->AddFontDefault();
         }
         // Color emoji (COLRv0) merged on top; silently skipped when the font file is absent.
-        merge_emoji_font(io, "C:/Windows/Fonts/seguiemj.ttf");
+        merge_emoji_font(io, "C:/Windows/Fonts/seguiemj.ttf", tool_style::kFontPx);
         // Symbols the emoji font lacks (e.g. U+2605); earlier merges keep priority.
-        merge_emoji_font(io, "C:/Windows/Fonts/seguisym.ttf");
+        merge_emoji_font(io, "C:/Windows/Fonts/seguisym.ttf", tool_style::kFontPx);
     }
 
     if (!config.headless && config.window && config.window->native_handle()) {

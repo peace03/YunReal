@@ -4,6 +4,7 @@
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/editor/editor_app.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
+#include "yunreal/editor_overlay/tool_style.hpp"
 
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "yunreal/physics/physics_world.hpp"
@@ -220,12 +221,13 @@ void draw_viewport_panel(EditorApp& app) {
     if (!app.selected_entity_id().empty()) {
         hud += " | Selected: " + app.selected_entity_id();
     }
-    dl->AddRectFilled(
-        ImVec2(img_min.x + 8.0f, img_min.y + 8.0f),
-        ImVec2(img_min.x + 16.0f + ImGui::CalcTextSize(hud.c_str()).x, img_min.y + 30.0f),
-        IM_COL32(15, 18, 24, 195), 4.0f);
-    dl->AddText(ImVec2(img_min.x + 12.0f, img_min.y + 12.0f), IM_COL32(230, 238, 250, 255),
-                hud.c_str());
+    using editor_overlay::tool_style::kGap;
+    using editor_overlay::tool_style::kMicro;
+    const ImVec2 box(img_min.x + kGap, img_min.y + kGap);
+    const ImVec2 text = ImGui::CalcTextSize(hud.c_str());
+    dl->AddRectFilled(box, ImVec2(box.x + text.x + 2.0f * kGap, box.y + text.y + 2.0f * kMicro),
+                      IM_COL32(15, 18, 24, 224), 4.0f);
+    dl->AddText(ImVec2(box.x + kGap, box.y + kMicro), IM_COL32(230, 238, 250, 255), hud.c_str());
 
     ImGui::End();
     ImGui::PopStyleVar();

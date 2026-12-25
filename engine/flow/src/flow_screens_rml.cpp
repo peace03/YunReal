@@ -1,5 +1,5 @@
 // Item 235 (Phase G1-b): RmlUi 6.3 RML + RCSS templates for all 7 game flow screens.
-// Uses RmlUi 6.3 custom properties var(--name, fallback), CSS transitions, data-model="flow"
+// Uses RmlUi 6.3 custom properties var(--name), CSS transitions, data-model="flow"
 // bindings, {{@key}} localization tokens, and zero-overflow responsive geometry across ko/en/ja/de.
 
 #include "yunreal/flow/game_flow.hpp"
@@ -10,200 +10,230 @@ namespace yr::flow {
 
 namespace {
 
+// Layout follows the ui-layout-spec skill (Apple HIG + Fluent 2). 1dp = 1px from 1280x720 up to
+// 1920x1080 (ui::reference_dp_ratio), so every number below is the size on both screens.
+//  - Every length is a token: 4 px base, 8 px rhythm. Row heights follow from the tokens:
+//    target 48 = 2 x (ring 2 + ring offset 2) + 2 x (border 2 + padding 4) + line 28.
+//  - RmlUi 6.3 resolves var() in plain properties, shorthands and custom properties (not calc()).
+//    It has no `outline`, so the 2 px focus ring + 2 px offset is the button's own border and padding,
+//    and .face draws the visible control inside it.
 constexpr const char* kSharedStyle = R"rcss(
 div {
     display: block;
 }
 body {
     font-family: default;
-    font-size: 20dp;
-    color: var(--text-main, #eef4fb);
+    font-size: var(--type-body);
+    line-height: var(--line-body);
+    color: var(--text-main);
     margin: 0;
     padding: 0;
     width: 100%;
     height: 100%;
     overflow: hidden;
+
+    --space-050: 2dp;
+    --space-100: 4dp;
+    --space-200: 8dp;
+    --space-300: 12dp;
+    --space-400: 16dp;
+    --space-600: 24dp;
+    --space-800: 32dp;
+    --safe-area: 5%;
+
+    --type-title: 32dp;
+    --line-title: 44dp;
+    --type-body: 20dp;
+    --line-body: 28dp;
+    --type-caption: 16dp;
+    --line-caption: 24dp;
+
     --bg-backdrop: rgba(8, 14, 24, 215);
-    --bg-card: rgba(16, 26, 42, 238);
-    --bg-btn: rgba(28, 44, 68, 225);
-    --bg-btn-focus: rgba(44, 118, 178, 245);
-    --border-subtle: rgba(110, 152, 196, 120);
+    --bg-backdrop-light: rgba(6, 11, 20, 145);
+    --bg-card: rgba(16, 26, 42, 242);
+    --bg-hud: rgba(10, 18, 30, 217);
+    --bg-btn: #1c2c44;
+    --bg-btn-hover: #28405f;
+    --bg-btn-focus: #2c76b2;
+    --border-subtle: #6484a8;
     --accent: #38bdf8;
     --accent-warm: #f59e0b;
+    --focus-ring: #ffffff;
     --text-main: #eef4fb;
     --text-muted: #9eb4cc;
 }
-.backdrop {
+.backdrop, .backdrop-light, .hud-root {
     position: absolute;
     left: 0; top: 0; right: 0; bottom: 0;
-    background-color: var(--bg-backdrop, rgba(8, 14, 24, 215));
+}
+.backdrop, .backdrop-light {
     display: flex;
     align-items: center;
     justify-content: center;
+    background-color: var(--bg-backdrop);
 }
 .backdrop-light {
-    position: absolute;
-    left: 0; top: 0; right: 0; bottom: 0;
-    background-color: rgba(6, 11, 20, 145);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background-color: var(--bg-backdrop-light);
+}
+.backdrop-opaque {
+    background-color: rgb(8, 14, 24);
 }
 .card {
-    width: 820dp;
-    padding: 32dp 40dp;
-    background-color: var(--bg-card, rgba(16, 26, 42, 238));
-    border-width: 2dp;
-    border-color: var(--border-subtle, #5278a0);
-    border-radius: 10dp;
+    box-sizing: border-box;
+    width: 640dp;
+    padding: var(--space-600) var(--space-800);
+    background-color: var(--bg-card);
+    border: var(--space-050) var(--border-subtle);
+    border-radius: var(--space-200);
 }
 .card-wide {
-    width: 980dp;
-    padding: 28dp 36dp;
-    background-color: var(--bg-card, rgba(16, 26, 42, 238));
-    border-width: 2dp;
-    border-color: var(--border-subtle, #5278a0);
-    border-radius: 10dp;
+    width: 832dp;
+}
+.card-settings {
+    width: 1104dp;
+    padding: var(--space-400) var(--space-600);
 }
 .title {
-    font-size: 34dp;
-    color: var(--accent, #38bdf8);
-    margin-bottom: 6dp;
-    line-height: 44dp;
+    font-size: var(--type-title);
+    line-height: var(--line-title);
+    color: var(--accent);
+    margin-bottom: var(--space-200);
 }
 .subtitle {
-    font-size: 18dp;
-    color: var(--text-muted, #9eb4cc);
-    margin-bottom: 22dp;
-    line-height: 26dp;
+    color: var(--text-muted);
+    margin-bottom: var(--space-600);
 }
 .menu-list {
     display: flex;
     flex-direction: column;
-    gap: 10dp;
+    gap: var(--space-200);
 }
 button {
     display: block;
-    width: 100%;
-    height: 48dp;
-    line-height: 38dp;
-    padding: 3dp 20dp;
     box-sizing: border-box;
-    background-color: var(--bg-btn, rgba(28, 44, 68, 225));
-    color: var(--text-main, #eef4fb);
-    border-width: 2dp;
-    border-color: var(--border-subtle, #5278a0);
-    border-radius: 6dp;
-    font-size: 19dp;
+    width: 100%;
+    padding: var(--space-050);
+    border: var(--space-050) transparent;
+    border-radius: var(--space-200);
     text-align: left;
-    transition: background-color 0.14s quadratic-out, border-color 0.14s quadratic-out;
 }
-button:focus, button:hover {
-    background-color: var(--bg-btn-focus, rgba(44, 118, 178, 245));
-    border-color: var(--accent, #38bdf8);
+button:focus {
+    border-color: var(--focus-ring);
+}
+.face {
+    padding: var(--space-100) var(--space-400);
+    border: var(--space-050) var(--border-subtle);
+    border-radius: var(--space-100);
+    background-color: var(--bg-btn);
+    white-space: nowrap;
+    transition: background-color 0.14s quadratic-out;
+}
+button:hover .face {
+    background-color: var(--bg-btn-hover);
+    border-color: var(--accent);
+}
+button:focus .face {
+    background-color: var(--bg-btn-focus);
+    border-color: var(--accent);
     color: #ffffff;
 }
 .row {
     display: flex;
     flex-direction: row;
-    gap: 12dp;
-    margin-top: 12dp;
+    gap: var(--space-200);
+    margin-top: var(--space-600);
 }
 .row button {
     flex: 1;
     text-align: center;
 }
-.hint {
-    margin-top: 18dp;
-    font-size: 15dp;
-    line-height: 22dp;
-    color: var(--text-muted, #9eb4cc);
+.row .face {
+    padding: var(--space-100) var(--space-200);
+}
+.hint, .status-line {
+    font-size: var(--type-caption);
+    line-height: var(--line-caption);
+    margin-top: var(--space-400);
+    color: var(--text-muted);
 }
 .status-line {
-    margin-top: 10dp;
-    font-size: 16dp;
-    line-height: 24dp;
-    color: var(--accent-warm, #f59e0b);
+    color: var(--accent-warm);
+}
+.lead {
+    margin-top: 0;
+    margin-bottom: var(--space-600);
+}
+.split {
+    display: flex;
+    flex-direction: row;
+    gap: var(--space-600);
+}
+.settings-list {
+    width: 656dp;
+}
+.settings-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+}
+.settings-side .status-line {
+    margin-top: 0;
+    margin-bottom: var(--space-400);
 }
 .setting-row {
     display: flex;
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    height: 40dp;
-    margin-bottom: 5dp;
+    gap: var(--space-400);
 }
 .setting-label {
-    width: 320dp;
-    font-size: 18dp;
-    line-height: 34dp;
-    color: var(--text-main, #eef4fb);
+    flex: 1;
 }
-.setting-btn {
-    width: 480dp;
-    height: 38dp;
-    line-height: 28dp;
-    padding: 3dp 16dp;
-    font-size: 18dp;
+.setting-row button {
+    width: 320dp;
 }
 .progress-track {
-    width: 100%;
-    height: 24dp;
     box-sizing: border-box;
-    padding: 2dp;
-    background-color: rgba(20, 32, 50, 240);
-    border-width: 1dp;
-    border-color: var(--border-subtle, #5278a0);
-    border-radius: 4dp;
-    margin-top: 16dp;
-    margin-bottom: 12dp;
+    height: var(--space-600);
+    padding: var(--space-050);
+    background-color: var(--bg-btn);
+    border: var(--space-050) var(--border-subtle);
+    border-radius: var(--space-100);
 }
 .progress-fill {
-    height: 18dp;
-    background-color: var(--accent, #38bdf8);
-    border-radius: 3dp;
-}
-.hud-root {
-    position: absolute;
-    left: 0; top: 0; right: 0; bottom: 0;
+    height: var(--space-400);
+    background-color: var(--accent);
+    border-radius: var(--space-050);
 }
 .hud-top {
     position: absolute;
-    left: 28dp;
-    top: 22dp;
-    width: 760dp;
-    padding: 12dp 18dp;
-    background-color: rgba(10, 18, 30, 175);
-    border-width: 1dp;
-    border-color: var(--border-subtle, #5278a0);
-    border-radius: 6dp;
-}
-.hud-title {
-    font-size: 18dp;
-    line-height: 26dp;
-    color: var(--text-main, #eef4fb);
+    left: var(--safe-area);
+    top: var(--safe-area);
+    max-width: 640dp;
+    padding: var(--space-200) var(--space-400);
+    background-color: var(--bg-hud);
+    border-radius: var(--space-100);
 }
 .hud-sub {
-    font-size: 14dp;
-    line-height: 20dp;
-    color: var(--accent, #38bdf8);
-    margin-top: 2dp;
+    font-size: var(--type-caption);
+    line-height: var(--line-caption);
+    color: var(--accent);
+}
+.hud-subtitle-row {
+    position: absolute;
+    left: var(--safe-area);
+    right: var(--safe-area);
+    bottom: var(--safe-area);
+    display: flex;
+    justify-content: center;
 }
 .hud-subtitle {
-    position: absolute;
-    left: 190dp;
-    bottom: 32dp;
-    width: 900dp;
-    padding: 10dp 18dp;
-    background-color: rgba(8, 12, 20, 195);
-    border-radius: 6dp;
-    font-size: 20dp;
-    line-height: 28dp;
-    text-align: center;
+    max-width: 832dp;
+    padding: var(--space-200) var(--space-400);
+    background-color: var(--bg-hud);
+    border-radius: var(--space-100);
     color: #ffffff;
-}
-.backdrop-opaque {
-    background-color: rgb(8, 14, 24);
 }
 .hud-hidden {
     display: none;
@@ -226,11 +256,11 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
     <div id="title_header" class="title">{{@game.title}}</div>
     <div id="title_sub" class="subtitle">{{@game.subtitle}}</div>
     <div class="menu-list">
-      <button id="btn_new_game" data-nav="1" data-action="title.new_game">{{@title.new_game}}</button>
-      <button id="btn_save_load" data-nav="1" data-action="title.save_load">{{@title.save_load}}</button>
-      <button id="btn_settings" data-nav="1" data-action="title.settings">{{@title.settings}}</button>
-      <button id="btn_ending" data-nav="1" data-action="title.ending" data-class-hud-hidden="host_gameplay">{{@title.ending_preview}}</button>
-      <button id="btn_quit" data-nav="1" data-action="title.quit">{{@title.quit}}</button>
+      <button id="btn_new_game" data-nav="1" data-action="title.new_game"><div class="face">{{@title.new_game}}</div></button>
+      <button id="btn_save_load" data-nav="1" data-action="title.save_load"><div class="face">{{@title.save_load}}</div></button>
+      <button id="btn_settings" data-nav="1" data-action="title.settings"><div class="face">{{@title.settings}}</div></button>
+      <button id="btn_ending" data-nav="1" data-action="title.ending" data-class-hud-hidden="host_gameplay"><div class="face">{{@title.ending_preview}}</div></button>
+      <button id="btn_quit" data-nav="1" data-action="title.quit"><div class="face">{{@title.quit}}</div></button>
     </div>
     <div id="title_status" class="status-line">{{title_status}}</div>
     <div id="title_hint" class="hint">{{@title.hint}}</div>
@@ -241,18 +271,18 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
         case ScreenId::SaveLoad:
             return wrap_rml(R"rml(
 <div class="backdrop">
-  <div class="card-wide">
+  <div class="card card-wide">
     <div id="saveload_header" class="title">{{@saveload.header}}</div>
-    <div id="saveload_status" class="status-line">{{save_status}}</div>
+    <div id="saveload_status" class="status-line lead">{{save_status}}</div>
     <div class="menu-list">
-      <button id="btn_slot_0" data-nav="1" data-action="saveload.select" data-arg="0">{{@saveload.slot1}} — {{slot_0_summary}}</button>
-      <button id="btn_slot_1" data-nav="1" data-action="saveload.select" data-arg="1">{{@saveload.slot2}} — {{slot_1_summary}}</button>
-      <button id="btn_slot_2" data-nav="1" data-action="saveload.select" data-arg="2">{{@saveload.slot3}} — {{slot_2_summary}}</button>
+      <button id="btn_slot_0" data-nav="1" data-action="saveload.select" data-arg="0"><div class="face">{{@saveload.slot1}} — {{slot_0_summary}}</div></button>
+      <button id="btn_slot_1" data-nav="1" data-action="saveload.select" data-arg="1"><div class="face">{{@saveload.slot2}} — {{slot_1_summary}}</div></button>
+      <button id="btn_slot_2" data-nav="1" data-action="saveload.select" data-arg="2"><div class="face">{{@saveload.slot3}} — {{slot_2_summary}}</div></button>
     </div>
     <div class="row">
-      <button id="btn_do_load" data-nav="1" data-action="saveload.load">{{@saveload.load_btn}}</button>
-      <button id="btn_do_save" data-nav="1" data-action="saveload.save">{{@saveload.save_btn}}</button>
-      <button id="btn_saveload_back" data-nav="1" data-action="flow.back">{{@saveload.back}}</button>
+      <button id="btn_do_load" data-nav="1" data-action="saveload.load"><div class="face">{{@saveload.load_btn}}</div></button>
+      <button id="btn_do_save" data-nav="1" data-action="saveload.save"><div class="face">{{@saveload.save_btn}}</div></button>
+      <button id="btn_saveload_back" data-nav="1" data-action="flow.back"><div class="face">{{@saveload.back}}</div></button>
     </div>
     <div class="hint">{{@title.hint}}</div>
   </div>
@@ -280,7 +310,9 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
     <div id="hud_objective" class="hud-title">{{@hud.objective}}</div>
     <div id="hud_meta" class="hud-sub">{{hud_status}} | {{@hud.controls}}</div>
   </div>
-  <div id="hud_subtitle" class="hud-subtitle" data-class-hud-hidden="subtitle_hidden">{{subtitle_text}}</div>
+  <div class="hud-subtitle-row" data-class-hud-hidden="subtitle_hidden">
+    <div id="hud_subtitle" class="hud-subtitle">{{subtitle_text}}</div>
+  </div>
 </div>
 )rml");
 
@@ -291,11 +323,11 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
     <div id="pause_header" class="title">{{@pause.header}}</div>
     <div id="pause_tx" class="subtitle">{{pause_status}}</div>
     <div class="menu-list">
-      <button id="btn_pause_resume" data-nav="1" data-action="pause.resume">{{@pause.resume}}</button>
-      <button id="btn_pause_saveload" data-nav="1" data-action="pause.saveload">{{@pause.saveload}}</button>
-      <button id="btn_pause_settings" data-nav="1" data-action="pause.settings">{{@pause.settings}}</button>
-      <button id="btn_pause_ending" data-nav="1" data-action="pause.ending" data-class-hud-hidden="host_gameplay">{{@pause.ending}}</button>
-      <button id="btn_pause_title" data-nav="1" data-action="pause.title">{{@pause.title}}</button>
+      <button id="btn_pause_resume" data-nav="1" data-action="pause.resume"><div class="face">{{@pause.resume}}</div></button>
+      <button id="btn_pause_saveload" data-nav="1" data-action="pause.saveload"><div class="face">{{@pause.saveload}}</div></button>
+      <button id="btn_pause_settings" data-nav="1" data-action="pause.settings"><div class="face">{{@pause.settings}}</div></button>
+      <button id="btn_pause_ending" data-nav="1" data-action="pause.ending" data-class-hud-hidden="host_gameplay"><div class="face">{{@pause.ending}}</div></button>
+      <button id="btn_pause_title" data-nav="1" data-action="pause.title"><div class="face">{{@pause.title}}</div></button>
     </div>
     <div class="hint">{{@title.hint}}</div>
   </div>
@@ -305,53 +337,61 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
         case ScreenId::Settings:
             return wrap_rml(R"rml(
 <div class="backdrop-light">
-  <div class="card-wide">
+  <div class="card card-settings">
     <div id="settings_header" class="title">{{@settings.header}}</div>
+    <div class="split">
+    <div class="settings-list menu-list">
     <div class="setting-row">
       <div class="setting-label">{{@settings.resolution}}</div>
-      <button id="btn_set_res" class="setting-btn" data-nav="1" data-action="settings.cycle_resolution">{{res_label}}</button>
+      <button id="btn_set_res" data-nav="1" data-action="settings.cycle_resolution"><div class="face">{{res_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.window_mode}}</div>
-      <button id="btn_set_mode" class="setting-btn" data-nav="1" data-action="settings.cycle_window_mode">{{window_mode_label}}</button>
+      <button id="btn_set_mode" data-nav="1" data-action="settings.cycle_window_mode"><div class="face">{{window_mode_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.preset}}</div>
-      <button id="btn_set_preset" class="setting-btn" data-nav="1" data-action="settings.cycle_preset">{{preset_label}}</button>
+      <button id="btn_set_preset" data-nav="1" data-action="settings.cycle_preset"><div class="face">{{preset_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.master_vol}}</div>
-      <button id="btn_set_master" class="setting-btn" data-nav="1" data-action="settings.cycle_master_vol">{{master_vol_label}}</button>
+      <button id="btn_set_master" data-nav="1" data-action="settings.cycle_master_vol"><div class="face">{{master_vol_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.music_vol}}</div>
-      <button id="btn_set_music" class="setting-btn" data-nav="1" data-action="settings.cycle_music_vol">{{music_vol_label}}</button>
+      <button id="btn_set_music" data-nav="1" data-action="settings.cycle_music_vol"><div class="face">{{music_vol_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.subtitles}}</div>
-      <button id="btn_set_subtitles" class="setting-btn" data-nav="1" data-action="settings.toggle_subtitles">{{subtitles_label}}</button>
+      <button id="btn_set_subtitles" data-nav="1" data-action="settings.toggle_subtitles"><div class="face">{{subtitles_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.mouse_sens}}</div>
-      <button id="btn_set_mouse_sens" class="setting-btn" data-nav="1" data-action="settings.cycle_mouse_sensitivity">{{mouse_sens_label}}</button>
+      <button id="btn_set_mouse_sens" data-nav="1" data-action="settings.cycle_mouse_sensitivity"><div class="face">{{mouse_sens_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.pad_sens}}</div>
-      <button id="btn_set_pad_sens" class="setting-btn" data-nav="1" data-action="settings.cycle_gamepad_sensitivity">{{pad_sens_label}}</button>
+      <button id="btn_set_pad_sens" data-nav="1" data-action="settings.cycle_gamepad_sensitivity"><div class="face">{{pad_sens_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.invert_y}}</div>
-      <button id="btn_set_invert_y" class="setting-btn" data-nav="1" data-action="settings.toggle_invert_y">{{invert_y_label}}</button>
+      <button id="btn_set_invert_y" data-nav="1" data-action="settings.toggle_invert_y"><div class="face">{{invert_y_label}}</div></button>
     </div>
     <div class="setting-row">
       <div class="setting-label">{{@settings.locale}}</div>
-      <button id="btn_set_locale" class="setting-btn" data-nav="1" data-action="settings.cycle_locale">{{locale_label}}</button>
+      <button id="btn_set_locale" data-nav="1" data-action="settings.cycle_locale"><div class="face">{{locale_label}}</div></button>
     </div>
-    <div id="settings_preset_hint" class="status-line">{{preset_hint}}</div>
-    <div id="settings_adapter" class="status-line">{{adapter_label}}</div>
-    <div class="row">
-      <button id="btn_settings_back" data-nav="1" data-action="settings.cancel">{{@settings.back}}</button>
-      <button id="btn_settings_apply" data-nav="1" data-action="settings.apply">{{@settings.apply}}</button>
+    </div>
+    <div class="settings-side">
+      <div>
+        <div id="settings_preset_hint" class="status-line">{{preset_hint}}</div>
+        <div id="settings_adapter" class="status-line">{{adapter_label}}</div>
+      </div>
+      <div class="menu-list">
+        <button id="btn_settings_apply" data-nav="1" data-action="settings.apply"><div class="face">{{@settings.apply}}</div></button>
+        <button id="btn_settings_back" data-nav="1" data-action="settings.cancel"><div class="face">{{@settings.back}}</div></button>
+      </div>
+    </div>
     </div>
   </div>
 </div>
@@ -363,10 +403,10 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
   <div class="card">
     <div id="ending_header" class="title">{{ending_header}}</div>
     <div id="ending_summary" class="subtitle">{{ending_summary}}</div>
-    <div id="ending_stats" class="status-line">{{ending_stats}}</div>
+    <div id="ending_stats" class="status-line lead">{{ending_stats}}</div>
     <div class="menu-list">
-      <button id="btn_ending_title" data-nav="1" data-action="ending.title">{{@ending.title}}</button>
-      <button id="btn_ending_quit" data-nav="1" data-action="ending.quit">{{@ending.quit}}</button>
+      <button id="btn_ending_title" data-nav="1" data-action="ending.title"><div class="face">{{@ending.title}}</div></button>
+      <button id="btn_ending_quit" data-nav="1" data-action="ending.quit"><div class="face">{{@ending.quit}}</div></button>
     </div>
     <div class="hint">{{@title.hint}}</div>
   </div>

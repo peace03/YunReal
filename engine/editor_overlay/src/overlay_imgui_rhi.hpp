@@ -69,12 +69,13 @@ private:
                                              bool ubo,
                                              const char* name);
     void collect_retired(rhi::IRhiDevice& device);
+    /// Creates, refills or destroys the font textures ImGui asks for (glyphs are baked on first use).
+    [[nodiscard]] Result<void> update_texture(rhi::IRhiDevice& device, ImTextureData& tex);
 
     bool initialized_ = false;
     rhi::ShaderHandle vs_{};
     rhi::ShaderHandle fs_{};
     rhi::SamplerHandle sampler_{};
-    rhi::TextureHandle font_tex_{};
     std::unordered_map<u32, rhi::PipelineHandle> pipelines_;
     std::array<FrameSlot, kFrameSlots> slots_{};
     u32 slot_cursor_ = 0;

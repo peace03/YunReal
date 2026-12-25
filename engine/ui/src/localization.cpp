@@ -266,6 +266,13 @@ StringTable make_default_frontend_strings() {
     return st;
 }
 
+f32 reference_dp_ratio(u32 width, u32 height) noexcept {
+    const f32 w = static_cast<f32>(width);
+    const f32 h = static_cast<f32>(height);
+    const f32 small = (std::min)(w / 1280.0f, h / 720.0f);
+    return small < 1.0f ? small : (std::max)(1.0f, (std::min)(w / 1920.0f, h / 1080.0f));
+}
+
 LocalizationQaReport run_localization_overflow_qa(IUIBackend& backend,
                                                   std::string_view document_id,
                                                   std::span<const std::string> locales) {
@@ -289,6 +296,7 @@ LocalizationQaReport run_localization_overflow_qa(IUIBackend& backend,
         }
         report.total_overflows += ov.overflow_count;
         if (ov.overflow_count > 0u) report.passed = false;
+        sum.layout_violations = ov.layout_violations;
         report.per_locale.push_back(std::move(sum));
     }
     backend.set_locale(prev_locale);

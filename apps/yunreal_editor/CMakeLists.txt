@@ -37,6 +37,7 @@ target_link_libraries(yr_editor_core
     PUBLIC
         yr::runtime
         yr::imgui_rhi
+        yr::editor_overlay
         imgui::imgui
         imguizmo::imguizmo
         yr_compiler_options

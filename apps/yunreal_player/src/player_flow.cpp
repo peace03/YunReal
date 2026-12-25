@@ -32,10 +32,6 @@ namespace {
 /// Base input context of a --play script (samples/skyline42/scripts/play.luau defines it).
 constexpr std::string_view kPlayContext = "movement";
 
-[[nodiscard]] f32 dp_ratio_of(u32 w, u32 h) {
-    return std::min(static_cast<f32>(w) / 1280.0f, static_cast<f32>(h) / 720.0f);
-}
-
 [[nodiscard]] runtime::QualityPreset quality_of(flow::GraphicsPreset p) {
     switch (p) {
     case flow::GraphicsPreset::Low: return runtime::QualityPreset::Low;
@@ -205,7 +201,7 @@ struct FlowSession::Impl {
         width = std::max(w, 1u);
         height = std::max(h, 1u);
         ui = ui::create_rmlui_backend();
-        if (auto r = ui->initialize({.width = width, .height = height, .dp_ratio = dp_ratio_of(width, height),
+        if (auto r = ui->initialize({.width = width, .height = height, .dp_ratio = ui::reference_dp_ratio(width, height),
                                      .initial_locale = "ko"}); !r) {
             return r;
         }
@@ -284,8 +280,8 @@ void FlowSession::handle_events(std::span<const platform::Event> events) {
 }
 
 void FlowSession::click(f32 x, f32 y) {
-    const f32 dp = dp_ratio_of(impl_->width, impl_->height);
-    (void)impl_->ui->process_mouse_move(x * dp, y * dp);
+    (void)impl_->ui->process_mouse_move(x / 1280.0f * static_cast<f32>(impl_->width),
+                                        y / 720.0f * static_cast<f32>(impl_->height));
     (void)impl_->ui->process_mouse_button(0u, true);
     (void)impl_->ui->process_mouse_button(0u, false);
 }
@@ -293,7 +289,7 @@ void FlowSession::click(f32 x, f32 y) {
 void FlowSession::resize(u32 fb_width, u32 fb_height) {
     impl_->width = std::max(fb_width, 1u);
     impl_->height = std::max(fb_height, 1u);
-    impl_->ui->set_viewport(impl_->width, impl_->height, dp_ratio_of(impl_->width, impl_->height));
+    impl_->ui->set_viewport(impl_->width, impl_->height, ui::reference_dp_ratio(impl_->width, impl_->height));
 }
 
 void FlowSession::update(f32 dt) {
@@ -328,7 +324,7 @@ Result<void> FlowSession::render(rhi::IRhiDevice& device, rhi::TextureHandle tar
 }
 
 Result<void> FlowSession::render_capture(rhi::IRhiDevice& device, rhi::TextureHandle target, u32 width, u32 height) {
-    impl_->ui->set_viewport(width, height, dp_ratio_of(width, height));
+    impl_->ui->set_viewport(width, height, ui::reference_dp_ratio(width, height));
     impl_->ui->update(0.0f);
     auto r = impl_->ui->render(device, target, rhi::Format::RGBA8_UNORM, width, height);
     resize(impl_->width, impl_->height);

@@ -13,6 +13,7 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,26 @@ struct OverlayFrameContext {
     u32 viewport_height = 720;
 };
 
+/// Where a panel opens. The overlay places docked panels; a floating one places its own window.
+struct PanelDock {
+    enum class Column : u8 { Floating, Left, Center, Right };
+    Column column = Column::Floating;
+    f32 height = 0.0f; ///< preferred; the column shrinks its panels when they do not all fit
+};
+
+struct OverlayRect {
+    f32 x = 0.0f;
+    f32 y = 0.0f;
+    f32 w = 0.0f;
+    f32 h = 0.0f;
+    bool operator==(const OverlayRect&) const = default;
+};
+
+/// One rectangle per entry of `docks` (empty for floating panels). `top_inset` is the height of the
+/// toggle bar, `bottom_inset` that of the message area. Rectangles never overlap.
+[[nodiscard]] std::vector<OverlayRect> layout_panels(std::span<const PanelDock> docks, f32 width, f32 height,
+                                                     f32 top_inset, f32 bottom_inset);
+
 /// Extensible panel contract. External modules (e.g., F3-A inspector, future G2-b/G2-c cutscene
 /// timelines or script profilers) implement IOverlayPanel and register with EditorOverlay.
 class IOverlayPanel {
@@ -49,6 +70,8 @@ public:
     [[nodiscard]] virtual std::string_view title() const noexcept = 0;
     [[nodiscard]] virtual std::string_view category() const noexcept = 0;
     [[nodiscard]] virtual bool visible() const noexcept = 0;
+    /// Docked panels name their ImGui window exactly title().
+    [[nodiscard]] virtual PanelDock dock() const noexcept { return {}; }
     virtual void set_visible(bool visible) noexcept = 0;
     virtual void draw(OverlayFrameContext& ctx) = 0;
 };
