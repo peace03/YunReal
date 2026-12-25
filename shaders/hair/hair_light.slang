@@ -104,7 +104,7 @@ void cs_shade(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint ind
     float3 a = unpack_point(g_points.Load2((base + (local > 0u ? local - 1u : 0u)) * 8u)).p;
     float3 b = unpack_point(g_points.Load2((base + min(local + 1u, draw.x - 1u)) * 8u)).p;
     float3 T = normalize(b - a + float3(0.0f, -1e-7f, 0.0f));
-    float3 V = normalize(cam_local.xyz - p);
+    float3 V = normalize(to_camera(p));
     float t = float(local) / float(draw.x - 1u);
 
     float3 colour = unpack4(g_strands.Load(strand * 4u)).rgb;

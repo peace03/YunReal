@@ -117,7 +117,8 @@ Result<bool> HairStrands::register_with_rdg(RenderGraph& graph, const PbrCameraD
     const Vec3 cam(camera.position[0], camera.position[1], camera.position[2]);
     const Vec3 fwd = glm::normalize(-Vec3(camera.view[2], camera.view[6], camera.view[10]));
     const f32 proj11 = std::abs(camera.proj[5]) > 1e-6f ? std::abs(camera.proj[5]) : 1.0f;
-    const f32 pixel = 2.0f / (proj11 * static_cast<f32>((std::max)(camera.height, 1u))); // metres per pixel at 1 m
+    const f32 pixel = 2.0f / (proj11 * static_cast<f32>((std::max)(camera.height, 1u))); // metres per pixel at 1 m (orthographic: at any distance)
+    const bool ortho = camera.near_plane < 0.0f; // PbrCameraData: signed near plane
     for (const HairDraw& d : draws) {
         const auto it = impl->grooms.find(d.groom);
         if (it == impl->grooms.end() || jobs.size() >= kUboSlots / 4u) continue;
@@ -133,7 +134,7 @@ Result<bool> HairStrands::register_with_rdg(RenderGraph& graph, const PbrCameraD
         if (depth > radius && (std::abs(clip.x) > clip.w + radius * (proj00 + 1.0f) * 1.5f || std::abs(clip.y) > clip.w + radius * (proj11 + 1.0f) * 1.5f)) continue;
 
         // Level of detail: fewer, wider strands and longer segments as pixels grow.
-        const f32 px_m = pixel * (std::max)(depth - 0.5f * radius, camera.near_plane) / scale;
+        const f32 px_m = pixel * (ortho ? 1.0f : (std::max)(depth - 0.5f * radius, camera.near_plane)) / scale;
         const f32 share = std::clamp(kFullDetailPixel / px_m, kMinShare, 1.0f);
         const u32 strands = std::clamp(static_cast<u32>(share * static_cast<f32>(g.strand_count)), 1u, g.strand_count);
         const u32 stride = std::clamp(static_cast<u32>(1.5f * px_m / g.segment_m), 1u, 4u);
@@ -157,7 +158,7 @@ Result<bool> HairStrands::register_with_rdg(RenderGraph& graph, const PbrCameraD
         }
         c.csm_params = {0.0f, 1.0f / 1024.0f, (std::max)(camera.ibl_intensity, 0.0f), 0.0f};
         c.sun_world = sun_first ? vec(-glm::normalize(ray), 1.0f) : std::array<f32, 4>{0.0f, 1.0f, 0.0f, 0.0f};
-        c.cam_local = vec(local_cam, pixel);
+        c.cam_local = vec(local_cam, ortho ? pixel / scale : pixel);
         c.cam_world = vec(cam, 1.0f / kWeightDepth);
         c.cam_forward = vec(fwd, depth);
         c.bounds_min = vec(g.lo, g.info.diameter_m);

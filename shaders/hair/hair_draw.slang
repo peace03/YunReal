@@ -18,6 +18,27 @@
 
 static const float kSolidOffset = 0.008f;
 
+float view_depth_of(float d) {
+    float n = planes.x;
+    float f = planes.y;
+    if (!is_orthographic()) return linearize_scene_depth(d, n, f, 1e-6f);
+#ifdef YR_REVERSED_Z
+    return f - d * (f + n); // n = -near
+#else
+    return d * (f + n) - n;
+#endif
+}
+
+float device_depth_of(float z) {
+    float n = planes.x;
+    float f = planes.y;
+#ifdef YR_REVERSED_Z
+    return saturate(is_orthographic() ? (f - z) / (f + n) : n * (f - z) / (z * (f - n)));
+#else
+    return saturate(is_orthographic() ? (z + n) / (f + n) : f * (z - n) / (z * (f - n)));
+#endif
+}
+
 struct Ribbon {
     float4 position : SV_Position;
     nointerpolation float width_px : TEXCOORD0; // as if constant over a segment
@@ -43,9 +64,9 @@ Ribbon ribbon(uint vid, uint strand, uint mode) {
     float t = float(local) / float(draw.x - 1u);
     float width = float(g_strands.Load(strand * 4u) >> 24u) * (2.0f / 255.0f) * bounds_min.w * look.w * lerp(1.0f, bounds_step.w, t);
 
-    float3 V = cam_local.xyz - hp.p;
+    float3 V = to_camera(hp.p);
     float dist = max(length(V), 1e-4f);
-    float px = cam_local.w * dist; // metres per pixel here
+    float px = is_orthographic() ? cam_local.w : cam_local.w * dist; // metres per pixel here
     float width_px = width / px;
     float half_px = mode == kStrand ? 0.5f * width_px + 0.5f : 0.5f * max(width_px, mode == kFront ? 1.6f : 2.0f);
     float3 across = cross(b - a, V);
@@ -91,7 +112,7 @@ Accum fs_accum(Ribbon i) {
     float a = saturate(min(i.side_px + 0.5f, half_w) - max(i.side_px - 0.5f, -half_w));
     a = min(a, 0.98f);
     float d = g_front_depth.Load(int3(int2(i.position.xy), 0));
-    float solid = is_far_depth(d) ? cam_forward.w : linearize_scene_depth(d, planes.x, planes.y, 1e-6f);
+    float solid = is_far_depth(d) ? cam_forward.w : view_depth_of(d);
     float ref = min(solid, cam_forward.w + 0.2f);
     float w = exp(clamp((ref - i.view_depth) * cam_world.w, -10.0f, 4.0f)) * a;
     Accum o;
@@ -160,14 +181,8 @@ Surface fs_surface(Fullscreen i) {
     if (info.y < 0.7f || info.x <= 0.0f) discard; // alpha >= 0.5
     float view_depth = info.z / info.x + planes.z;
     float2 uv = i.position.xy / screen.xy;
-    float n = planes.x;
-    float f = planes.y;
     Surface o;
-#ifdef YR_REVERSED_Z
-    o.depth = saturate(n * (f - view_depth) / (view_depth * (f - n)));
-#else
-    o.depth = saturate(f * (view_depth - n) / (view_depth * (f - n)));
-#endif
+    o.depth = device_depth_of(view_depth);
     // The hair is rigid to the head: this pixel's point a frame ago.
     float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
     float4 far_point = mul(inv_view_proj, float4(ndc, o.depth, 1.0f));

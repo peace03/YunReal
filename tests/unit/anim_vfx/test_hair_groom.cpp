@@ -7,6 +7,7 @@
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/packing.hpp>
 
@@ -162,6 +163,8 @@ TEST_CASE("Character conditioner: a hair recipe is grown, checked and saved with
 }
 
 TEST_CASE("Hair strands: GPU passes draw the groom over the scene, nothing without draws", "[hair][j1][gpu]") {
+    const bool ortho = GENERATE(false, true);
+    CAPTURE(ortho);
     auto dev = rhi::create_rhi_device({.headless = true, .enable_validation = true});
     if (!dev) SKIP("Headless Vulkan unavailable: " << dev.error().message);
     auto& device = **dev;
@@ -189,6 +192,13 @@ TEST_CASE("Hair strands: GPU passes draw the groom over the scene, nothing witho
     proj[2][2] = n / (f - n);
     proj[2][3] = -1.0f;
     proj[3][2] = n * f / (f - n);
+    if (ortho) { // 0.9 m high: about what the perspective camera sees at the head
+        proj = Mat4(0.0f);
+        proj[0][0] = proj[1][1] = 2.0f / 0.9f;
+        proj[2][2] = 1.0f / (f - n);
+        proj[3][2] = f / (f - n);
+        proj[3][3] = 1.0f;
+    }
     const auto arr = [](const Mat4& x) {
         std::array<f32, 16> v{};
         std::memcpy(v.data(), &x, sizeof(v));
@@ -200,7 +210,7 @@ TEST_CASE("Hair strands: GPU passes draw the groom over the scene, nothing witho
     cam.view_proj = cam.prev_view_proj = arr(proj * view);
     cam.inv_view_proj = arr(glm::inverse(proj * view));
     cam.position = {0.0f, 1.6f, 1.2f};
-    cam.near_plane = n;
+    cam.near_plane = ortho ? -n : n;
     cam.far_plane = f;
     cam.width = cam.height = kSize;
     render::PbrLightData lights{};

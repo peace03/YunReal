@@ -25,7 +25,7 @@ cbuffer HairConstants {
     float4 csm_splits;
     float4 csm_params;             // x cascades (0 = none), y texel uv, z IBL intensity, w prefilter max mip
     float4 sun_world;              // xyz to the sun, w sun is light 0
-    float4 cam_local;              // xyz bind space camera, w metres of bind space per pixel at 1 m
+    float4 cam_local;              // xyz bind space camera, w metres of bind space per pixel at 1 m (orthographic: anywhere)
     float4 cam_world;              // xyz, w fragment weight scale (1/m)
     float4 cam_forward;            // xyz world, w view depth of the groom centre
     float4 bounds_min;             // xyz, w fibre diameter (m)
@@ -35,8 +35,14 @@ cbuffer HairConstants {
     uint4 draw;                    // x points per strand, y strands drawn, z point stride, w points drawn per strand
     float4 look;                   // x roughness, y specular, z tip lighten, w width scale (LOD)
     float4 screen;                 // xy resolution, zw jitter (px)
-    float4 planes;                 // x near, y far, z view depth the hair depths are stored against, w grooms
+    float4 planes;                 // x near (negative: orthographic camera), y far, z view depth the hair depths are stored against, w grooms
 };
+
+bool is_orthographic() { return planes.x < 0.0f; }
+// Bind space, not normalized: from `p` to the camera (orthographic: against its view direction).
+float3 to_camera(float3 p) {
+    return is_orthographic() ? -mul(world_to_bind, float4(cam_forward.xyz, 0.0f)).xyz : cam_local.xyz - p;
+}
 
 // Lit points per strand: every second drawn point, the ones between take the mean.
 uint lit_points() { return draw.w / 2u + 1u; }
