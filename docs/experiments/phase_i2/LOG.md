@@ -41,7 +41,7 @@ cmake --build build/windows-msvc-debug --target yr_combat_demo yr_combat_tests
 
 **자동 시나리오** `yr_combat_demo`: 검사 실패 0, 캡처 7장, Vulkan 검증 오류 0. 명중·무적(피격 반응, 회피)·히트스톱(양쪽 6 tick 정지)·넉백(0.62 m)·벽 정지·능력(Rally, 약공격→강공격 취소, Dodge, Fireball)·화상.
 
-**시험**: `origin/main`(`159348a`, Phase I-3 포함)에 리베이스한 트리에서 `-DYR_ENABLE_COMBAT=ON`으로 debug 전체 1,183개. 실패 0, 건너뜀 3(Steam Audio, 기존). 지형 G-Buffer 시간 시험도 통과했습니다. 전투 시험은 18개입니다. 리베이스 전 첫 회차에서는 다른 워커의 GPU 시험과 겹쳐 렌더 시험 3개가 실패(세그폴트 2, 데칼 1)했고, 단독 재실행에서 3개 모두 통과했습니다.
+**시험**: `origin/main`(`159348a`, Phase I-3 포함)에 리베이스한 트리에서 `-DYR_ENABLE_COMBAT=ON`으로 debug 전체 1,183개. 실패 0, 건너뜀 3(Steam Audio, 기존). 지형 G-Buffer 시간 시험도 통과했습니다. 이후 I-1·I-4·H-d가 들어온 `3772838` 위로 다시 리베이스해 전체를 재실행했습니다(`ctest -j 3`): 1,212개 중 실패 0, 건너뜀 4(Steam Audio 3, VFX flipbook 동일성 1). 푸시 직전에 들어온 `ec0a0bd`는 팩 도구·매니페스트·문서만 바꿔서 전체 재실행 대신 관련 시험 9개와 `check_packs.py`(발견 0)만 통과를 확인했습니다. `perf_gate`는 `159348a` 기준 트리에서 쟀습니다. 전투 시험은 18개입니다. 리베이스 전 첫 회차에서는 다른 워커의 GPU 시험과 겹쳐 렌더 시험 3개가 실패(세그폴트 2, 데칼 1)했고, 단독 재실행에서 3개 모두 통과했습니다.
 
 **꺼짐 상태 비용**: `engine/runtime`·`engine/render`·셰이더·앱 변경 0줄. 기본 설정(OFF)의 release `yunreal_player` 빌드 명령에 `combat`이 나오지 않습니다(0건). 그래서 0픽셀 차이는 입력이 같다는 근거이며, 별도의 픽셀 해시 비교는 하지 않았습니다.
 
