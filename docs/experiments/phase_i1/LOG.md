@@ -77,6 +77,21 @@
 - AI SBOM은 세 팩 모두 `production`입니다. 가중치의 학습 데이터(Objaverse-XL 계열)는 객체별 라이선스가 섞여 있고, 배포자는 가중치를 MIT로 공개합니다. 이 점은 `packs.json`의 `x_sbom_note`에 적었습니다.
 - 전이 의존성 `certifi`(MPL-2.0), `tqdm`(MPL-2.0 AND MIT)은 허용 목록 밖입니다(`pack:motion`, `pack:tts-ko`에도 있습니다). 사용자 캐시에만 설치합니다.
 
+## 엔진 게이트
+
+리베이스 후 트리(`origin/main` 159348a)에서 쟀습니다.
+
+`perf_gate`(`pathd_ms1`, 1080p, 3회): **PASS**, 정상 상태 파이프라인 생성 0, 검증 오류 0.
+
+| 케이스 | p50 / p99 (ms) | 비고 |
+|---|---|---|
+| pathd_d12_player | 13.27 / 15.99 | 정식 경로 D |
+| pathd_d12_review_cam | 13.42 / 15.20 | 정식 경로 D |
+| ms1_coast / canyon / meadow | 4.44 / 1.96 / 2.57 (p50) | stage3 에셋을 복원하지 않아 **실제 장면 비용이 아닙니다** |
+
+- 경로 D 복원에는 `prepare_path_d.ps1`만으로는 부족합니다. `assets_d10.urls.txt`를 추가로 받고 `scene_d5`~`scene_d12` 단계를 실행해야 d12 참조가 모두 채워집니다. 재생성이 추적 파일을 고치므로 끝난 뒤 되돌렸습니다.
+- 측정 중 다른 워커의 테스트가 간헐적으로 GPU를 썼습니다(회차별 배경 0~19%).
+
 ## 다시 실행
 
 각 팩 `README.md`를 보세요. 엔진 쪽 숨김 테스트:
