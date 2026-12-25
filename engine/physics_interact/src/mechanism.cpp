@@ -30,7 +30,7 @@ Result<void> Mechanism::create(physics::PhysicsWorld& world, const MechanismDesc
     destroy(world);
     desc_ = d;
     state_ = {};
-    last_angle_ = accumulated_rad_ = integrated_turns_ = 0.0f;
+    last_angle_ = accumulated_rad_ = integrated_turns_ = offset_ = 0.0f;
     const f32 axis_len = glm::length(d.axis);
     if (!std::isfinite(axis_len) || axis_len < 1e-6f) {
         return make_error(ErrorCode::InvalidArgument, "Mechanism axis must be finite and non-zero.");
@@ -38,6 +38,16 @@ Result<void> Mechanism::create(physics::PhysicsWorld& world, const MechanismDesc
     const Vec3 axis = d.axis / axis_len;
     const f32 lo = std::min(d.limit_min, d.limit_max);
     const f32 hi = std::max(d.limit_min, d.limit_max);
+    const f32 initial = std::isfinite(d.initial_value) ? d.initial_value : 0.0f;
+    if (d.kind == MechanismKind::Door || d.kind == MechanismKind::Drawer) {
+        offset_ = std::clamp(initial, (std::min)(lo, 0.0f), (std::max)(hi, 0.0f));
+        state_.value = offset_;
+        state_.done = d.initial_done;
+    } else if (d.kind == MechanismKind::Valve) {
+        accumulated_rad_ = initial * 2.0f * kPi;
+        state_.value = initial;
+        state_.done = d.initial_done;
+    }
     physics::ConstraintDesc c{.body_b = d.body, .point_a = d.pivot, .point_b = d.pivot, .axis = axis,
                               .normal = any_perpendicular(axis), .max_friction = (std::max)(0.0f, d.friction)};
     switch (d.kind) {
@@ -49,14 +59,14 @@ Result<void> Mechanism::create(physics::PhysicsWorld& world, const MechanismDesc
     }
     case MechanismKind::Door:
         c.kind = physics::ConstraintKind::Hinge;
-        c.limit_min = std::clamp(lo, -kPi, 0.0f);
-        c.limit_max = std::clamp(hi, 0.0f, kPi);
+        c.limit_min = std::clamp(lo - offset_, -kPi, 0.0f);
+        c.limit_max = std::clamp(hi - offset_, 0.0f, kPi);
         c.limits = c.limit_max - c.limit_min > 1e-3f;
         break;
     case MechanismKind::Drawer:
         c.kind = physics::ConstraintKind::Slider;
-        c.limit_min = (std::min)(lo, 0.0f);
-        c.limit_max = (std::max)(hi, 0.0f);
+        c.limit_min = (std::min)(lo - offset_, 0.0f);
+        c.limit_max = (std::max)(hi - offset_, 0.0f);
         c.limits = c.limit_max - c.limit_min > 1e-4f;
         break;
     case MechanismKind::Valve:
@@ -117,9 +127,9 @@ MechanismEvent Mechanism::update(physics::PhysicsWorld& world, f32 dt, bool grab
     case MechanismKind::Door:
     case MechanismKind::Drawer: {
         if (!cs) break;
-        state_.value = cs->value;
+        state_.value = cs->value + offset_;
         const f32 span = (std::max)({std::abs(desc_.limit_min), std::abs(desc_.limit_max), 1e-3f});
-        state_.open_fraction = std::clamp(std::abs(cs->value) / span, 0.0f, 1.0f);
+        state_.open_fraction = std::clamp(std::abs(state_.value) / span, 0.0f, 1.0f);
         if (!state_.done && state_.open_fraction > 0.5f) {
             state_.done = true;
             event = MechanismEvent::Opened;

@@ -242,3 +242,29 @@ TEST_CASE("Destroying a jointed body removes its joints", "[physics][interact][l
     CHECK_FALSE(w.constraint_state(*j).has_value());
     steps(w, 2);
 }
+
+TEST_CASE("A mechanism rebuilt on a loaded pose keeps its value and limits", "[physics][interact][save]") {
+    PhysicsWorld w;
+    REQUIRE(w.initialize().has_value());
+    // Drawer saved 0.3 m open (limits 0..0.4): the body is already at z = 0.3.
+    const BodyHandle drawer = box(w, Vec3(0, 0.8f, 0.3f), Vec3(0.25f, 0.1f, 0.25f), "dynamic", 6.0f);
+    Mechanism m;
+    REQUIRE(m.create(w, {.kind = MechanismKind::Drawer, .body = drawer, .pivot = Vec3(0, 0.8f, 0.3f), .axis = Vec3(0, 0, 1),
+                         .limit_min = 0.0f, .limit_max = 0.4f, .friction = 0.0f, .initial_value = 0.3f, .initial_done = true})
+                .has_value());
+    CHECK(m.state().done);
+    const auto push = [&](f32 v) {
+        for (int i = 0; i < 90; ++i) {
+            REQUIRE(w.set_body_velocity(drawer, Vec3(0, 0, v), Vec3(0)).has_value());
+            REQUIRE(w.step(kDt).has_value());
+            (void)m.update(w, kDt, false, 0.0f);
+        }
+    };
+    push(0.0f);
+    CHECK(m.state().value == Approx(0.3f).margin(0.02f));
+    push(1.0f); // the open limit is still 0.4 m, not 0.3 + 0.4
+    CHECK(m.state().value == Approx(0.4f).margin(0.03f));
+    push(-1.0f); // and it still closes to 0
+    CHECK(m.state().value == Approx(0.0f).margin(0.03f));
+    CHECK_FALSE(m.state().done);
+}

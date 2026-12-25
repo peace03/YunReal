@@ -115,7 +115,8 @@ Result<u32> InteractionWorld::sync_from_ecs(ecs::World& world, physics::PhysicsW
         if (!kind || !body) return; // unknown kind / not a physics body (yet)
         MechanismDesc d{.kind = *kind, .body = *body, .limit_min = it.limit_min, .limit_max = it.limit_max,
                         .friction = it.friction, .target_turns = it.target_turns, .cable_anchor = v3(it.cable_anchor),
-                        .cable_length_m = it.cable_length_m, .snap_radius_m = it.snap_radius_m};
+                        .cable_length_m = it.cable_length_m, .snap_radius_m = it.snap_radius_m,
+                        .initial_value = it.value, .initial_done = it.done};
         const Mat4 m = ecs::world_matrix(e, t);
         d.pivot = Vec3(m * glm::vec4(v3(it.pivot), 1.0f));
         d.axis = safe_normalize(Mat3(m) * v3(it.axis), Vec3(0, 1, 0));

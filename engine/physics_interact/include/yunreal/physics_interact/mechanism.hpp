@@ -34,6 +34,10 @@ struct MechanismDesc {
     std::optional<Vec3> socket;   ///< cable plug target (world)
     Quat socket_rotation{1.0f, 0.0f, 0.0f, 0.0f};
     f32 snap_radius_m = 0.08f;
+    /// Door rad / drawer m / valve turns the body already has when the joint is made (a loaded save):
+    /// the joint's zero is that pose, so value and limits are offset by it.
+    f32 initial_value = 0.0f;
+    bool initial_done = false;
 };
 
 enum class MechanismEvent : u8 { None, Opened, Closed, ValveDone, Plugged, Unplugged };
@@ -78,6 +82,7 @@ private:
     physics::ConstraintHandle joint_{};
     physics::ConstraintHandle weld_{};
     f32 last_angle_ = 0.0f;
+    f32 offset_ = 0.0f; ///< door / drawer value at the joint's zero
     f32 accumulated_rad_ = 0.0f;
     f32 integrated_turns_ = 0.0f;
     bool created_ = false;
