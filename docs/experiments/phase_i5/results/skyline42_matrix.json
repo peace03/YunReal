@@ -1,0 +1,524 @@
+{
+ "clean": [
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 72.4,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 73.0,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 77.2,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 78.2,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 76.2,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    }
+   }
+  }
+ ],
+ "faults": [
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "chair_launched",
+   "pass": false,
+   "score": 84.32,
+   "sim_s": 60.0,
+   "elapsed_s": 73.7,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 90.91,
+     "checks": 22,
+     "failures": [
+      "consistency_load_view: load Camera: block diff mean 9.60 (<= 3.0), changed blocks 0.0517 (<= 0.01)",
+      "consistency_load_settled_placement: Camera [-5.65, 1.9119092, 2.9276102] -> [-5.5924225, 1.8012173, 1.6202729]"
+     ]
+    },
+    "physics": {
+     "pass": false,
+     "score": 60.0,
+     "checks": 5,
+     "failures": [
+      "physics_explosion: t=10.7s Chair moved 29.57 m in 0.20 s",
+      "physics_out_of_bounds: t=10.7s Chair at [2.6, 29.79, -1.2]"
+     ]
+    },
+    "action": {
+     "pass": false,
+     "score": 86.36,
+     "checks": 22,
+     "failures": [
+      "action_look_left: Camera yaw 0.0, expected 60",
+      "action_look_left_no_side_effect: Chair 19.13 m",
+      "action_look_back_no_side_effect: Chair 10.67 m"
+     ]
+    }
+   },
+   "expected_axis": "physics",
+   "caught": true
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "floor_gone",
+   "pass": false,
+   "score": 74.09,
+   "sim_s": 60.0,
+   "elapsed_s": 75.0,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 81.82,
+     "checks": 22,
+     "failures": [
+      "consistency_rotate_placement: QaBox0 [4.3030705, -344.1453, -5.600573] -> [4.302942, -722.9338, -5.600573]; QaBox1 [4.4331875, -343.83072, -5.6032577] -> [4.4331875, -722.6191, -5.6032577]; QaBox2 [4.619712, -343.59473, -5.6073227] -> [4.619736, -722.38306, -5.6073227]; QaBox3 [4.787399, -343.36688, -5.614461] -> [4.787399, -722.15515, -5.614461]",
+      "consistency_load_view: load Camera: block diff mean 9.60 (<= 3.0), changed blocks 0.0517 (<= 0.01)",
+      "consistency_load_settled_placement: Camera [-5.65, 1.9119092, 2.9276102] -> [-5.5924225, 1.8012173, 1.6202729]; QaBox0 [4.302942, -722.9338, -5.600573] -> [4.302942, -727.8356, -5.600573]; QaBox1 [4.4331875, -722.6191, -5.6032577] -> [4.4331875, -727.5209, -5.6032577]; QaBox2 [4.619736, -722.38306, -5.6073227] -> [4.619736, -727.28485, -5.6073227]",
+      "consistency_rotate_placement: QaBox0 [4.302942, -1141.4025, -5.600573] -> [4.302942, -1544.7499, -5.600573]; QaBox1 [4.4331875, -1141.0878, -5.6032577] -> [4.4331875, -1544.4352, -5.6032577]; QaBox2 [4.619736, -1140.8517, -5.6073227] -> [4.619736, -1544.1991, -5.6073227]; QaBox3 [4.787399, -1140.6239, -5.614461] -> [4.787399, -1543.9713, -5.614461]"
+     ]
+    },
+    "physics": {
+     "pass": false,
+     "score": 60.0,
+     "checks": 5,
+     "failures": [
+      "physics_explosion: t=12.7s solver speed 20.4 m/s > 20",
+      "physics_tunneling: t=10.9s QaBox0 y=-0.67 below -0.5"
+     ]
+    },
+    "action": {
+     "pass": false,
+     "score": 54.55,
+     "checks": 22,
+     "failures": [
+      "action_look_left: Camera yaw 0.0, expected 60",
+      "action_look_left_no_side_effect: QaBox0 19.13 m; QaBox1 19.13 m; QaBox2 19.13 m; QaBox3 19.13 m",
+      "action_look_back_no_side_effect: QaBox0 54.63 m; QaBox1 54.63 m; QaBox2 54.63 m; QaBox3 54.63 m",
+      "action_break_glass_no_side_effect: QaBox0 270.52 m; QaBox1 270.52 m; QaBox2 270.52 m; QaBox3 270.52 m",
+      "action_disturb_mira_no_side_effect: QaBox0 202.24 m; QaBox1 202.24 m; QaBox2 202.24 m; QaBox3 202.24 m",
+      "action_disturb_look_no_side_effect: QaBox0 108.01 m; QaBox1 108.01 m; QaBox2 108.01 m; QaBox3 108.01 m"
+     ]
+    }
+   },
+   "expected_axis": "physics",
+   "caught": true
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "glass_reset_after_load",
+   "pass": false,
+   "score": 97.73,
+   "sim_s": 60.0,
+   "elapsed_s": 67.0,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 90.91,
+     "checks": 22,
+     "failures": [
+      "consistency_load_status: forensics.status:destructibles.0.broken: saved True, loaded False",
+      "consistency_load_status: forensics.status:destructibles.0.shards_alive: saved 64, loaded 0"
+     ]
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    }
+   },
+   "expected_axis": "consistency",
+   "caught": true
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "save_tampered",
+   "pass": false,
+   "score": 95.45,
+   "sim_s": 60.0,
+   "elapsed_s": 71.8,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 86.36,
+     "checks": 22,
+     "failures": [
+      "consistency_load_placement: Mira [3.4, 0, -4.5] -> [3.4, 0, -6.7]",
+      "consistency_load_view: load ViewTerrace: block diff mean 3.03 (<= 3.0), changed blocks 0.0481 (<= 0.01)",
+      "consistency_load_settled_placement: Mira [3.4, 0, -4.5] -> [3.4, 0, -6.7]"
+     ]
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": false,
+     "score": 95.45,
+     "checks": 22,
+     "failures": [
+      "action_mira_returns: Mira moved [0.0, 0, 0.7], expected [0, 0, -1.5] +-0.2"
+     ]
+    }
+   },
+   "expected_axis": "consistency",
+   "caught": true
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "black_frames",
+   "pass": false,
+   "score": 86.9,
+   "sim_s": 60.0,
+   "elapsed_s": 71.8,
+   "axes": {
+    "visual": {
+     "pass": false,
+     "score": 65.79,
+     "checks": 76,
+     "failures": [
+      "visual_black: Camera@t30: black_frac=1.0000 limit 0.3000",
+      "visual_dead_tiles: Camera@t30: dead_tile_frac=1.0000 limit 0.0200",
+      "visual_black_frame: Camera@t30: mean luma 0.0000",
+      "visual_black: ViewStudy@t30: black_frac=1.0000 limit 0.3000",
+      "visual_dead_tiles: ViewStudy@t30: dead_tile_frac=1.0000 limit 0.0200",
+      "visual_black_frame: ViewStudy@t30: mean luma 0.0000"
+     ]
+    },
+    "consistency": {
+     "pass": false,
+     "score": 95.45,
+     "checks": 22,
+     "failures": [
+      "consistency_load_settled_placement: Camera [-5.65, 1.9119092, 2.9276102] -> [-5.5924225, 1.8012173, 1.6202729]"
+     ]
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": false,
+     "score": 86.36,
+     "checks": 22,
+     "failures": [
+      "action_look_left: Camera yaw 0.0, expected 60",
+      "action_look_around_turned: changed blocks while turned 0.000",
+      "action_look_around_2_turned: changed blocks while turned 0.000"
+     ]
+    }
+   },
+   "expected_axis": "visual",
+   "caught": true
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "corrupt_tiles",
+   "pass": false,
+   "score": 99.34,
+   "sim_s": 60.0,
+   "elapsed_s": 77.4,
+   "axes": {
+    "visual": {
+     "pass": false,
+     "score": 97.37,
+     "checks": 76,
+     "failures": [
+      "visual_garbage: ViewStudy@t30: grain_tile_frac=0.2564 limit 0.0200",
+      "visual_stability: ViewStudy@t30: block diff mean 4.27 (<= 3.0), changed blocks 0.0522 (<= 0.01)"
+     ]
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    }
+   },
+   "expected_axis": "visual",
+   "caught": true
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "dropped_drive",
+   "pass": false,
+   "score": 98.86,
+   "sim_s": 60.0,
+   "elapsed_s": 84.4,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 22,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": false,
+     "score": 95.45,
+     "checks": 22,
+     "failures": [
+      "action_varga_walks: Varga moved [0.0, 0, 0.0], expected [0, 0, 1.7] +-0.2"
+     ]
+    }
+   },
+   "expected_axis": "action",
+   "caught": true
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+   "fault": "look_reversed",
+   "pass": false,
+   "score": 96.59,
+   "sim_s": 60.0,
+   "elapsed_s": 84.0,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 76,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 90.91,
+     "checks": 22,
+     "failures": [
+      "consistency_load_view: load Camera: block diff mean 12.87 (<= 3.0), changed blocks 0.2092 (<= 0.01)",
+      "consistency_load_settled_placement: Camera [-7.088326, 1.9023745, 3.15] -> [-5.5924225, 1.8012173, 1.6202729]"
+     ]
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": false,
+     "score": 95.45,
+     "checks": 22,
+     "failures": [
+      "action_look_left: Camera yaw -60.0, expected 60"
+     ]
+    }
+   },
+   "expected_axis": "action",
+   "caught": true
+  }
+ ],
+ "false_fails": 0,
+ "missed_faults": [],
+ "pass": true
+}

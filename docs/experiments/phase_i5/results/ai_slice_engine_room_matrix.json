@@ -1,0 +1,696 @@
+{
+ "clean": [
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 13.8,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 14.0,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 14.3,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 14.2,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 13.6,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 14.4,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 13.6,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 13.7,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 14.0,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": null,
+   "pass": true,
+   "score": 100.0,
+   "sim_s": 60.0,
+   "elapsed_s": 13.5,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   }
+  }
+ ],
+ "faults": [
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "floor_gone",
+   "pass": false,
+   "score": 71.03,
+   "sim_s": 60.0,
+   "elapsed_s": 13.9,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 85.0,
+     "checks": 20,
+     "failures": [
+      "consistency_rotate_placement: QaBox0 [2.38548, -229.53754, -27.498838] -> [2.38548, -477.87762, -27.498838]; QaBox1 [2.6180997, -229.23929, -27.49938] -> [2.6180997, -477.57935, -27.49938]; QaBox2 [2.9023774, -229.1516, -27.500782] -> [2.9023774, -477.4917, -27.500782]; QaBox3 [3.183702, -229.0531, -27.49871] -> [3.183702, -477.3932, -27.49871]",
+      "consistency_load_settled_placement: QaBox0 [2.38548, -477.87762, -27.498838] -> [2.38548, -482.77945, -27.498838]; QaBox1 [2.6180997, -477.57935, -27.49938] -> [2.6180997, -482.48117, -27.49938]; QaBox2 [2.9023774, -477.4917, -27.500782] -> [2.9023774, -482.39352, -27.500782]; QaBox3 [3.183702, -477.3932, -27.49871] -> [3.183702, -482.295, -27.49871]",
+      "consistency_rotate_placement: Player [-1.0633181e-06, -329.11713, -30.014925] -> [-1.0633181e-06, -561.0826, -30.014925]; QaBox0 [2.38548, -2137.5232, -27.498838] -> [2.38548, -2472.08, -27.498838]; QaBox1 [2.6180997, -2137.2249, -27.49938] -> [2.6180997, -2471.7817, -27.49938]; QaBox2 [2.9023774, -2137.1372, -27.500782] -> [2.9023774, -2471.694, -27.500782]"
+     ]
+    },
+    "physics": {
+     "pass": false,
+     "score": 60.0,
+     "checks": 5,
+     "failures": [
+      "physics_explosion: t=4.7s solver speed 20.1 m/s > 20",
+      "physics_tunneling: t=2.9s QaBox0 y=-0.66 below -0.5"
+     ]
+    },
+    "action": {
+     "pass": false,
+     "score": 39.13,
+     "checks": 46,
+     "failures": [
+      "action_walk_in_no_side_effect: QaBox0 18.51 m; QaBox1 18.51 m; QaBox2 18.51 m; QaBox3 18.51 m",
+      "action_turn_left_no_side_effect: QaBox0 22.81 m; QaBox1 22.81 m; QaBox2 22.81 m; QaBox3 22.81 m",
+      "action_walk_to_valve_no_side_effect: QaBox0 27.19 m; QaBox1 27.19 m; QaBox2 27.19 m; QaBox3 27.19 m",
+      "action_look_down_no_side_effect: QaBox0 7.04 m; QaBox1 7.04 m; QaBox2 7.04 m; QaBox3 7.04 m",
+      "action_turn_valve_a_no_side_effect: QaBox0 23.04 m; QaBox1 23.04 m; QaBox2 23.04 m; QaBox3 23.04 m",
+      "action_turn_valve_b_no_side_effect: QaBox0 25.83 m; QaBox1 25.83 m; QaBox2 25.83 m; QaBox3 25.83 m"
+     ]
+    }
+   },
+   "expected_axis": "physics",
+   "caught": true
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "body_escape",
+   "pass": false,
+   "score": 68.75,
+   "sim_s": 60.0,
+   "elapsed_s": 13.4,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 85.0,
+     "checks": 20,
+     "failures": [
+      "consistency_rotate_placement: QaBox0 [40, -227.68726, 0] -> [40, -476.02734, 0]",
+      "consistency_load_settled_placement: QaBox0 [40, -476.02734, 0] -> [40, -480.92917, 0]",
+      "consistency_rotate_placement: QaBox0 [40, -2135.6729, 0] -> [40, -2470.2297, 0]"
+     ]
+    },
+    "physics": {
+     "pass": false,
+     "score": 40.0,
+     "checks": 5,
+     "failures": [
+      "physics_explosion: t=2.7s QaBox0 moved 46.62 m in 0.20 s",
+      "physics_tunneling: t=3.3s QaBox0 y=-1.16 below -0.5",
+      "physics_out_of_bounds: t=2.7s QaBox0 at [40, 1.79, 0]"
+     ]
+    },
+    "action": {
+     "pass": false,
+     "score": 50.0,
+     "checks": 46,
+     "failures": [
+      "action_walk_in_no_side_effect: QaBox0 18.51 m; QaBox1 0.31 m; QaBox2 0.39 m; QaBox3 0.43 m",
+      "action_turn_left_no_side_effect: QaBox0 22.81 m",
+      "action_walk_to_valve_no_side_effect: QaBox0 27.19 m",
+      "action_look_down_no_side_effect: QaBox0 7.04 m",
+      "action_turn_valve_a_no_side_effect: QaBox0 23.04 m",
+      "action_turn_valve_b_no_side_effect: QaBox0 25.83 m"
+     ]
+    }
+   },
+   "expected_axis": "physics",
+   "caught": true
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "save_tampered",
+   "pass": false,
+   "score": 95.0,
+   "sim_s": 60.0,
+   "elapsed_s": 13.9,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 80.0,
+     "checks": 20,
+     "failures": [
+      "consistency_load_orientation: Z0Valve 126.7deg",
+      "consistency_load_interaction_state: Z0Valve value 0.64813256 -> 0, done False -> False",
+      "consistency_load_settled_orientation: Z0Valve 126.7deg",
+      "consistency_load_settled_interaction_state: Z0Valve value 0.64813256 -> 0, done False -> False"
+     ]
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   },
+   "expected_axis": "consistency",
+   "caught": true
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "moved_after_load",
+   "pass": false,
+   "score": 96.25,
+   "sim_s": 60.0,
+   "elapsed_s": 15.0,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": false,
+     "score": 85.0,
+     "checks": 20,
+     "failures": [
+      "consistency_load_placement: Player [-1.589999, 1.6, -4.6050014] -> [-1.2, 1.6, -4.6]",
+      "consistency_load_view: load Player: block diff mean 4.84 (<= 3.0), changed blocks 0.0178 (<= 0.01)",
+      "consistency_load_settled_placement: Player [-1.589999, 1.6, -4.6050014] -> [-1.2, 1.6, -4.6]"
+     ]
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   },
+   "expected_axis": "consistency",
+   "caught": true
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "black_frames",
+   "pass": false,
+   "score": 90.25,
+   "sim_s": 60.0,
+   "elapsed_s": 13.9,
+   "axes": {
+    "visual": {
+     "pass": false,
+     "score": 65.33,
+     "checks": 75,
+     "failures": [
+      "visual_black: Player@t30: black_frac=1.0000 limit 0.3000",
+      "visual_dead_tiles: Player@t30: dead_tile_frac=1.0000 limit 0.0200",
+      "visual_black_frame: Player@t30: mean luma 0.0000",
+      "visual_black: View0@t30: black_frac=1.0000 limit 0.3000",
+      "visual_dead_tiles: View0@t30: dead_tile_frac=1.0000 limit 0.0200",
+      "visual_black_frame: View0@t30: mean luma 0.0000"
+     ]
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": false,
+     "score": 95.65,
+     "checks": 46,
+     "failures": [
+      "action_look_around_turned: changed blocks while turned 0.000",
+      "action_look_around_2_turned: changed blocks while turned 0.000"
+     ]
+    }
+   },
+   "expected_axis": "visual",
+   "caught": true
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "corrupt_tiles",
+   "pass": false,
+   "score": 99.67,
+   "sim_s": 60.0,
+   "elapsed_s": 14.5,
+   "axes": {
+    "visual": {
+     "pass": false,
+     "score": 98.67,
+     "checks": 75,
+     "failures": [
+      "visual_garbage: View0@t30: grain_tile_frac=0.2564 limit 0.0200"
+     ]
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 46,
+     "failures": []
+    }
+   },
+   "expected_axis": "visual",
+   "caught": true
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "dropped_input",
+   "pass": false,
+   "score": 97.28,
+   "sim_s": 60.0,
+   "elapsed_s": 13.9,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": false,
+     "score": 89.13,
+     "checks": 46,
+     "failures": [
+      "action_walk_to_mid_room: Player moved [0.0, 0.0, 0.0], expected [0, 0, -8.4] +-0.15",
+      "action_walk_to_end_room: Player moved [0.0, 0.0, -6.69], expected [0, 0, -11.4] +-0.15",
+      "action_grab_door: event grab_begin Z2Door: got []",
+      "action_release_door: event grab_end Z2Door: got []",
+      "action_push_door_open: Z2Door value 0.000, expected [0.1, inf]"
+     ]
+    }
+   },
+   "expected_axis": "action",
+   "caught": true
+  },
+  {
+   "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+   "fault": "missed_grab",
+   "pass": false,
+   "score": 98.91,
+   "sim_s": 60.0,
+   "elapsed_s": 13.7,
+   "axes": {
+    "visual": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 75,
+     "failures": []
+    },
+    "consistency": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 20,
+     "failures": []
+    },
+    "physics": {
+     "pass": true,
+     "score": 100.0,
+     "checks": 5,
+     "failures": []
+    },
+    "action": {
+     "pass": false,
+     "score": 95.65,
+     "checks": 46,
+     "failures": [
+      "action_turn_valve_a: event grab_begin Z0Valve: got []",
+      "action_turn_valve_b: Z0Valve value -0.046, expected [0.1, inf]"
+     ]
+    }
+   },
+   "expected_axis": "action",
+   "caught": true
+  }
+ ],
+ "false_fails": 0,
+ "missed_faults": [],
+ "pass": true
+}
