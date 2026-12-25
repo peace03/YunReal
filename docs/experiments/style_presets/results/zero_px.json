@@ -1,0 +1,72 @@
+{
+ "fx": {
+  "old_vs_new_px": [
+   0,
+   0
+  ],
+  "old_vs_old_px": [
+   0,
+   0
+  ],
+  "new_vs_new_px": [
+   0,
+   0
+  ]
+ },
+ "arena": {
+  "old_vs_new_px": [
+   0,
+   0
+  ],
+  "old_vs_old_px": [
+   0,
+   0
+  ],
+  "new_vs_new_px": [
+   0,
+   0
+  ]
+ },
+ "grass": {
+  "old_vs_new_px": [
+   0,
+   5
+  ],
+  "old_vs_old_px": [
+   5,
+   5
+  ],
+  "new_vs_new_px": [
+   0,
+   0
+  ]
+ },
+ "skyline": {
+  "old_vs_new_px": [
+   0,
+   0
+  ],
+  "old_vs_old_px": [
+   0,
+   0
+  ],
+  "new_vs_new_px": [
+   0,
+   0
+  ]
+ },
+ "spheres": {
+  "old_vs_new_px": [
+   0,
+   0
+  ],
+  "old_vs_old_px": [
+   0,
+   0
+  ],
+  "new_vs_new_px": [
+   0,
+   0
+  ]
+ }
+}

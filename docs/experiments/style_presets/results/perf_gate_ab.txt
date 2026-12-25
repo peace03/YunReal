@@ -1,0 +1,36 @@
+== base 1
+run 1 pathd_d12_player: p50 13.25 p99 15.62 max 20.78 ms, heap p99 5572 allocs, bg 0%
+run 1 pathd_d12_review_cam: p50 13.30 p99 17.80 max 32.82 ms, heap p99 5569 allocs, bg 3%
+run 1 ms1_coast_player: p50 4.38 p99 5.87 max 6.74 ms, heap p99 1908 allocs, bg 0%
+run 1 ms1_canyon_player: p50 1.97 p99 3.03 max 3.64 ms, heap p99 1787 allocs, bg 2%
+run 1 ms1_meadow_player: p50 2.57 p99 3.78 max 4.61 ms, heap p99 1869 allocs, bg 0%
+== new 1
+run 1 pathd_d12_player: p50 13.39 p99 18.37 max 19.20 ms, heap p99 5569 allocs, bg 0%
+run 1 pathd_d12_review_cam: p50 14.69 p99 20.65 max 21.53 ms, heap p99 5572 allocs, bg 3%
+run 1 ms1_coast_player: p50 4.76 p99 7.45 max 9.50 ms, heap p99 2015 allocs, bg 6%
+run 1 ms1_canyon_player: p50 2.03 p99 3.35 max 7.83 ms, heap p99 1797 allocs, bg 9%
+run 1 ms1_meadow_player: p50 2.57 p99 3.83 max 5.58 ms, heap p99 1893 allocs, bg 0%
+== base 2
+run 1 pathd_d12_player: p50 13.25 p99 15.27 max 27.70 ms, heap p99 5572 allocs, bg 0%
+run 1 pathd_d12_review_cam: p50 14.14 p99 18.32 max 21.32 ms, heap p99 5572 allocs, bg 0%
+run 1 ms1_coast_player: p50 4.44 p99 5.42 max 5.87 ms, heap p99 1930 allocs, bg 1%
+run 1 ms1_canyon_player: p50 1.96 p99 2.45 max 2.81 ms, heap p99 1694 allocs, bg 0%
+run 1 ms1_meadow_player: p50 2.57 p99 3.32 max 5.21 ms, heap p99 1924 allocs, bg 0%
+== new 2
+run 1 pathd_d12_player: p50 13.27 p99 17.73 max 20.06 ms, heap p99 5572 allocs, bg 0%
+run 1 pathd_d12_review_cam: p50 13.45 p99 16.45 max 19.29 ms, heap p99 5572 allocs, bg 0%
+run 1 ms1_coast_player: p50 4.40 p99 5.25 max 7.42 ms, heap p99 1945 allocs, bg 0%
+run 1 ms1_canyon_player: p50 1.95 p99 2.54 max 2.83 ms, heap p99 2103 allocs, bg 0%
+run 1 ms1_meadow_player: p50 2.56 p99 3.75 max 6.89 ms, heap p99 1845 allocs, bg 0%
+== base 3
+run 1 pathd_d12_player: p50 13.42 p99 16.43 max 19.29 ms, heap p99 5572 allocs, bg 26%
+run 1 pathd_d12_review_cam: p50 13.54 p99 17.33 max 17.44 ms, heap p99 5572 allocs, bg 5%
+run 1 ms1_coast_player: p50 4.50 p99 6.20 max 9.17 ms, heap p99 1944 allocs, bg 6%
+run 1 ms1_canyon_player: p50 1.95 p99 3.04 max 4.32 ms, heap p99 1694 allocs, bg 1%
+run 1 ms1_meadow_player: p50 2.57 p99 3.82 max 4.70 ms, heap p99 2160 allocs, bg 0%
+== new 3
+run 1 pathd_d12_player: p50 13.36 p99 16.21 max 21.42 ms, heap p99 5569 allocs, bg 0%
+run 1 pathd_d12_review_cam: p50 13.83 p99 19.09 max 20.69 ms, heap p99 5569 allocs, bg 4%
+run 1 ms1_coast_player: p50 4.40 p99 5.40 max 7.92 ms, heap p99 1993 allocs, bg 0%
+run 1 ms1_canyon_player: p50 1.96 p99 2.96 max 3.43 ms, heap p99 1787 allocs, bg 0%
+run 1 ms1_meadow_player: p50 2.57 p99 3.61 max 5.51 ms, heap p99 1797 allocs, bg 0%

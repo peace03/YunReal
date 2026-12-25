@@ -1,0 +1,194 @@
+{
+ "fx": {
+  "cel_shading": {
+   "photoreal_ms": 1.929,
+   "preset_ms": 2.228,
+   "style_passes_ms": 0.295,
+   "passes": {
+    "style_prep": 0.082,
+    "style_final": 0.213
+   }
+  },
+  "retro_3d": {
+   "photoreal_ms": 1.927,
+   "preset_ms": 1.968,
+   "style_passes_ms": 0.048,
+   "passes": {
+    "style_prep": 0.015,
+    "style_final": 0.033
+   }
+  },
+  "pixel_art": {
+   "photoreal_ms": 1.921,
+   "preset_ms": 2.169,
+   "style_passes_ms": 0.219,
+   "passes": {
+    "style_prep": 0.188,
+    "style_final": 0.031
+   }
+  },
+  "sketch": {
+   "photoreal_ms": 1.94,
+   "preset_ms": 2.409,
+   "style_passes_ms": 0.479,
+   "passes": {
+    "style_prep": 0.049,
+    "style_final": 0.43
+   }
+  },
+  "watercolor": {
+   "photoreal_ms": 1.93,
+   "preset_ms": 2.723,
+   "style_passes_ms": 0.769,
+   "passes": {
+    "style_prep": 0.191,
+    "style_final": 0.578
+   }
+  },
+  "1bit": {
+   "photoreal_ms": 1.928,
+   "preset_ms": 2.058,
+   "style_passes_ms": 0.131,
+   "passes": {
+    "style_prep": 0.095,
+    "style_final": 0.036
+   }
+  },
+  "wireframe": {
+   "photoreal_ms": 1.923,
+   "preset_ms": 2.128,
+   "style_passes_ms": 0.138,
+   "passes": {
+    "style_final": 0.138
+   }
+  }
+ },
+ "grass": {
+  "cel_shading": {
+   "photoreal_ms": 3.05,
+   "preset_ms": 3.356,
+   "style_passes_ms": 0.289,
+   "passes": {
+    "style_prep": 0.081,
+    "style_final": 0.208
+   }
+  },
+  "retro_3d": {
+   "photoreal_ms": 3.074,
+   "preset_ms": 3.133,
+   "style_passes_ms": 0.049,
+   "passes": {
+    "style_prep": 0.015,
+    "style_final": 0.034
+   }
+  },
+  "pixel_art": {
+   "photoreal_ms": 3.107,
+   "preset_ms": 3.283,
+   "style_passes_ms": 0.219,
+   "passes": {
+    "style_prep": 0.187,
+    "style_final": 0.032
+   }
+  },
+  "sketch": {
+   "photoreal_ms": 3.103,
+   "preset_ms": 3.585,
+   "style_passes_ms": 0.475,
+   "passes": {
+    "style_prep": 0.049,
+    "style_final": 0.426
+   }
+  },
+  "watercolor": {
+   "photoreal_ms": 3.132,
+   "preset_ms": 3.982,
+   "style_passes_ms": 0.783,
+   "passes": {
+    "style_prep": 0.194,
+    "style_final": 0.589
+   }
+  },
+  "1bit": {
+   "photoreal_ms": 3.109,
+   "preset_ms": 3.21,
+   "style_passes_ms": 0.13,
+   "passes": {
+    "style_prep": 0.095,
+    "style_final": 0.035
+   }
+  },
+  "wireframe": {
+   "photoreal_ms": 3.103,
+   "preset_ms": 5.123,
+   "style_passes_ms": 0.147,
+   "passes": {
+    "style_final": 0.147
+   }
+  }
+ },
+ "pathd": {
+  "cel_shading": {
+   "photoreal_ms": 10.451,
+   "preset_ms": 10.804,
+   "style_passes_ms": 0.302,
+   "passes": {
+    "style_prep": 0.082,
+    "style_final": 0.22
+   }
+  },
+  "retro_3d": {
+   "photoreal_ms": 10.42,
+   "preset_ms": 10.51,
+   "style_passes_ms": 0.05,
+   "passes": {
+    "style_prep": 0.015,
+    "style_final": 0.035
+   }
+  },
+  "pixel_art": {
+   "photoreal_ms": 10.42,
+   "preset_ms": 10.752,
+   "style_passes_ms": 0.236,
+   "passes": {
+    "style_prep": 0.203,
+    "style_final": 0.033
+   }
+  },
+  "sketch": {
+   "photoreal_ms": 10.325,
+   "preset_ms": 11.033,
+   "style_passes_ms": 0.625,
+   "passes": {
+    "style_prep": 0.047,
+    "style_final": 0.578
+   }
+  },
+  "watercolor": {
+   "photoreal_ms": 10.357,
+   "preset_ms": 11.276,
+   "style_passes_ms": 0.797,
+   "passes": {
+    "style_prep": 0.199,
+    "style_final": 0.598
+   }
+  },
+  "1bit": {
+   "photoreal_ms": 10.337,
+   "preset_ms": 10.551,
+   "style_passes_ms": 0.135,
+   "passes": {
+    "style_prep": 0.099,
+    "style_final": 0.036
+   }
+  },
+  "wireframe": {
+   "photoreal_ms": 10.386,
+   "preset_ms": 29.901,
+   "style_passes_ms": 0.163,
+   "passes": {
+    "style_final": 0.163
+   }
+  }
+ }
+}

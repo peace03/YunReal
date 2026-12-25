@@ -1,0 +1,24 @@
+# perf_gate pathd_ms1.json --runs 3 (new build)
+run 1 pathd_d12_player: p50 13.41 p99 16.71 max 20.47 ms, heap p99 5569 allocs, bg 0%
+run 1 pathd_d12_review_cam: p50 13.35 p99 20.89 max 24.57 ms, heap p99 5572 allocs, bg 9%
+run 1 ms1_coast_player: p50 4.96 p99 16.13 max 20.58 ms, heap p99 2049 allocs, bg 8%
+run 1 ms1_canyon_player: p50 2.10 p99 4.07 max 5.06 ms, heap p99 1766 allocs, bg 5%
+run 1 ms1_meadow_player: p50 2.56 p99 5.43 max 12.40 ms, heap p99 1765 allocs, bg 0%
+run 2 pathd_d12_player: p50 13.64 p99 24.08 max 31.98 ms, heap p99 5569 allocs, bg 0%
+run 2 pathd_d12_review_cam: p50 13.27 p99 21.67 max 23.69 ms, heap p99 5572 allocs, bg 0%
+run 2 ms1_coast_player: p50 8.26 p99 16.06 max 27.50 ms, heap p99 2127 allocs, bg 1%
+run 2 ms1_canyon_player: p50 2.12 p99 4.89 max 9.97 ms, heap p99 1766 allocs, bg 41%
+run 2 ms1_meadow_player: p50 2.58 p99 8.48 max 11.76 ms, heap p99 1757 allocs, bg 4%
+run 3 pathd_d12_player: p50 13.37 p99 25.93 max 31.55 ms, heap p99 5568 allocs, bg 23%
+run 3 pathd_d12_review_cam: p50 13.50 p99 16.46 max 21.18 ms, heap p99 5569 allocs, bg 0%
+run 3 ms1_coast_player: p50 4.45 p99 6.04 max 7.02 ms, heap p99 1986 allocs, bg 0%
+run 3 ms1_canyon_player: p50 1.96 p99 2.69 max 2.71 ms, heap p99 1787 allocs, bg 0%
+run 3 ms1_meadow_player: p50 2.60 p99 3.49 max 3.85 ms, heap p99 2160 allocs, bg 0%
+PASS pathd_d12_player: p50_ms 13.41, p95_ms 19.03, p99_ms 24.08, max_ms 31.55, p99_over_p50 1.77, hitch_pct 10.67, heap_allocs_p50 5286.00, heap_allocs_p99 5569.00, heap_allocs_max 6167.00, heap_bytes_p99 3429825.00, pipelines_steady 0.00, validation_errors 0.00
+PASS pathd_d12_review_cam: p50_ms 13.35, p95_ms 16.62, p99_ms 20.89, max_ms 23.69, p99_over_p50 1.56, hitch_pct 5.33, heap_allocs_p50 5286.00, heap_allocs_p99 5572.00, heap_allocs_max 6167.00, heap_bytes_p99 3430329.00, pipelines_steady 0.00, validation_errors 0.00
+FAIL ms1_coast_player: p50_ms 4.96, p95_ms 9.59, p99_ms 16.06, max_ms 20.58, p99_over_p50 1.94, hitch_pct 0.67, heap_allocs_p50 1756.00, heap_allocs_p99 2049.00, heap_allocs_max 2275.00, heap_bytes_p99 564254.00, pipelines_steady 0.00, validation_errors 0.00
+    over budget: p99_over_p50 1.943 > 1.8
+FAIL ms1_canyon_player: p50_ms 2.10, p95_ms 3.41, p99_ms 4.07, max_ms 5.06, p99_over_p50 1.94, hitch_pct 0.00, heap_allocs_p50 1669.00, heap_allocs_p99 1766.00, heap_allocs_max 1819.00, heap_bytes_p99 595969.00, pipelines_steady 0.00, validation_errors 0.00
+    over budget: p99_over_p50 1.938 > 1.8
+FAIL ms1_meadow_player: p50_ms 2.58, p95_ms 3.87, p99_ms 5.43, max_ms 11.76, p99_over_p50 2.12, hitch_pct 0.00, heap_allocs_p50 1649.00, heap_allocs_p99 1765.00, heap_allocs_max 1843.00, heap_bytes_p99 424678.00, pipelines_steady 0.00, validation_errors 0.00
+    over budget: p99_over_p50 2.116 > 1.8
