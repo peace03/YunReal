@@ -14,7 +14,7 @@ YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지)에서 일을 시�
 | 스킬 | 이럴 때 | 키워드 |
 | :--- | :--- | :--- |
 | `yunreal-game-brief` | 아직 장면이 없는 새 게임: 아이디어 → 질문 1라운드 → 1페이지 브리프 → 첫 수직 슬라이스 빌드·게이트 | 게임 아이디어, game idea, 게임을 만들고, 게임 만들, make a game, new game, 새 게임, 브리프, brief, 기획, 피치, pitch, 프로토타입, prototype, greybox, 그레이박스, 수직 슬라이스, vertical slice, 첫 슬라이스, playable version, 플레이 가능한 |
-| `yunreal-quality-loop` | 장면을 점수로 판정하고 결함을 자동으로 고치는 반복 | quality gate, 품질 게이트, refine, 개선 루프, 자동 보정, 점수, score, 결함, defect, 시야선, sightline, 콜라이더 누락, missing collider, 판정 |
+| `yunreal-quality-loop` | 장면을 점수로 판정하고 결함을 자동으로 고치는 반복 | quality gate, 품질 게이트, refine, 개선 루프, 자동 보정, 점수, score, 결함, defect, 시야선, sightline, 콜라이더 누락, missing collider, 판정, long_qa, 장기 게이트, long-horizon, 회귀 게이트 |
 | `yunreal-perf` | 프레임 시간·히치·힙 할당·예산 | 성능, perf, 프레임 시간, frame time, p50, p99, 히치, hitch, 예산, budget, profile, 프로파일, 느려, slow, fps, perf_gate, prewarm, 파이프라인 생성 |
 | `yunreal-audio` | 소리 재생·절차 사운드·음성 합성·효과음 생성·WAV 검사 | 오디오, audio, 소리, sound, 사운드, 음성, voice, tts, 낭독, 대사, 효과음, sfx, wav, 발소리, footstep, 앰비언스, ambience, 리버브, reverb, 클리핑, clipping |
 | `yunreal-vfx-material` | 파티클·이펙트·재질 그래프·텍스처 베이크 | vfx, 이펙트, effect, 파티클, particle, effekseer, efkefc, 불꽃, 연기, smoke, 재질 그래프, material graph, 녹슨, rust, 긁힘, 마모, 텍스처 베이크, bake, 노이즈 텍스처 |
@@ -36,6 +36,29 @@ YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지)에서 일을 시�
 4. **가드레일**: 경로 D D12 1080p p50 ≤ 15.0 ms, 검증 오류 0, `scripts/perf_gate.py` 통과, `/W4 /WX` 경고 0.
 5. **라이선스**: GPL 금지, 별도 라이선스 샘플 에셋 복사 금지, 새 의존성은 `THIRD_PARTY_LICENSES.md` + `python scripts/check_third_party_licenses.py`.
 6. 문서·보고는 한국어, 코드·식별자는 영어(`AGENTS.md`).
+
+## 장기 품질 게이트(v2, `tools/long_qa/`)
+
+정지 화면 리뷰(`yunreal-quality-loop`의 `scripts/quality_gate.py`)를 통과한 장면을 **60초 동안 실제로 굴려** 네 축을 판정하는 회귀 게이트. 이동·상호작용·충돌·저장/로드·카메라 회전을 시나리오대로 재생한다. 렌더·물리·애니메이션·상호작용·저장 코드를 바꿨거나 AI가 만든 장면을 넘기기 전에 돌린다.
+
+```powershell
+. .\scripts\vulkan_env.ps1                                   # release 플레이어 필요
+python -P tools/long_qa/run.py --self-test                    # 판정 로직만, GPU 없이
+python -P tools/long_qa/run.py --scenario tools/long_qa/scenarios/upsilon_core.json --out build/long_qa/up
+python -P tools/long_qa/run.py --scenario <시나리오> --matrix --clean-runs 5   # 결함 주입 검출 + 오탐률
+python -P tools/long_qa/report.py --matrix <out>/matrix.json --run up=<out>/clean1/gate.json --out <dir>
+```
+
+종료 코드 0 통과 / 1 실패 / 2 실행 불가. 결과 `<out>/gate.json`(검사별 행, 프레임 지표, 물리 추이). 한 검사라도 실패하면 그 축과 게이트가 실패한다.
+
+| 축 | 판정 |
+| :--- | :--- |
+| visual | 관찰 카메라를 0 / 30 / 60 s에 캡처: 검은 프레임·하이라이트 클리핑·죽은 타일·마젠타·잡음 타일, 정적 시점은 0 s와 블록 차이, Vulkan 검증 오류 0 |
+| consistency | 카메라를 돌렸다 되돌린 뒤와 `scene.save_delta`→`load_delta` 뒤의 배치·방향·상호작용 값(+`status_fields`)·화면이 같음 |
+| physics | 60 s 연속 표본: NaN, 속도 폭주, 바닥 터널링, 경계 이탈 0 |
+| action | 각 입력의 의도한 결과(이동 거리·yaw·문/밸브 값·이벤트)만 일어남(다른 동적 바디는 그대로) |
+
+새 장면은 `tools/long_qa/scenarios/*.json`을 복사해 만든다. 입력은 `do`: `keys`(재생 키, `samples/upsilon/scripts/fp_interact.ts`의 `r`/`f` 피치 포함) · `interact`(`interact.input`) · `drive`(`character.drive`) · `look`(`camera.look`) · `tool` · `rotate_return` · `save` · `load` · `wait`. `SkinnedCharacter`·`CameraDirector` 장면은 `"render_tick": true`가 필요하다(프레임을 렌더해야 움직인다). 결함은 `faults`에 `axis`(실패해야 하는 축)와 함께 적는다. 실패가 진짜 결함인지 시나리오 기대값 오류인지 캡처와 `gate.json`으로 먼저 확인하고, 기대값을 느슨하게 해서 덮지 않는다. 한계: `docs/experiments/phase_i5/IMPOSSIBLE.md`.
 
 ## 도메인이 애매할 때
 

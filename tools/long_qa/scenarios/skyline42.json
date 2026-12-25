@@ -1,0 +1,671 @@
+{
+ "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+ "tracked": "Camera",
+ "render_tick": true,
+ "width": 1280,
+ "height": 720,
+ "duration_s": 60,
+ "checkpoints_s": [
+  30,
+  60
+ ],
+ "settle_steps": 150,
+ "bounds": {
+  "min": [
+   -10,
+   -0.5,
+   -9
+  ],
+  "max": [
+   7,
+   4,
+   5
+  ]
+ },
+ "max_speed": 20,
+ "views": [
+  "Camera",
+  "ViewStudy",
+  "ViewTerrace",
+  "ViewLiving"
+ ],
+ "static_views": [
+  "ViewStudy"
+ ],
+ "save_views": [
+  "Camera",
+  "ViewTerrace"
+ ],
+ "status_fields": [
+  [
+   "forensics.status",
+   [
+    "destructibles",
+    0,
+    "broken"
+   ]
+  ],
+  [
+   "forensics.status",
+   [
+    "destructibles",
+    0,
+    "shards_alive"
+   ]
+  ]
+ ],
+ "visual_status": [
+  [
+   "camera.status",
+   [
+    "cameras",
+    0,
+    "stats",
+    "penetration_frames"
+   ],
+   0
+  ]
+ ],
+ "setup": [
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox0",
+    "components": {
+     "Transform": {
+      "position": [
+       4.3,
+       0.6,
+       -5.6
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox0Mesh",
+    "parent": "QaBox0",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox1",
+    "components": {
+     "Transform": {
+      "position": [
+       4.34,
+       1.1,
+       -5.6
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox1Mesh",
+    "parent": "QaBox1",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox2",
+    "components": {
+     "Transform": {
+      "position": [
+       4.38,
+       1.6,
+       -5.6
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox2Mesh",
+    "parent": "QaBox2",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox3",
+    "components": {
+     "Transform": {
+      "position": [
+       4.42,
+       2.1,
+       -5.6
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox3Mesh",
+    "parent": "QaBox3",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox4",
+    "components": {
+     "Transform": {
+      "position": [
+       4.46,
+       2.6,
+       -5.6
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox4Mesh",
+    "parent": "QaBox4",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  }
+ ],
+ "actions": [
+  {
+   "name": "mira_walks",
+   "do": "drive",
+   "seconds": 4.0,
+   "args": {
+    "entity": "Mira",
+    "path": [
+     [
+      3.4,
+      0,
+      -4.5
+     ]
+    ],
+    "speed_mps": 1.0,
+    "loop": false
+   },
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Mira",
+     "delta": [
+      0,
+      0,
+      2.2
+     ],
+     "tol": 0.2
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "officer_walks",
+   "do": "drive",
+   "seconds": 4.0,
+   "args": {
+    "entity": "Officer",
+    "path": [
+     [
+      -6.4,
+      0,
+      3.1
+     ]
+    ],
+    "speed_mps": 0.8,
+    "loop": false
+   },
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Officer",
+     "delta": [
+      1.3,
+      0,
+      0
+     ],
+     "tol": 0.2
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "look_left",
+   "do": "look",
+   "seconds": 2.0,
+   "args": {
+    "yaw_delta_deg": 60
+   },
+   "expect": [
+    {
+     "kind": "yaw",
+     "entity": "Camera",
+     "delta_deg": 60,
+     "tol": 3.0
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "look_back",
+   "do": "look",
+   "seconds": 2.0,
+   "args": {
+    "yaw_delta_deg": -60
+   },
+   "expect": [
+    {
+     "kind": "yaw",
+     "entity": "Camera",
+     "delta_deg": -60,
+     "tol": 3.0
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "break_glass",
+   "do": "tool",
+   "seconds": 5.0,
+   "tool": "forensics.break",
+   "args": {
+    "entity": "GlassPane",
+    "impact": [
+     1.0,
+     1.2,
+     0.2
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ]
+   },
+   "expect": [],
+   "may_move": [],
+   "status": [
+    {
+     "tool": "forensics.status",
+     "path": [
+      "destructibles",
+      0,
+      "broken"
+     ],
+     "equals": true
+    }
+   ]
+  },
+  {
+   "name": "look_around",
+   "do": "rotate_return",
+   "seconds": 4.0,
+   "look": 70,
+   "views": [
+    "Camera"
+   ]
+  },
+  {
+   "name": "save",
+   "do": "save"
+  },
+  {
+   "name": "disturb_mira",
+   "do": "drive",
+   "seconds": 2.0,
+   "args": {
+    "entity": "Mira",
+    "path": [
+     [
+      3.4,
+      0,
+      -5.5
+     ]
+    ],
+    "speed_mps": 1.0,
+    "loop": false
+   },
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Mira",
+     "delta": [
+      0,
+      0,
+      -1.0
+     ],
+     "tol": 0.2
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "disturb_look",
+   "do": "look",
+   "seconds": 1.0,
+   "args": {
+    "yaw_delta_deg": 45
+   },
+   "expect": [
+    {
+     "kind": "yaw",
+     "entity": "Camera",
+     "delta_deg": 45,
+     "tol": 3.0
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "load",
+   "do": "load"
+  },
+  {
+   "name": "varga_walks",
+   "do": "drive",
+   "seconds": 5.0,
+   "args": {
+    "entity": "Varga",
+    "path": [
+     [
+      2.7,
+      0,
+      -4.8
+     ]
+    ],
+    "speed_mps": 1.0,
+    "loop": false
+   },
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Varga",
+     "delta": [
+      0,
+      0,
+      1.7
+     ],
+     "tol": 0.2
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "mira_returns",
+   "do": "drive",
+   "seconds": 4.0,
+   "args": {
+    "entity": "Mira",
+    "path": [
+     [
+      3.4,
+      0,
+      -6.0
+     ]
+    ],
+    "speed_mps": 1.0,
+    "loop": false
+   },
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Mira",
+     "delta": [
+      0,
+      0,
+      -1.5
+     ],
+     "tol": 0.2
+    }
+   ],
+   "may_move": []
+  },
+  {
+   "name": "look_around_2",
+   "do": "rotate_return",
+   "seconds": 4.0,
+   "look": -70,
+   "views": [
+    "Camera"
+   ]
+  },
+  {
+   "name": "settle_end",
+   "do": "wait",
+   "seconds": 6.0,
+   "may_move": [],
+   "expect": []
+  }
+ ],
+ "faults": {
+  "chair_launched": {
+   "kind": "patch",
+   "axis": "physics",
+   "at": "look_left",
+   "ops": [
+    {
+     "op": "replace",
+     "entity": "Chair",
+     "path": "/components/Transform/position",
+     "value": [
+      2.6,
+      30.0,
+      -1.2
+     ]
+    }
+   ]
+  },
+  "floor_gone": {
+   "kind": "patch",
+   "axis": "physics",
+   "at": "look_left",
+   "ops": [
+    {
+     "op": "remove",
+     "entity": "TerraceSlab",
+     "path": "/components/Collider"
+    }
+   ]
+  },
+  "glass_reset_after_load": {
+   "kind": "after_load_tool",
+   "axis": "consistency",
+   "tool": "forensics.break",
+   "args": {
+    "entity": "GlassPane",
+    "reset": true
+   }
+  },
+  "save_tampered": {
+   "kind": "save_tamper",
+   "axis": "consistency",
+   "entity": "Mira"
+  },
+  "black_frames": {
+   "kind": "patch",
+   "axis": "visual",
+   "at": "look_left",
+   "ops": [
+    {
+     "op": "add",
+     "entity": "Systems",
+     "path": "/components/PostProcessVolume/exposure_ev",
+     "value": -20.0
+    }
+   ]
+  },
+  "corrupt_tiles": {
+   "kind": "corrupt_capture",
+   "axis": "visual",
+   "tag": "t30",
+   "camera": "ViewStudy"
+  },
+  "dropped_drive": {
+   "kind": "drop_input",
+   "axis": "action",
+   "at": "varga_walks"
+  },
+  "look_reversed": {
+   "kind": "patch_args",
+   "axis": "action",
+   "at": "look_left",
+   "args": {
+    "yaw_delta_deg": -60
+   }
+  }
+ }
+}

@@ -1,0 +1,850 @@
+{
+ "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+ "player": "Player",
+ "width": 1280,
+ "height": 720,
+ "duration_s": 60,
+ "checkpoints_s": [
+  30,
+  60
+ ],
+ "settle_steps": 150,
+ "bounds": {
+  "min": [
+   -6,
+   -0.5,
+   -35
+  ],
+  "max": [
+   6,
+   4,
+   4
+  ]
+ },
+ "max_speed": 20,
+ "views": [
+  "Player",
+  "View0",
+  "View1",
+  "View2"
+ ],
+ "static_views": [
+  "View1"
+ ],
+ "save_views": [
+  "Player",
+  "View0"
+ ],
+ "setup": [
+  {
+   "op": "replace",
+   "entity": "Player",
+   "path": "/components/ScriptComponent/module_path",
+   "value": "../../../../../samples/upsilon/scripts/fp_interact.ts"
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox0",
+    "components": {
+     "Transform": {
+      "position": [
+       2.4,
+       0.4,
+       -27.5
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox0Mesh",
+    "parent": "QaBox0",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox1",
+    "components": {
+     "Transform": {
+      "position": [
+       2.44,
+       0.8500000000000001,
+       -27.5
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox1Mesh",
+    "parent": "QaBox1",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox2",
+    "components": {
+     "Transform": {
+      "position": [
+       2.48,
+       1.3,
+       -27.5
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox2Mesh",
+    "parent": "QaBox2",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox3",
+    "components": {
+     "Transform": {
+      "position": [
+       2.52,
+       1.75,
+       -27.5
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox3Mesh",
+    "parent": "QaBox3",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox4",
+    "components": {
+     "Transform": {
+      "position": [
+       2.56,
+       2.2,
+       -27.5
+      ]
+     },
+     "RigidBody": {
+      "motion_type": "dynamic",
+      "mass": 3.0
+     },
+     "Collider": {
+      "shape": "box",
+      "half_extents": [
+       0.15,
+       0.15,
+       0.15
+      ]
+     }
+    },
+    "tags": [
+     "qa"
+    ]
+   }
+  },
+  {
+   "op": "add",
+   "path": "/entities/-",
+   "value": {
+    "id": "QaBox4Mesh",
+    "parent": "QaBox4",
+    "components": {
+     "Transform": {
+      "scale": [
+       0.3,
+       0.3,
+       0.3
+      ]
+     },
+     "MeshRenderer": {
+      "mesh": "procedural://cube"
+     }
+    }
+   }
+  }
+ ],
+ "actions": [
+  {
+   "name": "walk_in",
+   "do": "keys",
+   "seconds": 1.9667,
+   "keys": [
+    "w"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0,
+      0,
+      -3.54
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "turn_left",
+   "do": "keys",
+   "seconds": 1.0,
+   "keys": [
+    "q"
+   ],
+   "expect": [
+    {
+     "kind": "yaw",
+     "entity": "Player",
+     "delta_deg": 90,
+     "tol": 2.0
+    },
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.02
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "walk_to_valve",
+   "do": "keys",
+   "seconds": 0.8833,
+   "keys": [
+    "w"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      -1.59,
+      0,
+      0
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "look_down",
+   "do": "keys",
+   "seconds": 0.2,
+   "keys": [
+    "f"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.02
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "turn_valve_a",
+   "do": "interact",
+   "seconds": 0.6,
+   "drag": [
+    20,
+    0
+   ],
+   "expect": [
+    {
+     "kind": "event",
+     "event": "grab_begin",
+     "entity": "Z0Valve"
+    }
+   ],
+   "may_move": [
+    "Z0Valve"
+   ]
+  },
+  {
+   "name": "turn_valve_b",
+   "do": "interact",
+   "seconds": 0.6,
+   "drag": [
+    0,
+    -20
+   ],
+   "expect": [
+    {
+     "kind": "value",
+     "entity": "Z0Valve",
+     "min": 0.1
+    }
+   ],
+   "may_move": [
+    "Z0Valve"
+   ]
+  },
+  {
+   "name": "release_valve",
+   "do": "interact",
+   "seconds": 2.0,
+   "grab": false,
+   "expect": [
+    {
+     "kind": "event",
+     "event": "grab_end",
+     "entity": "Z0Valve"
+    }
+   ],
+   "may_move": [
+    "Z0Valve"
+   ]
+  },
+  {
+   "name": "look_around",
+   "do": "rotate_return",
+   "seconds": 3.0,
+   "turn": "e",
+   "back": "q"
+  },
+  {
+   "name": "save",
+   "do": "save"
+  },
+  {
+   "name": "disturb_back",
+   "do": "keys",
+   "seconds": 0.5,
+   "keys": [
+    "s"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0.9,
+      0,
+      0
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "disturb_turn",
+   "do": "keys",
+   "seconds": 0.5,
+   "keys": [
+    "q"
+   ],
+   "expect": [
+    {
+     "kind": "yaw",
+     "entity": "Player",
+     "delta_deg": 45,
+     "tol": 2.0
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "load",
+   "do": "load"
+  },
+  {
+   "name": "look_level",
+   "do": "keys",
+   "seconds": 0.2,
+   "keys": [
+    "r"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0,
+      0,
+      0
+     ],
+     "tol": 0.02
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "back_to_axis",
+   "do": "keys",
+   "seconds": 0.8833,
+   "keys": [
+    "s"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      1.59,
+      0,
+      0
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "face_forward",
+   "do": "keys",
+   "seconds": 1.0,
+   "keys": [
+    "e"
+   ],
+   "expect": [
+    {
+     "kind": "yaw",
+     "entity": "Player",
+     "delta_deg": -90,
+     "tol": 2.0
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "walk_to_mid_room",
+   "do": "keys",
+   "seconds": 4.6667,
+   "keys": [
+    "w"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0,
+      0,
+      -8.4
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "sidestep",
+   "do": "keys",
+   "seconds": 0.25,
+   "keys": [
+    "d"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0.45,
+      0,
+      0
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "pass_terminal",
+   "do": "keys",
+   "seconds": 2.1167,
+   "keys": [
+    "w"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0,
+      0,
+      -3.81
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "line_up",
+   "do": "keys",
+   "seconds": 0.25,
+   "keys": [
+    "a"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      -0.45,
+      0,
+      0
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "walk_to_end_room",
+   "do": "keys",
+   "seconds": 6.3333,
+   "keys": [
+    "w"
+   ],
+   "expect": [
+    {
+     "kind": "moved",
+     "entity": "Player",
+     "delta": [
+      0,
+      0,
+      -11.4
+     ],
+     "tol": 0.15
+    }
+   ],
+   "may_move": [
+    "Player"
+   ]
+  },
+  {
+   "name": "grab_door",
+   "do": "interact",
+   "seconds": 0.5,
+   "drag": [
+    8,
+    0
+   ],
+   "expect": [
+    {
+     "kind": "event",
+     "event": "grab_begin",
+     "entity": "Z2Door"
+    }
+   ],
+   "may_move": [
+    "Z2Door"
+   ]
+  },
+  {
+   "name": "release_door",
+   "do": "interact",
+   "seconds": 0.5,
+   "grab": false,
+   "expect": [
+    {
+     "kind": "event",
+     "event": "grab_end",
+     "entity": "Z2Door"
+    }
+   ],
+   "may_move": [
+    "Z2Door"
+   ]
+  },
+  {
+   "name": "push_door_open",
+   "do": "keys",
+   "seconds": 1.0,
+   "keys": [
+    "w"
+   ],
+   "expect": [
+    {
+     "kind": "value",
+     "entity": "Z2Door",
+     "min": 0.1
+    }
+   ],
+   "may_move": [
+    "Player",
+    "Z2Door"
+   ]
+  },
+  {
+   "name": "door_settles",
+   "do": "wait",
+   "seconds": 3.0,
+   "may_move": [
+    "Z2Door"
+   ],
+   "expect": []
+  },
+  {
+   "name": "look_around_2",
+   "do": "rotate_return",
+   "seconds": 2.0,
+   "turn": "q",
+   "back": "e"
+  },
+  {
+   "name": "settle_end",
+   "do": "wait",
+   "seconds": 4.0,
+   "may_move": [],
+   "expect": []
+  }
+ ],
+ "faults": {
+  "floor_gone": {
+   "kind": "patch",
+   "axis": "physics",
+   "at": "walk_in",
+   "ops": [
+    {
+     "op": "remove",
+     "entity": "Z2Floor",
+     "path": "/components/Collider"
+    }
+   ]
+  },
+  "body_escape": {
+   "kind": "patch",
+   "axis": "physics",
+   "at": "walk_in",
+   "ops": [
+    {
+     "op": "replace",
+     "entity": "QaBox0",
+     "path": "/components/Transform/position",
+     "value": [
+      40.0,
+      2.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  "save_tampered": {
+   "kind": "save_tamper",
+   "axis": "consistency",
+   "entity": "Z0Valve"
+  },
+  "moved_after_load": {
+   "kind": "after_load_patch",
+   "axis": "consistency",
+   "ops": [
+    {
+     "op": "replace",
+     "entity": "Player",
+     "path": "/components/Transform/position",
+     "value": [
+      -1.2,
+      1.6,
+      -4.6
+     ]
+    }
+   ]
+  },
+  "black_frames": {
+   "kind": "patch",
+   "axis": "visual",
+   "at": "walk_in",
+   "ops": [
+    {
+     "op": "add",
+     "entity": "Systems",
+     "path": "/components/PostProcessVolume/exposure_ev",
+     "value": -20.0
+    }
+   ]
+  },
+  "corrupt_tiles": {
+   "kind": "corrupt_capture",
+   "axis": "visual",
+   "tag": "t30",
+   "camera": "View0"
+  },
+  "dropped_input": {
+   "kind": "drop_input",
+   "axis": "action",
+   "at": "walk_to_mid_room"
+  },
+  "missed_grab": {
+   "kind": "no_grab",
+   "axis": "action",
+   "at": "turn_valve_a"
+  }
+ }
+}

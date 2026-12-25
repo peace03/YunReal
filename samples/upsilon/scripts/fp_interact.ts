@@ -20,6 +20,9 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
     s.pitch = Math.max(-80, Math.min(80, s.pitch - m.dy * 0.12));
     if (ctx.isKeyDown("q")) s.yaw += 90 * dt;
     if (ctx.isKeyDown("e")) s.yaw -= 90 * dt;
+    // r / f: keyboard pitch, for replayed input (QA, playtests) that has no mouse.
+    if (ctx.isKeyDown("r")) s.pitch = Math.min(80, s.pitch + 60 * dt);
+    if (ctx.isKeyDown("f")) s.pitch = Math.max(-80, s.pitch - 60 * dt);
 
     let fwd = 0;
     let right = 0;
