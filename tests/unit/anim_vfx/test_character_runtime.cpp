@@ -236,3 +236,50 @@ TEST_CASE("Character skinning: GPU LBS of the android matches the CPU reference"
     skin.remove_instance(*inst);
     skin.destroy();
 }
+
+TEST_CASE("Character skinning: CPU-deformed vertices replace the rest mesh for one frame (I-1b)", "[character][i1b][gpu]") {
+    auto dev = rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    if (!dev) SKIP("Headless Vulkan unavailable: " << dev.error().message);
+    auto& device = **dev;
+    render::CharacterSkinning skin;
+    REQUIRE(skin.initialize(device).has_value());
+    const std::vector<Vec3> rest{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, normals(3, Vec3(0, 0, 1));
+    const std::vector<Vec4> tangents(3, Vec4(1, 0, 0, 1));
+    auto mesh = skin.add_mesh({.positions = rest, .normals = normals, .joints = std::vector<std::array<u32, 4>>(3),
+                               .weights = std::vector<Vec4>(3, Vec4(1, 0, 0, 0)), .indices = {0, 1, 2}},
+                              1u);
+    REQUIRE(mesh.has_value());
+    auto inst = skin.add_instance(*mesh);
+    REQUIRE(inst.has_value());
+    CHECK_FALSE(skin.set_deformed_vertices(*inst, std::span(rest).first(2), normals, tangents));
+    std::vector<Vec3> bad = rest;
+    bad[1].x = NAN;
+    CHECK_FALSE(skin.set_deformed_vertices(*inst, bad, normals, tangents));
+    const auto record = [&] {
+        auto cmd = device.create_command_list();
+        REQUIRE(cmd.has_value());
+        (*cmd)->begin();
+        REQUIRE(skin.record(**cmd).has_value());
+        (*cmd)->end();
+        REQUIRE(device.submit(**cmd).has_value());
+    };
+    for (u32 f = 0; f < 3; ++f) {
+        std::vector<Vec3> x = rest;
+        for (Vec3& p : x) p += Vec3(0.25f, static_cast<f32>(f), -2.0f);
+        REQUIRE(skin.set_deformed_vertices(*inst, x, normals, tangents).has_value());
+        CHECK(skin.view(*inst).prev_positions.is_valid() == (f > 0));
+        record();
+        auto gpu = skin.read_positions(*inst);
+        REQUIRE(gpu.has_value());
+        for (usize i = 0; i < 3; ++i) CHECK(glm::length((*gpu)[i] - x[i]) < 1e-6f);
+    }
+    // The next palette frame reads the mesh's own rest vertices again.
+    const Mat4 identity(1.0f);
+    REQUIRE(skin.set_palette(*inst, std::span(&identity, 1)).has_value());
+    record();
+    auto gpu = skin.read_positions(*inst);
+    REQUIRE(gpu.has_value());
+    CHECK(glm::length((*gpu)[1] - rest[1]) < 1e-6f);
+    CHECK(device.validation_error_count() == 0u);
+    skin.destroy();
+}

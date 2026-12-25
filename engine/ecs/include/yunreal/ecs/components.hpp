@@ -1060,6 +1060,9 @@ struct SkinnedCharacter {
     std::string soft_tissue;
     f32 soft_activation = 0.0f;              ///< manual muscle activation of face / belly (biceps follow the elbow)
     u32 soft_substeps = 4;
+    /// Phase I-1b sewn garments (pack:garment): "" = none (default), or a comma list of .garment.json
+    /// paths relative to the scene, innermost first (e.g. trousers, then the shirt over them).
+    std::string garments;
     // Live state (saved)
     std::string state = "idle";
     u32 waypoint = 0;

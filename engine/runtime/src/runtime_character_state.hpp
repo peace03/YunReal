@@ -7,6 +7,7 @@
 #include "yunreal/anim/anim_graph.hpp"
 #include "yunreal/animation/character_animator.hpp"
 #include "yunreal/animation/character_limits.hpp"
+#include "yunreal/animation/garment.hpp"
 #include "yunreal/animation/soft_tissue.hpp"
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/facial/blendshapes.hpp"
@@ -106,6 +107,30 @@ struct EngineRuntime::Impl::CharacterRuntime {
         f64 update_ms_max = 0.0;
         u64 updates = 0;
     };
+    /// Phase I-1b (runtime_character_garment.cpp): garments of one list built for one asset, shared by the
+    /// characters that wear them.
+    struct GarmentSet {
+        animation::SewnGarment sewn;
+        std::vector<u32> mesh;             ///< per layer: CharacterSkinning mesh
+        std::vector<std::string> material; ///< per layer: .yun.mat.json, "" = plain grey
+    };
+    std::unordered_map<std::string, Result<std::shared_ptr<const GarmentSet>>> garment_sets;
+    struct Garments {
+        std::string list; ///< component value they were built from
+        std::shared_ptr<const GarmentSet> set;
+        struct Layer {
+            u32 skin = 0;
+            animation::SewnDisplayFrame frame;
+        };
+        std::vector<Layer> layers;
+        std::unique_ptr<animation::GarmentSolver> solver;
+        std::vector<Mat4> palette; ///< pose of the last step
+        Mat4 root{1.0f};
+        animation::GarmentStepStats last{};
+        f64 update_ms = 0.0;
+        u64 updated_frame = 0;
+        u32 resets = 0;
+    };
     static u32 lod_level(u32 interval) { return interval >= 4u ? 2u : interval >= 2u ? 1u : 0u; }
     std::unordered_map<std::string, Asset> assets;
     struct Instance {
@@ -134,6 +159,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::vector<Vec4> soft_offsets;
         std::vector<Vec3> soft_rest_delta;             ///< Item 225: morph of the face region nodes
         bool soft_active = false;                      ///< solvers reset and stepping (near: URO interval 1)
+        std::unique_ptr<Garments> garments;            ///< Phase I-1b, null unless the component lists garments
         std::unique_ptr<Facial> facial;                ///< Item 221, null unless a facial tool used it
         std::unique_ptr<anim::AnimGraphInstance> anim_graph; ///< Phase G3-a, null unless anim_graph.attach used it
         Vec3 root_motion_accum{0.0f};
@@ -142,6 +168,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
     std::unordered_map<u64, Instance> instances;
     f64 soft_ms = 0.0;      ///< Item 204: CPU ms of every soft tissue step, last frame
     bool soft_bench = false; ///< fixed 1/60 s steps, no sleeping (MCP cost bench)
+    f64 garment_ms = 0.0;    ///< Phase I-1b: CPU ms of every garment step + display mesh, last frame
     f64 facial_ms = 0.0;     ///< Item 221: CPU ms of every facial update (player + morph + LBS), last frame
     struct Crowd {
         std::string key;
@@ -195,6 +222,15 @@ struct EngineRuntime::Impl::CharacterRuntime {
     /// Item 204: soft tissue of one skinned instance this frame (embedding, solver steps, offsets).
     Result<void> update_soft(Instance& inst, const ecs::SkinnedCharacter& c, Asset& a, f32 dt, const Mat4& model,
                              u32 lod_interval);
+    /// Phase I-1b: builds the listed garments once, steps them on this frame's pose, queues the vertices.
+    Result<void> update_garments(Instance& inst, const std::string& list, const Asset& a, const std::filesystem::path& scene_dir,
+                                 f32 dt, const Mat4& model, std::span<const Mat4> palette);
+    Result<std::shared_ptr<const GarmentSet>> garment_set(const std::filesystem::path& scene_dir, const std::string& list, const Asset& a);
+    void drop_garments(Instance& inst);
+    /// Phase I-1b: G-Buffer / CSM draws and BLAS geometry of the worn garments.
+    void emit_garments(const Instance& inst, const std::filesystem::path& scene_dir, const std::array<f32, 16>& model,
+                       const std::array<f32, 16>& prev_model, bool ray_traced, std::vector<render::PbrDrawItem>& draws,
+                       std::vector<render::RtDrawItem>* rt) const;
     /// Item 221: builds the face shapes of the asset once (failure remembered in face_error).
     void build_face(Asset& a);
     /// Item 221: facial player step + morph offsets of one skinned instance this frame.

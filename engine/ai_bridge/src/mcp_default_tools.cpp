@@ -980,8 +980,9 @@ void register_default_tools(IMcpToolRegistry& registry,
         "follow the skinned vertices. Non-finite speed, > 1024 waypoints or a coordinate beyond 1e5 m reject "
         "the whole request (item 207). Item 204: soft_tissue (\"\" | all | face,biceps_l,biceps_r,belly), "
         "soft_activation (0..1, face / belly), soft_substeps, soft_bench (fixed 1/60 s soft step, no sleeping: "
-        "cost bench while MCP holds the simulation). Returns character.status.",
-        R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","maxItems":1024,"items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]},"soft_tissue":{"type":"string"},"soft_activation":{"type":"number","minimum":0,"maximum":1},"soft_substeps":{"type":"integer","minimum":1,"maximum":16},"soft_bench":{"type":"boolean"}}})",
+        "cost bench while MCP holds the simulation). Phase I-1b: garments (\"\" = none, or a comma list of "
+        ".garment.json paths relative to the scene, innermost first). Returns character.status.",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","maxItems":1024,"items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]},"soft_tissue":{"type":"string"},"soft_activation":{"type":"number","minimum":0,"maximum":1},"soft_substeps":{"type":"integer","minimum":1,"maximum":16},"soft_bench":{"type":"boolean"},"garments":{"type":"string"}}})",
         hooks.character_drive, true, false);
     register_hook_tool(
         "forensics.status",

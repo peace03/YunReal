@@ -5,6 +5,7 @@ add_library(yr_runtime STATIC
     src/runtime_audio.cpp
     src/runtime_character.cpp
     src/runtime_character_crowd.cpp
+    src/runtime_character_garment.cpp
     src/runtime_character_mcp.cpp
     src/runtime_forensics.cpp
     src/runtime_forensics_debris.cpp

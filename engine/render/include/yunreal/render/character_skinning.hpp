@@ -97,6 +97,11 @@ public:
     /// Queues one palette (model * inverse bind per deform joint) for the next record().
     /// Instances with no queued palette keep last frame's vertices (URO skipped frame).
     [[nodiscard]] Result<void> set_palette(u32 instance_id, std::span<const Mat4> palette);
+    /// Phase I-1b: queues one frame of CPU-deformed vertices (a sewn garment) instead of a palette: they take
+    /// the rest mesh's place in the same dispatch, so motion vectors, G-Buffer, CSM and BLAS refit work as
+    /// for a skinned mesh. Counts must equal the mesh's vertex count; its uvs stay.
+    [[nodiscard]] Result<void> set_deformed_vertices(u32 instance_id, std::span<const Vec3> positions,
+                                                     std::span<const Vec3> normals, std::span<const Vec4> tangents);
     /// Records the queued dispatches (open command list, outside a render pass) and clears the
     /// queue. Call once per frame before the passes that read the vertex buffers; each call is
     /// one frame of history.

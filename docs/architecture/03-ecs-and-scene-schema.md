@@ -197,6 +197,7 @@ Validated against `schemas/yun.mat.schema.json`.
 - **`VatCrowd`**: 엔티티 원점 둘레 `extent` 사각형에 `count`명을 시드 리젝션 샘플링(`min_spacing_m`)으로 놓고, `clip`을 `fps`로 한 번 구워(VAT, 정점·프레임당 16 B) 인스턴스마다 위상을 달리해 재생합니다(`playback`). 메시 LOD별 인스턴스 드로 최대 3개, 그림자는 가장 낮은 LOD, RT 제외.
 - **입력 상한(항목 207, `animation/character_limits.hpp`)**: `SkinnedCharacter`는 웨이포인트 ≤ 1024개(좌표 유한, \|x\| ≤ 1e5 m), `speed_mps` [0, 50], `turn_rate_deg`·`pause_s`·`reach_contact_s`·`pose_time_s`는 유한하고 범위 안이어야 합니다. `VatCrowd`는 `count` ≤ 4096, `extent`·`min_spacing_m` 유한 [0, 1e4], `fps` [1, 120], \|`playback`\| ≤ 100이고, VAT 굽기는 4M 정점-프레임(64 MiB) 이하입니다. 어긋난 캐릭터·군중은 그 엔티티만 건너뛰고 한 번 경고합니다(`character.status` `skipped`·`skip_error`). 프레임과 다른 캐릭터는 그대로 돕니다.
 - **소프트 조직(항목 204, Phase D1-b)**: `SkinnedCharacter::soft_tissue`(빈 문자열 = 끔, `all` 또는 `face,biceps_l,biceps_r,belly` 쉼표 목록), `soft_activation`(수동 부위 근육 활성화 0~1, 이두는 팔꿈치 굽힘에서 자동), `soft_substeps`(기본 4). 부위는 처음 켤 때 빌드하고 URO 간격 1일 때만 돕니다. 끄면 비트 동일.
+- **재봉 의복(Phase I-1b)**: `SkinnedCharacter::garments`(빈 문자열 = 끔, 또는 장면 기준 `.garment.json` 경로의 쉼표 목록, 안쪽 옷부터 최대 4벌). 처음 보일 때 몸 메시 위에 봉제·드레이프하고(`load_ms`), 이후 포즈가 바뀌는 프레임마다 XPBD로 풀어 표시 메시를 `character_skinning` 패스로 올립니다. 켜면 URO 간격은 1로 고정됩니다. 0.05초를 넘는 스텝이나 순간 이동은 드레이프에서 다시 시작합니다. 재질은 의복 파일의 `material`. 파일이 잘못되면 옷만 빠지고 캐릭터는 그립니다(`skip_error`). 끄면 비트 동일.
 - MCP: `character.status`, `character.drive`(5절).
 
 ### 포렌식 (`ForensicScan`, `ForensicScannable`, `ForensicOverlay`, `ForensicHologram`, `ForensicTimeline`, `Destructible`, 항목 205, Phase D1-c)

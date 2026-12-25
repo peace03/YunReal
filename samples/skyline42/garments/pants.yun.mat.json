@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../schemas/yun.mat.schema.json",
+  "version": "1.0",
+  "shader": "pbr_deferred",
+  "double_sided": true,
+  "scalars": {
+    "metallic": 0.0,
+    "roughness": 1.0,
+    "detail_strength": 1.0
+  },
+  "vectors": {
+    "base_color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "detail_tiling": [
+      64.869,
+      64.869
+    ]
+  },
+  "textures": {
+    "albedo": {
+      "path": "pants_albedo.jpg",
+      "color_space": "srgb"
+    },
+    "normal": {
+      "path": "pants_normal.jpg",
+      "color_space": "linear"
+    },
+    "metallic_roughness": {
+      "path": "pants_orm.jpg",
+      "color_space": "linear"
+    },
+    "occlusion": {
+      "path": "pants_orm.jpg",
+      "color_space": "linear"
+    },
+    "detail_albedo": {
+      "path": "denim_weave_albedo.jpg",
+      "color_space": "srgb"
+    },
+    "detail_normal": {
+      "path": "denim_weave_normal.jpg",
+      "color_space": "linear"
+    }
+  }
+}

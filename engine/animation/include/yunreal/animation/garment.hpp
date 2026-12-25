@@ -74,13 +74,25 @@ struct GarmentCapsuleDesc {
     f32 radius_b = 0.05f;
 };
 
+/// Phase I-1b: body surface a sewn garment collides with (character bind space).
+struct GarmentBodyMesh {
+    std::vector<Vec3> positions;
+    std::vector<std::array<u32, 4>> joints;
+    std::vector<Vec4> weights;
+    std::vector<u32> triangles;   ///< without the head
+    std::vector<u8> part;         ///< per vertex: 0 torso / legs, 1 arm. Cloth collides with the part it covers
+    std::vector<u8> arm_joint;    ///< per joint: upper arm and below
+};
+
 struct GarmentDesc {
     std::vector<GarmentLayerDesc> layers;
+    std::shared_ptr<const GarmentBodyMesh> body; ///< set: mesh layers collide with the skin (sewn solver)
     std::vector<GarmentCapsuleDesc> capsules;
     GarmentMaterial material;
     f32 reach_m = 0.25f;     ///< max displacement from the skinned position (pin 1)
     f32 thickness_m = 0.004f; ///< minimum outer - inner separation
     u32 xpbd_substeps = 8;      ///< XPBD: substeps per frame, one constraint iteration each
+    u32 xpbd_iterations = 1;    ///< sewn solver: link + contact sweeps per substep
     f32 xpbd_damping = 10.0f;   ///< XPBD: 1/s on the velocity relative to the skinned motion (tuned: 1.5 / 4 / 10)
     u32 threadfit_substeps = 4; ///< ThreadFit Cloth default
     u32 threadfit_passes = 8;   ///< ThreadFit adapter.make_panel default (link sweeps per substep)
@@ -128,29 +140,48 @@ struct GarmentStepStats {
 /// Sewing-pattern garment as written by pack:garment (`*.garment.json`; metres, Y up, +Z front).
 struct SewnPattern {
     std::string name;
+    std::string material;                       ///< .yun.mat.json (optional), relative to the scene
     std::vector<std::array<f32, 3>> positions;  ///< panels placed around the body
     std::vector<std::array<f32, 2>> pattern_uv; ///< flat panel coordinates (rest shape)
+    std::vector<std::array<f32, 2>> uvs;        ///< texture atlas coordinates (optional)
     std::vector<std::array<u32, 4>> quads;
     std::vector<std::array<u32, 2>> seams;      ///< vertex pairs sewn together
+    std::vector<f32> reach_m;                   ///< anchors: max distance from the draped skin point (0 = waist line: pinned,
+                                                ///< keeps its height while sewn on; -1 = free; optional)
 };
 
 struct SewnGarmentParams {
-    f32 free_pin = 0.6f;    ///< reach share of ordinary nodes (GarmentDesc::reach_m x pin)
-    f32 reach_m = 0.2f;
+    f32 reach_m = 0.3f;          ///< of ordinary (free) nodes
+    u32 sew_iterations = 600;    ///< panel placement -> body
+    f32 drape_seconds = 1.5f;    ///< gravity in the rest pose before anything moves
+};
+
+/// Smooth render mesh of one sewn layer: one Catmull-Clark refinement of the solver quads, with the
+/// pattern's UV seams kept. `point_*` is a sparse matrix from solver nodes to refined points.
+struct SewnDisplay {
+    std::vector<u32> point_first;           ///< points + 1 offsets into point_node / point_weight
+    std::vector<u32> point_node;
+    std::vector<f32> point_weight;
+    std::vector<u32> point_triangles;
+    std::vector<u32> point_of;              ///< render vertex -> refined point
+    std::vector<Vec2> uvs;                  ///< per render vertex
+    std::vector<u32> indices;
 };
 
 struct SewnGarment {
-    GarmentDesc desc;             ///< one mesh layer (seams welded) + body capsules
-    std::vector<u32> node_of;     ///< pattern vertex -> solver node
+    GarmentDesc desc;                            ///< one mesh layer per pattern (seams welded), innermost first
+    std::vector<std::vector<u32>> node_of;       ///< per layer: pattern vertex -> solver node
+    std::vector<SewnDisplay> display;            ///< per layer
 };
 
 [[nodiscard]] Result<SewnPattern> parse_sewn_pattern(std::string_view json);
 
-/// Welds the seams, links quad edges / diagonals / bends with flat-pattern rest lengths, pins the
-/// top opening (neckline / waistline) of each piece, skins nodes from the nearest body vertices and
-/// fits capsules to the body around the rig's bones.
+/// Welds the seams, links quad edges / diagonals / bends with flat-pattern rest lengths, sews the
+/// panels onto the rest-pose body surface, pins the top opening (neckline / waistline) of each piece,
+/// limits the anchors to their reach and lets everything drape under gravity. Patterns are worn over
+/// each other in order (the first one lies on the skin).
 [[nodiscard]] Result<SewnGarment> build_sewn_garment(const CharacterRig& rig, const SkinnedMeshData& body,
-                                                     const SewnPattern& pattern, const SewnGarmentParams& params = {});
+                                                     std::span<const SewnPattern> patterns, const SewnGarmentParams& params = {});
 
 class GarmentSolver {
 public:
@@ -167,9 +198,22 @@ public:
     /// Returns the number of links removed. Takes effect on the next step.
     virtual u32 cut(u32 layer, const Vec2& a, const Vec2& b) = 0;
     [[nodiscard]] virtual u32 link_count() const noexcept = 0;
+    /// Sewn solver: moves points of a layer's refined surface off the body and the inner layer at the last
+    /// step's pose. `hint` is a solver node next to each point. Character space; the grid solvers do nothing.
+    virtual void push_out(u32 layer, std::span<const u32> hint, std::span<Vec3> points) const {
+        (void)layer, (void)hint, (void)points;
+    }
 };
 
 [[nodiscard]] std::unique_ptr<GarmentSolver> make_xpbd_garment(const GarmentDesc& desc);
+/// Refined positions, normals and tangents (render vertices) of one sewn layer at the solver's last pose.
+struct SewnDisplayFrame {
+    std::vector<Vec3> points, point_normals; ///< refined points (seams closed)
+    std::vector<Vec3> positions, normals;    ///< per render vertex
+    std::vector<Vec4> tangents;
+};
+void update_sewn_display(const SewnDisplay& mesh, const GarmentSolver& solver, u32 layer, SewnDisplayFrame& out);
+
 [[nodiscard]] std::unique_ptr<GarmentSolver> make_threadfit_garment(const GarmentDesc& desc);
 
 /// LBS of the control grid (character space).

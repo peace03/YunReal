@@ -3,6 +3,7 @@
 // cable and the D1-b soft tissue solvers.
 
 #include "garment_internal.hpp"
+#include "garment_sewn_solver.hpp"
 
 #include <cmath>
 
@@ -291,6 +292,9 @@ private:
 
 } // namespace
 
-std::unique_ptr<GarmentSolver> make_xpbd_garment(const GarmentDesc& desc) { return std::make_unique<XpbdGarment>(desc); }
+std::unique_ptr<GarmentSolver> make_xpbd_garment(const GarmentDesc& desc) {
+    if (desc.body) return std::make_unique<SewnXpbdGarment>(desc);
+    return std::make_unique<XpbdGarment>(desc);
+}
 
 } // namespace yr::animation

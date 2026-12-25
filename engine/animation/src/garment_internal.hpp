@@ -15,6 +15,9 @@ namespace yr::animation::garment_detail {
 void nearest_weights(const SkinnedMeshData& body, std::span<const u8> use, const Vec3& p, std::map<u32, f32>& out);
 void top4(const std::map<u32, f32>& m, std::array<u32, 4>& joints, Vec4& weights);
 
+/// garment_sewn_display.cpp: refinement stencils of one welded layer.
+[[nodiscard]] SewnDisplay refine_sewn_layer(const SewnPattern& pattern, std::span<const u32> node_of, const GarmentLayerDesc& layer);
+
 enum class LinkFamily : u8 { Warp = 0, Weft = 1, Shear = 2, Bend = 3 };
 
 struct GridLink {

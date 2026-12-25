@@ -528,7 +528,7 @@
     },
     "garment": {
       "title": "Garment patterns - GarmentCode (sewing pattern JSON -> quad mesh -> XPBD cloth)",
-      "description": "Phase I-1. Offline authoring only: packs/garment/tools/garment_gen.py writes .garment.json (quads, UVs, seams) that build_sewn_garment loads into the XPBD solver. No model weights.",
+      "description": "Phase I-1 / I-1b. Offline authoring only: packs/garment/tools/garment_gen.py measures the character and writes .garment.json (quads, UVs, seams, anchors), fabric_bake.py its procedural PBR fabric. SkinnedCharacter.garments wears them in the engine. No model weights.",
       "status": "available",
       "local_only": true,
       "redistributable": false,
@@ -564,7 +564,7 @@
       },
       "auth": "none",
       "engine": {
-        "consumer": "packs/garment/tools/garment_gen.py (offline) -> engine/animation build_sewn_garment"
+        "consumer": "packs/garment/tools/garment_gen.py (offline) -> engine/animation build_sewn_garment, SkinnedCharacter.garments"
       },
       "x_post_setup": "packs/garment/tools/setup_env.py",
       "files": [

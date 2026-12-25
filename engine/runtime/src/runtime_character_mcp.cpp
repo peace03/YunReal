@@ -35,6 +35,12 @@ struct SoftRegion {
     u32 explosions = 0;
 };
 
+struct GarmentLayer { ///< Phase I-1b
+    std::string name;
+    u32 nodes = 0;
+    u32 triangles = 0;
+};
+
 struct Character {
     std::string entity;
     std::string state;
@@ -49,6 +55,9 @@ struct Character {
     f32 ik_error_m = 0.0f;
     bool soft_active = false;
     std::vector<SoftRegion> soft;
+    std::vector<GarmentLayer> garments;
+    f64 garment_ms = 0.0;     ///< solver step + display mesh of the last update
+    u32 garment_resets = 0;   ///< restarts from the drape (first frame, teleport, long step)
 };
 
 struct Status {
@@ -68,6 +77,7 @@ struct Status {
     f64 load_ms = 0.0;        ///< CPU: character GLB loads so far (not in animate_ms)
     std::array<u32, 3> lod_triangles{}; ///< mesh LOD0..2 of the first loaded character
     std::string rt_mode = "refit";
+    f64 garment_ms = 0.0;     ///< Phase I-1b: CPU ms of every garment step + display mesh, last frame
     f64 soft_ms = 0.0;        ///< Item 204: CPU ms of every soft tissue solver step, last frame
     u32 soft_dispatches = 0;  ///< GPU embedding dispatches of the last record
     u64 soft_vertices = 0;
@@ -89,6 +99,7 @@ struct DriveParams {
     std::optional<std::string> soft_tissue;
     std::optional<f32> soft_activation;
     std::optional<u32> soft_substeps;
+    std::optional<std::string> garments;
     std::optional<bool> soft_bench;     ///< all characters
 };
 
@@ -124,6 +135,7 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
         const render::CharacterSkinStats ss = cr.skinning.stats();
         st.skinned_this_frame = ss.dispatches_last_record;
         st.vertices_this_frame = ss.vertices_last_record;
+        st.garment_ms = cr.garment_ms;
         st.soft_ms = cr.soft_ms;
         st.soft_dispatches = ss.soft_dispatches_last_record;
         st.soft_vertices = ss.soft_vertices_last_record;
@@ -145,6 +157,17 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
                                .pelvis_drop_m = s.pelvis_drop_m,
                                .ik_error_m = s.ik_error_m,
                                .soft_active = inst.soft_active});
+            if (inst.garments) {
+                const auto& g = *inst.garments;
+                for (usize k = 0; k < g.layers.size(); ++k) {
+                    const auto& l = g.set->sewn.desc.layers[k];
+                    st.list.back().garments.push_back({.name = l.name,
+                                                       .nodes = static_cast<u32>(l.bind.size()),
+                                                       .triangles = static_cast<u32>(g.set->sewn.display[k].indices.size() / 3)});
+                }
+                st.list.back().garment_ms = g.update_ms;
+                st.list.back().garment_resets = g.resets;
+            }
             const auto asset_it = std::ranges::find_if(cr.assets, [&](const auto& kv) { return kv.second.asset->path == inst.key; });
             for (usize r = 0; r < inst.soft_regions.size() && asset_it != cr.assets.end(); ++r) {
                 const animation::SoftTissueMesh& m = asset_it->second.soft[inst.soft_regions[r]];
@@ -219,6 +242,7 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
         if (p.twist) c.twist = *p.twist;
         if (p.foot_ik) c.foot_ik = *p.foot_ik;
         if (p.soft_tissue) c.soft_tissue = *p.soft_tissue;
+        if (p.garments) c.garments = *p.garments;
         if (p.soft_activation) c.soft_activation = std::clamp(*p.soft_activation, 0.0f, 1.0f);
         if (p.soft_substeps) c.soft_substeps = std::clamp(*p.soft_substeps, 1u, 16u);
         ++changed;

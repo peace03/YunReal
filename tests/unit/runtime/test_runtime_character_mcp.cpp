@@ -79,6 +79,11 @@ TEST_CASE("MCP character.drive rejects NaN-like speeds and huge paths (item 207)
     c = walker(reg);
     CHECK(c.path.size() == 3u);
     CHECK(c.speed_mps == 2.0f);
+    CHECK(c.garments.empty()); // Phase I-1b: off unless asked for
+    REQUIRE(ok(rpc(reg, "character.drive", R"({"garments": "a.garment.json,b.garment.json"})")));
+    CHECK(walker(reg).garments == "a.garment.json,b.garment.json");
+    REQUIRE(ok(rpc(reg, "character.drive", R"({"garments": ""})")));
+    CHECK(walker(reg).garments.empty());
     std::error_code ec;
     fs::remove_all(dir, ec);
 }

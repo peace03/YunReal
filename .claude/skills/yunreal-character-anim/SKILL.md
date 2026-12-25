@@ -21,6 +21,12 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 - ozz 런타임 키 양자화 때문에 ozz 경로와 스칼라 경로 차이는 최대 약 0.6 mm다(1e-5 m 불가, E2 IMPOSSIBLE 1). 리플레이처럼 비트 일치가 필요하면 스칼라 경로(기본값)를 쓴다.
 - ThreadFit 의복은 킬(CPU p99 초과·출처 리스크). XPBD 의복이 기준(p50 0.49 ms)이지만 강풍에서 신장·층 역전이 남아 있다.
 
+## 재봉 의복(Phase I-1b)
+
+- 만들기: `pack:garment`의 `garment_gen.py`(캐릭터 GLB 실측 → 패턴) → `fabric_bake.py`(면 저지·데님 PBR). 사용법은 `packs/garment/README.md`.
+- 입히기: `SkinnedCharacter.garments` 또는 `character.drive {garments:"garments/pants.garment.json,garments/tshirt.garment.json"}`(안쪽 옷부터). 벗기기는 빈 문자열. 비용은 `character.status`의 `garment_ms`.
+- `sim.step`은 1스텝씩, 매번 프레임을 그린다. 0.05초를 넘겨 건너뛰면 천이 드레이프에서 다시 시작한다. 한계: `docs/experiments/phase_i1b/IMPOSSIBLE.md`.
+
 ## 얼굴·립싱크·컷신(F2-a)
 
 1. 얼굴 상태: `facial.status`(셰이프 수·적용 대상·업데이트 ms). 처음 `facial.*`를 부르기 전엔 런타임 상태가 없다(기본 꺼짐, 0픽셀). 첫 프레임 전이면 `render.profile_frame`을 한 번 돌린다.

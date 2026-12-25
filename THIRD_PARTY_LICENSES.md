@@ -3270,7 +3270,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## maria-korosteleva/GarmentCode (커밋 3b3c23cf) — MIT License (pack:garment, 로컬 전용)
 
-재봉 패턴 프로그램만 씁니다. Warp 포크·CGAL(GPL)·CairoSVG(LGPL)·libigl·SMPL 기반 몸 메시는 설치·다운로드하지 않습니다.
+`samples/skyline42/garments/*.garment.json`은 이 프로그램에 우리 캐릭터의 치수를 넣어 만든 패턴 데이터입니다(코드 미포함). 재봉 패턴 프로그램만 씁니다. Warp 포크·CGAL(GPL)·CairoSVG(LGPL)·libigl·SMPL 기반 몸 메시는 설치·다운로드하지 않습니다.
 
 ## microsoft/TRELLIS (커밋 193e0502) · TRELLIS-image-large (리비전 25e0d31f) — MIT License (pack:mesh-gen, 로컬 전용)
 
@@ -3288,4 +3288,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## pack:autorig · pack:mesh-gen · pack:garment Python 환경 (모델 캐시의 venv, 저장소·배포물 미포함)
 
-버전은 각 `packs/<pack>/requirements.txt`에 고정합니다. torch 2.4.1(BSD-3, CUDA DLL은 NVIDIA EULA), spconv(Apache-2.0), torch_scatter(MIT), transformers(Apache-2.0), numpy·scipy(BSD-3), trimesh(MIT), xatlas(MIT), fast-simplification(MIT), svgpathtools·svgwrite(MIT), pywin32(PSF) 등. 전이 의존성 중 `certifi`(MPL-2.0)와 `tqdm`(MPL-2.0 AND MIT)은 허용 목록 밖의 파일 단위 카피레프트이며, 사용자 캐시에만 설치하고 재배포하지 않습니다.
+버전은 각 `packs/<pack>/requirements.txt`에 고정합니다. torch 2.4.1(BSD-3, CUDA DLL은 NVIDIA EULA), spconv(Apache-2.0), torch_scatter(MIT), transformers(Apache-2.0), numpy·scipy(BSD-3), trimesh(MIT), xatlas(MIT), fast-simplification(MIT), svgpathtools·svgwrite(MIT), pillow(MIT-CMU), pywin32(PSF) 등. 전이 의존성 중 `certifi`(MPL-2.0)와 `tqdm`(MPL-2.0 AND MIT)은 허용 목록 밖의 파일 단위 카피레프트이며, 사용자 캐시에만 설치하고 재배포하지 않습니다.

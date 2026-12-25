@@ -136,6 +136,7 @@ struct Instance {
     u32 mesh = 0;
     rhi::BufferHandle vertices, prev;
     std::vector<Mat4> pending;
+    std::vector<RestVertexGpu> deformed; ///< Phase I-1b: this frame's CPU vertices (empty: the mesh's rest)
     bool queued = false;
     u64 last_skinned_frame = ~0ull;
     // Item 204 soft tissue embedding (character_skinning_soft.cpp)

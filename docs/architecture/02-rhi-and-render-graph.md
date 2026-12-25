@@ -137,6 +137,7 @@
 - VAT: `PbrDeformData::vat_frames`가 있으면 G-버퍼·CSM이 `vs_vat`(바인딩 20 프레임, 21 인스턴스별 시각)로 그립니다. 두 프레임 보간, 법선 oct 디코드(`vat_common.slang`). PSO는 처음 쓸 때 만듭니다.
 - 메시 LOD: `asset::generate_mesh_lods`(meshoptimizer)로 같은 정점의 인덱스 범위 3개(26.7k/8.0k/2.7k 삼각형). URO 간격 1/2/4가 LOD 0/1/2이고, `PbrDeformData::shadow_range`로 CSM은 한 단계(군중은 가장) 낮은 LOD를 그립니다. RT는 LOD0.
 - 얼굴 모프(항목 225): `set_face_vertices`/`set_face_frame`을 부른 인스턴스만 `cs_skin` 뒤, `cs_soft_embed` 앞에 `cs_face_morph`(`shaders/skin/face_morph.slang`)를 돌립니다(모프 → 스키닝 → 소프트 델타). 모프 노멀로 바꾸고 탄젠트를 재직교화하며 정점별 음영 기록(AO·러프니스·주름·섀도 오프셋)을 씁니다. 그 기록이 있는 드로만 `gbuffer_face.slang`·`shadow_face.slang` 파이프라인(첫 사용 때 생성)을 씁니다.
+- 재봉 의복(Phase I-1b): `set_deformed_vertices`를 부른 인스턴스는 그 프레임만 `cs_skin`이 메시의 rest 버퍼 대신 링 버퍼로 올린 CPU 정점을 단위 팔레트로 읽습니다. 셰이더·패스 추가는 없고 모션 벡터·CSM·BLAS refit은 스킨 메시와 같습니다.
 - 소프트 조직(항목 204): 임베딩이 있는 인스턴스만 같은 `character_skinning` 패스 안에서 `cs_skin` 뒤에 `cs_soft_embed`(`shaders/skin/soft_embed.slang`) 1디스패치가 CPU XPBD 노드 오프셋(모델 공간)을 Wendland C2 Shepard 16노드 가중치로 임베드 정점 위치에 더합니다(`CharacterSkinning::set_soft_embedding`·`set_soft_offsets`). 노멀은 LBS 그대로. 임베딩이 없으면 디스패치·리소스가 없습니다. `NedoSolver`(`nedo_solver.slang`)는 킬된 비교 실험으로 벤치 시험 전용입니다.
 - RT: `BlasDesc::allow_update` + `ICommandList::update_bottom_level_as`(Vulkan `PerformUpdate`). `RtDrawItem::update`가 `Refit`이면 처음만 빌드하고 이후 refit, `Rebuild`는 매번 빌드(비교용), 스키닝을 건너뛴 URO 프레임은 `Static`. `RtGiStats::blas_builds`·`blas_refits`.
 

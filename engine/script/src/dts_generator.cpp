@@ -646,6 +646,7 @@ export interface SkinnedCharacter {
     soft_tissue?: string;
     soft_activation?: number;
     soft_substeps?: number;
+    garments?: string;
     /** Live: idle | walk | stop | reach */
     state?: string;
     waypoint?: number;

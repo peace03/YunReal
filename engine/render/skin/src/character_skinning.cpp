@@ -186,6 +186,34 @@ Result<void> CharacterSkinning::set_palette(u32 instance_id, std::span<const Mat
         }
     }
     inst.pending.assign(palette.begin(), palette.end());
+    inst.deformed.clear();
+    inst.queued = true;
+    return {};
+}
+
+Result<void> CharacterSkinning::set_deformed_vertices(u32 instance_id, std::span<const Vec3> positions,
+                                                      std::span<const Vec3> normals, std::span<const Vec4> tangents) {
+    Impl& s = *impl_;
+    if (instance_id >= s.instances.size() || !s.instances[instance_id].alive) {
+        return make_error(ErrorCode::InvalidArgument, "Unknown character skin instance.");
+    }
+    Instance& inst = s.instances[instance_id];
+    const Mesh& m = s.meshes[inst.mesh];
+    if (positions.size() != m.vertex_count || normals.size() != m.vertex_count || tangents.size() != m.vertex_count) {
+        return make_error(ErrorCode::InvalidArgument, "Deformed vertex counts must equal the mesh vertex count.");
+    }
+    const auto finite = [](const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); };
+    inst.deformed.resize(m.vertex_count);
+    for (usize i = 0; i < m.vertex_count; ++i) {
+        const Vec3 &p = positions[i], &n = normals[i];
+        const Vec4& t = tangents[i];
+        if (!finite(p) || !finite(n) || !finite(Vec3(t))) {
+            inst.deformed.clear();
+            return make_error(ErrorCode::InvalidArgument, "Deformed vertices are not finite.");
+        }
+        inst.deformed[i] = {{p.x, p.y, p.z, 1.0f}, {n.x, n.y, n.z, 0.0f}, {t.x, t.y, t.z, t.w}, {0, 0, 0, 0}, {1.0f, 0.0f, 0.0f, 0.0f}};
+    }
+    inst.pending.assign(m.joint_count, Mat4(1.0f));
     inst.queued = true;
     return {};
 }
@@ -212,7 +240,14 @@ Result<void> CharacterSkinning::record(rhi::IRhiCommandList& cmd) {
             bound = true;
         }
         cmd.set_uniform_buffer(0, 0, cb->buffer, cb->offset, cb->size);
-        cmd.set_storage_buffer(0, 1, m.rest);
+        if (inst.deformed.empty()) {
+            cmd.set_storage_buffer(0, 1, m.rest);
+        } else {
+            auto rest = s.palettes.upload(*s.device, bytes_of(std::span<const RestVertexGpu>(inst.deformed)));
+            if (!rest) return std::unexpected(rest.error());
+            cmd.set_storage_buffer(0, 1, rest->buffer, rest->offset, inst.deformed.size() * sizeof(RestVertexGpu));
+            inst.deformed.clear();
+        }
         cmd.set_storage_buffer(0, 2, pal->buffer, pal->offset, u64{m.joint_count} * sizeof(Mat4));
         cmd.set_storage_buffer(0, 3, inst.vertices);
         cmd.set_storage_buffer(0, 4, inst.prev);

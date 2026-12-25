@@ -140,6 +140,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     const f32 dt = cr.last_sim_time < 0.0f ? 0.0f : std::clamp(sim_time_seconds - cr.last_sim_time, 0.0f, 10.0f);
     cr.soft_ms = 0.0;
     cr.facial_ms = 0.0;
+    cr.garment_ms = 0.0;
     cr.last_sim_time = sim_time_seconds;
     ++cr.frame;
     cr.skipped = 0;
@@ -167,7 +168,10 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         }
         auto& inst = cr.instances[e.id()];
         if (!inst.anim || inst.key != (*a)->asset->path) {
-            if (inst.anim) cr.skinning.remove_instance(inst.skin);
+            if (inst.anim) {
+                cr.drop_garments(inst);
+                cr.skinning.remove_instance(inst.skin);
+            }
             auto s = cr.skinning.add_instance((*a)->mesh_id);
             if (!s) {
                 cr.instances.erase(e.id()); // its old skin (if any) is already removed
@@ -192,6 +196,9 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             mat.emissive_factor = c.emissive;
             if (!c.material.empty()) detail::apply_material_file(active_scene_dir, c.material, mat);
             const auto model_arr = to_arr(m);
+            if (inst.garments) {
+                cr.emit_garments(inst, active_scene_dir, model_arr, inst.has_prev ? inst.prev_model : model_arr, c.ray_traced, draws, rt);
+            }
             const auto& lod = (*a)->lod[CharacterRuntime::lod_level(interval)];
             render::PbrDrawItem d{.model_matrix = model_arr,
                                   .prev_model_matrix = inst.has_prev ? inst.prev_model : model_arr,
@@ -251,6 +258,12 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             if (auto r = cr.skinning.set_palette(inst.skin, cr.scrub_palette); !r) {
                 cr.skip(e.id(), r.error()); // item 207: this character only
                 return;
+            }
+            if (!c.garments.empty() || inst.garments) {
+                if (auto r = cr.update_garments(inst, c.garments, **a, active_scene_dir, 0.0f, scrub_model, cr.scrub_palette); !r) {
+                    cr.skip(e.id(), r.error());
+                    return;
+                }
             }
             inst.skinned = true;
             emit(scrub_model, 1u);
@@ -353,6 +366,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         in.lod = forced_lod(sequenced ? "full" : c.lod, animation::screen_height_px(asset.crig.desc().height_m, dist_cam, view.fov_y_rad,
                                                                view.viewport_height));
         in.lod.foot_ik = in.lod.foot_ik && c.foot_ik;
+        if (!c.garments.empty()) in.lod.interval = 1; // cloth needs every pose: a skipped frame would jump through it
         inst.lod_interval = in.lod.interval;
         inst.pending_dt += dt;
         inst.skinned = !inst.has_prev || ((cr.frame + mix(e.id())) % in.lod.interval) == 0u;
@@ -400,6 +414,11 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                     return;
                 }
             }
+            if (!c.garments.empty() || inst.garments) { // Phase I-1b, off by default
+                if (auto r = cr.update_garments(inst, c.garments, **a, active_scene_dir, step_dt, model, active_palette); !r) {
+                    cr.skip(e.id(), r.error()); // drawn without them: a bad garment file must not hide the character
+                }
+            }
             if (!inst.anim_graph && inst.anim->stats().state == animation::LocoState::Reach &&
                 inst.anim->stats().clip_time >= asset.rig.clips[static_cast<usize>(asset.clip_reach)].duration_sec) {
                 inst.reached = true;
@@ -419,6 +438,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     });
     for (auto it = cr.instances.begin(); it != cr.instances.end();) {
         if (it->second.seen != cr.frame) {
+            cr.drop_garments(it->second);
             cr.skinning.remove_instance(it->second.skin);
             it = cr.instances.erase(it);
         } else {

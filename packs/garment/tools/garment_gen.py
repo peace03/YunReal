@@ -16,17 +16,24 @@ import os
 import sys
 import tempfile
 import types
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import quad_mesh  # noqa: E402
-from body_measure import measure  # noqa: E402
+import numpy as np  # noqa: E402
+from body_measure import measure, read_character  # noqa: E402
 
+TEE = {"meta.upper.v": "Shirt", "sleeve.sleeveless.v": False, "sleeve.length.v": 0.45, "sleeve.end_width.v": 0.95, "sleeve.sleeve_angle.v": 40,
+       "shirt.width.v": 1.12, "shirt.length.v": 1.6, "sleeve.connecting_width.v": 0.35, "collar.width.v": 0.1, "collar.fc_depth.v": 0.4}
 PRESETS = {
-    "tshirt": {"meta.upper.v": "Shirt"},
-    "tshirt_skirt": {"meta.upper.v": "Shirt", "meta.bottom.v": "SkirtCircle", "meta.wb.v": "StraightWB"},
-    "skirt": {"meta.bottom.v": "PencilSkirt", "meta.wb.v": "StraightWB"},
-    "pants": {"meta.bottom.v": "Pants", "meta.wb.v": "StraightWB"},
+    "tshirt": TEE,
+    "tshirt_skirt": {**TEE, "shirt.length.v": 1.25, "meta.bottom.v": "SkirtCircle", "meta.wb.v": "FittedWB", "waistband.width.v": 0.15},
+    "skirt": {"meta.bottom.v": "PencilSkirt", "meta.wb.v": "FittedWB", "waistband.width.v": 0.15, "pencil-skirt.flare.v": 1.25},
+    "pants": {"meta.bottom.v": "Pants", "meta.wb.v": "FittedWB", "waistband.width.v": 0.15, "pants.length.v": 0.86, "pants.width.v": 1.05, "pants.flare.v": 0.7},
 }
+# Wearing ease (cm) added to the measured body: a pattern cut to the skin can only stretch when it moves.
+BOTTOM_EASE = {"waist": 2.0, "waist_back_width": 1.0, "hips": 3.0, "hip_back_width": 1.8, "leg_circ": 1.5, "crotch_hip_diff": 2.5}
+EASE = {"tshirt": {"shoulder_w": 4.0}, "tshirt_skirt": {"shoulder_w": 4.0, **BOTTOM_EASE, "waist": 6.0, "waist_back_width": 2.0}, "skirt": BOTTOM_EASE, "pants": BOTTOM_EASE}
 
 
 def default_src():
@@ -77,6 +84,65 @@ def generate_pattern(src, body_cm, design_name, overrides):
     return pattern.pattern, design
 
 
+def settle_on_body(mesh, body_cm, extra, joints):
+    """Adapts GarmentCode's placement (straight legs, axis at z = 0) to this character and marks the anchors.
+
+    Only the start of the engine's assembly step moves; the flat pattern (rest lengths) stays. Adds
+    `reach_m` per vertex: how far a vertex may leave the skin point it was draped on (0 = follows it
+    and keeps its height during sewing, -1 = free): the waistband and the shoulder seams carry the garment."""
+    p = np.array(mesh["positions"])
+    crotch, waist = extra["crotch_height"] / 100, extra["waist_height"] / 100
+    leg = np.array([joints[n] for n in ("foot_l", "calf_l", "thigh_l")])
+    side = np.sign(p[:, 0])
+    below = p[:, 1] < crotch
+    x_at = lambda y: np.interp(y, leg[:, 1], leg[:, 0])
+    p[:, 0] += np.where(below, side * (x_at(p[:, 1]) - x_at(crotch)), 0.0)
+    ys = np.array([leg[0, 1], leg[1, 1], leg[2, 1], waist, joints["upperarm_l"][1]])
+    zs = np.array([leg[0, 2], leg[1, 2], leg[2, 2], extra["centre_z"] / 100, joints["upperarm_l"][2]])
+    p[:, 2] += np.interp(p[:, 1], ys, zs)
+    mesh["positions"] = p.tolist()
+    reach = np.full(len(p), -1.0)
+    panel_of = np.zeros(len(p), int)
+    for k, r in enumerate(mesh["panels"]):
+        panel_of[r["first_vertex"]: r["first_vertex"] + r["vertex_count"]] = k
+    names = [r["name"] for r in mesh["panels"]]
+    is_torso = np.array(["torso" in n for n in names])
+    is_band = np.array([n.startswith("wb") for n in names])
+    band = is_band[panel_of]
+    reach[band] = 0.012
+    if band.any():
+        # The waist line is the band's upper edge: open, or sewn to a bodice. It lies level at the real
+        # waist, whatever the curve of the flat band, and keeps that height while the panels are sewn on.
+        sewn = {i for pair in mesh["seams"] for i in pair}
+        if is_torso.any():
+            top = sorted({i if band[i] else j for i, j in mesh["seams"] if band[i] != band[j]
+                          and is_torso[panel_of[j if band[i] else i]]})
+        else:
+            uses = Counter(frozenset((q[k], q[(k + 1) % 4])) for q in mesh["quads"] for k in range(4) if band[q[0]])
+            top = sorted({v for e, n in uses.items() if n == 1 and not e <= sewn for v in e})
+        flat = np.array(mesh["pattern_uv"])
+        for i in np.nonzero(band)[0]:
+            own = [t for t in top if panel_of[t] == panel_of[i]]
+            p[i, 1] = waist - np.linalg.norm(flat[own] - flat[i], axis=1).min()
+        mesh["positions"] = p.tolist()
+        reach[top] = 0.0
+    armpit = (body_cm["height"] - body_cm["head_l"] - body_cm["armscye_depth"]) / 100
+    seam = [i for i, j in mesh["seams"] if is_torso[panel_of[i]] and is_torso[panel_of[j]]
+            and names[panel_of[i]][-8:] != names[panel_of[j]][-8:]
+            and min(p[i, 1], p[j, 1]) > armpit and abs(p[i, 0]) > 0.01]
+    if seam:  # a 4 cm band around the shoulder seam, looser with the distance
+        flat = np.array(mesh["pattern_uv"])
+        both = set(seam) | {j for i, j in mesh["seams"] if i in set(seam)}
+        for i in np.nonzero(is_torso[panel_of])[0]:
+            own = [s for s in both if panel_of[s] == panel_of[i]]
+            d = np.linalg.norm(flat[own] - flat[i], axis=1).min() if own else 1.0
+            if d < 0.04:
+                # The seam's outer end rides on the deltoid, which moves under the cloth when the arm swings.
+                outer = np.clip((abs(p[i, 0]) - 0.08) / 0.1, 0.0, 1.0)
+                reach[i] = 0.008 + 0.4 * d + 0.025 * outer
+    mesh["reach_m"] = reach.round(4).tolist()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="pack:garment (offline authoring)")
     ap.add_argument("--character", help="conditioned character .glb (measured)")
@@ -84,6 +150,7 @@ def main(argv=None):
     ap.add_argument("--design", default="tshirt_skirt", choices=sorted(PRESETS))
     ap.add_argument("--set", action="append", default=[], metavar="path=value", help="design parameter override")
     ap.add_argument("--edge-cm", type=float, default=2.5, help="target quad edge (cm)")
+    ap.add_argument("--material", default="", help=".yun.mat.json written into the garment (relative to the scene)")
     ap.add_argument("--src", default=None, help="GarmentCode checkout (default: model cache)")
     ap.add_argument("--out", required=True, help="output .garment.json (also writes .obj and .pattern.json)")
     a = ap.parse_args(argv)
@@ -95,18 +162,26 @@ def main(argv=None):
     else:
         if not a.character:
             ap.error("--character or --pattern is required")
-        body = measure(a.character)
+        body, extra = measure(a.character)
         overrides = {k: json.loads(v) if v[:1] in "-0123456789tfn[\"" else v
                      for k, v in (s.split("=", 1) for s in a.set)}
-        spec, _ = generate_pattern(a.src or default_src(), body, a.design, overrides)
+        cut = {k: v + EASE[a.design].get(k, 0.0) for k, v in body.items()}
+        spec, _ = generate_pattern(a.src or default_src(), cut, a.design, overrides)
     mesh = quad_mesh.mesh_pattern(spec, a.edge_cm)
     mesh["name"] = a.design
+    if body:
+        _, _, _, names, joints, _, _ = read_character(a.character)
+        settle_on_body(mesh, body, extra, dict(zip(names, joints)))
+    if a.material:
+        mesh["material"] = a.material
     mesh["body_cm"] = body or {}
+    for k, digits in (("positions", 5), ("pattern_uv", 5), ("uvs", 6)):
+        mesh[k] = np.round(mesh[k], digits).tolist()
     out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     stem = out[: -len(".garment.json")] if out.endswith(".garment.json") else os.path.splitext(out)[0]
     with open(out, "w", encoding="utf-8") as f:
-        json.dump(mesh, f)
+        json.dump(mesh, f, separators=(",", ":"))
     quad_mesh.write_obj(stem + ".obj", mesh, a.design)
     with open(stem + ".pattern.json", "w", encoding="utf-8") as f:
         json.dump({"pattern": spec}, f, indent=1, default=float)
