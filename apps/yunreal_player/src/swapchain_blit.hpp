@@ -45,11 +45,13 @@ public:
     [[nodiscard]] bool filter_active() const noexcept { return filter_.has_value(); }
     [[nodiscard]] rhi::Format target_format() const noexcept { return format_; }
 
-    /// Where this frame's blit and HUD go: `backbuffer`, or the internal target while filtering.
+    /// Where this frame's blit and HUD go: `backbuffer`, or the internal target while filtering or when
+    /// `intermediate` asks for one (UI effects read the image back, a swapchain image may not allow it).
     [[nodiscard]] Result<rhi::TextureHandle> frame_target(rhi::IRhiDevice& device,
                                                           rhi::TextureHandle backbuffer,
                                                           u32 width,
-                                                          u32 height);
+                                                          u32 height,
+                                                          bool intermediate = false);
 
     [[nodiscard]] Result<void> blit(rhi::IRhiDevice& device,
                                     rhi::TextureHandle src_texture,
@@ -58,7 +60,7 @@ public:
                                     u32 height) const;
 
     /// Filter on: draws the internal target through the color matrix onto `backbuffer`.
-    /// Filter off: no-op.
+    /// Filter off: plain copy of an `intermediate` target, else no-op.
     [[nodiscard]] Result<void> resolve(rhi::IRhiDevice& device, rhi::TextureHandle backbuffer, u32 width, u32 height);
 
 private:

@@ -5,6 +5,7 @@ add_library(yr_ecs STATIC
     src/weather.cpp
     src/grass_biome.cpp
     src/lens_droplets.cpp
+    src/surface_fx.cpp
 )
 add_library(yr::ecs ALIAS yr_ecs)
 

@@ -116,6 +116,8 @@ Result<void> EngineRuntime::capture_screenshot(u32 width,
         if (auto r = overlay(*self.device, target, width, height); !r) {
             return r;
         }
+    } else if (auto r = draw_ui_layer(target, false, [] { return Result<void>{}; }); !r) { // Phase I-4 distortion.layer = all
+        return r;
     }
     auto pixels = self.device->readback_texture(target);
     if (!pixels) {

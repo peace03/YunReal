@@ -592,6 +592,32 @@ struct PbrPipeline::Impl {
     [[nodiscard]] Result<rhi::PipelineHandle> bind_face_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
                                                                const PbrDrawItem& draw);
     void destroy_face(rhi::IRhiDevice& device);
+    /// Phase I-4 object effects (pbr_surface_fx.cpp): each pipeline is compiled by its first draw.
+    enum class FxVariant : u32 { Base, Extended, PixelDepth, Skinned, Face, Shadow, Transparent, Count };
+    struct FxPipeline {
+        rhi::PipelineHandle pso{};
+        std::optional<Error> error;
+    };
+    struct FxState {
+        bool attempted = false;
+        std::optional<Error> error;
+        std::shared_ptr<asset::IShaderCompiler> compiler;
+        std::filesystem::path shader_dir;
+        std::vector<rhi::ShaderHandle> shaders;
+        std::array<FxPipeline, static_cast<usize>(FxVariant::Count)> pipelines{};
+        rhi::TextureHandle no_fluid{}; ///< bound where a draw has no fluid layer
+    } fx{};
+    [[nodiscard]] Result<void> ensure_fx(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<rhi::PipelineHandle> fx_pipeline(rhi::IRhiDevice& device, FxVariant variant);
+    [[nodiscard]] Result<void> bind_fx(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd, const PbrSurfaceFx& data);
+    /// Pipeline of a draw with material.fx, its extra bindings set (invalid handle: the ordinary one).
+    [[nodiscard]] Result<rhi::PipelineHandle> bind_fx_gbuffer(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
+                                                              const PbrDrawItem& draw, bool pixel_depth);
+    [[nodiscard]] Result<rhi::PipelineHandle> bind_fx_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
+                                                             const PbrDrawItem& draw);
+    [[nodiscard]] Result<rhi::PipelineHandle> bind_fx_transparent(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
+                                                                  const PbrDrawItem& draw);
+    void destroy_fx(rhi::IRhiDevice& device);
     [[nodiscard]] Result<void> init_terrain(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                             const std::filesystem::path& shader_dir);
     void destroy_terrain(rhi::IRhiDevice& device);

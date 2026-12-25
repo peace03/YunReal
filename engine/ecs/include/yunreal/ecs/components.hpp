@@ -1,6 +1,7 @@
 #pragma once
 
 #include "yunreal/core/types.hpp"
+#include "yunreal/ecs/surface_fx.hpp"
 
 #include <array>
 #include <cmath>

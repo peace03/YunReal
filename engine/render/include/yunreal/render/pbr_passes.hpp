@@ -5,6 +5,7 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/render/render_graph.hpp"
+#include "yunreal/render/surface_fx.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <array>
@@ -307,6 +308,9 @@ struct PbrMaterialData {
     std::array<f32, 3> interior_light_color{1.0f, 0.72f, 0.45f};
     f32 interior_curtains = 0.0f;
     f32 interior_brightness = 0.6f;
+    /// Phase I-4 dissolve / fluid / cloak / see-through (surface_fx.hpp); null = the ordinary
+    /// pipelines. Shared by every part of one entity, so batching compares the pointer.
+    std::shared_ptr<const PbrSurfaceFx> fx;
 
     [[nodiscard]] bool needs_surface_ext() const noexcept {
         return terrain_blend_height_m > 0.0f ||

@@ -138,6 +138,17 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                         masked = false;
                     }
                 }
+                if (draw.material.fx) { // Phase I-4: the caster is cut by the same mask
+                    auto fx_pso = impl_->bind_fx_shadow(device, cmd_list, draw);
+                    if (!fx_pso) {
+                        cmd_list.end_render_pass();
+                        return std::unexpected(fx_pso.error());
+                    }
+                    if (fx_pso->is_valid()) {
+                        pso = *fx_pso;
+                        masked = true; // the mask texture and sampler are part of its bindings
+                    }
+                }
                 if (!(pso == bound_pso)) {
                     cmd_list.set_pipeline(pso);
                     bound_pso = pso;
@@ -365,6 +376,15 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 return std::unexpected(deform_pso.error());
             }
             if (deform_pso->is_valid()) pso = *deform_pso;
+        }
+        if (draw.material.fx && has_emissive_target) { // Phase I-4 dissolve / fluid layer
+            auto fx_pso = impl_->bind_fx_gbuffer(device, cmd_list, draw,
+                                                 draw.material.pixel_depth_offset && draw_const.surface1[0] > 0.0f);
+            if (!fx_pso) {
+                cmd_list.end_render_pass();
+                return std::unexpected(fx_pso.error());
+            }
+            if (fx_pso->is_valid()) pso = *fx_pso;
         }
         if (pso != bound_pso) {
             cmd_list.set_pipeline(pso);

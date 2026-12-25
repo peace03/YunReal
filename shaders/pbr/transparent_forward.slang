@@ -184,8 +184,12 @@ VertexOutput vs_main(VertexInput input, uint instance_id : SV_InstanceID) {
     return output;
 }
 
+#ifdef YR_TRANSPARENT_AS_FUNCTION // transparent_fx.slang calls it; Slang crashes on calls to an entry point
+float4 shade_transparent(VertexOutput input) {
+#else
 [shader("fragment")]
 float4 fs_main(VertexOutput input) : SV_Target0 {
+#endif
     float2 screen_uv = input.position.xy * inv_resolution;
     float opaque_depth = g_depth_tex.SampleLevel(g_point_clamp_sampler, screen_uv, 0.0f);
     float3 V = normalize(camera_pos_near.xyz - input.world_pos);

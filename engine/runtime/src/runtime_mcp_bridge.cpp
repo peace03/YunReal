@@ -566,6 +566,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     register_prefab_edit_tools(*mcp_registry, runtime); // Phase G2-a
     register_anim_graph_tools(*mcp_registry);           // Phase G3-a
     register_flow_ui_tools(*mcp_registry, runtime);
+    register_fx_tools(*mcp_registry, runtime); // Phase I-4
 }
 
 } // namespace yr::runtime

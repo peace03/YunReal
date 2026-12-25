@@ -160,10 +160,24 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     cmd_list.set_sampler(0, 13, impl_->linear_clamp_sampler);
     cmd_list.set_sampler(0, 14, impl_->point_clamp_sampler);
 
+    rhi::PipelineHandle bound_pso = impl_->transparent_pso;
     for (usize i = 0; i < sorted.size(); ++i) {
         const PbrDrawItem& draw = sorted[i];
         if (instances->count[i] == 0u) {
             continue;
+        }
+        rhi::PipelineHandle pso = impl_->transparent_pso;
+        if (draw.material.fx) { // Phase I-4 shield / cloak / see-through
+            auto fx_pso = impl_->bind_fx_transparent(device, cmd_list, draw);
+            if (!fx_pso) {
+                cmd_list.end_render_pass();
+                return std::unexpected(fx_pso.error());
+            }
+            pso = *fx_pso;
+        }
+        if (!(pso == bound_pso)) {
+            cmd_list.set_pipeline(pso);
+            bound_pso = pso;
         }
         const PbrMaterialData& mat = draw.material;
         const bool has_normal = mat.normal_tex.is_valid();

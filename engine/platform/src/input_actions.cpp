@@ -369,6 +369,16 @@ void InputActionSystem::handle_event(const Event& ev) {
     }
 }
 
+f32 InputActionSystem::hold_progress(std::string_view name) const {
+    const Found f = find(name);
+    if (f.def == nullptr || f.def->kind != ActionKind::Button || f.def->trigger != Trigger::Hold) return 0.0f;
+    const auto it = triggers_.find(*f.context + "/" + f.def->name);
+    if (it == triggers_.end()) return 0.0f;
+    if (it->second.held_fired) return 1.0f;
+    const f32 limit = f.def->trigger_s > 0.0f ? f.def->trigger_s : 0.5f;
+    return std::clamp(it->second.held_s / limit, 0.0f, 1.0f);
+}
+
 void InputActionSystem::advance_triggers() {
     const f32 dt = settings.step_dt;
     const auto visit = [&](const std::string& context, usize layer) {

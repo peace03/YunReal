@@ -8,6 +8,7 @@
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
 #include "yunreal/ecs/lens_droplets.hpp"
+#include "yunreal/ecs/surface_fx.hpp"
 #include "yunreal/ecs/weather.hpp"
 #include "yunreal/render/diegetic_screen.hpp"
 #include "yunreal/render/foliage.hpp"
@@ -251,6 +252,14 @@ struct LensRuntimeState {
     f32 cover = 0.0f;  ///< last probe: share of the upward rays that hit something
     f32 indoor = 0.0f; ///< smoothed cover
     u32 probe_steps = 0;
+};
+
+/// Phase I-4: what an enabled SurfaceFx adds to one entity's draws (runtime_fx.cpp).
+struct SurfaceFxDraw {
+    std::shared_ptr<const render::PbrSurfaceFx> surface;     ///< on the object's own material
+    std::shared_ptr<const render::PbrSurfaceFx> cloak;       ///< extra transparent draw: stealth refraction
+    std::shared_ptr<const render::PbrSurfaceFx> see_through; ///< extra transparent draw: hidden silhouette
+    bool hidden = false; ///< fully dissolved: skip the object
 };
 
 struct EngineRuntime::Impl {
@@ -563,6 +572,36 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> lens_status_json(std::string note);
     [[nodiscard]] Result<std::string> camera_lens_json(std::string_view params);
     [[nodiscard]] Result<std::string> camera_splash_json(std::string_view params);
+    // Phase I-4 shader effects (runtime_fx.cpp, runtime_fx_mcp.cpp). Null until an effect is used.
+    struct FxRuntime;
+    struct FxRuntimeDeleter {
+        void operator()(FxRuntime* p) const noexcept;
+    };
+    std::unique_ptr<FxRuntime, FxRuntimeDeleter> fx_rt;
+    [[nodiscard]] FxRuntime& ensure_fx();
+    void advance_fx(f32 sim_dt, f32 real_dt);
+    [[nodiscard]] std::optional<ecs::ScreenFx> screen_fx();
+    /// Freezes the image shown last as the cover of a transition.
+    [[nodiscard]] Result<void> fx_snapshot(bool may_render = true);
+    [[nodiscard]] Result<void> start_fx_transition(const ecs::FxTransition& look, std::string source, bool may_render = true);
+    void follow_scene_transition(const std::optional<ecs::ScreenFx>& settings);
+    [[nodiscard]] world_stream::TransitionStatus scene_transition_status() const;
+    /// Before the draws: this frame's screen passes. `wait` blocks for fluid bakes (captures).
+    [[nodiscard]] Result<void> begin_fx_frame(const Mat4& view_proj, f32 proj_y, f32 near_plane, f32 far_plane, bool wait);
+    [[nodiscard]] Result<void> register_fx_pass(render::RenderGraph& graph);
+    /// SurfaceFx of an entity as material data; `local_box` = its geometry in entity space.
+    [[nodiscard]] SurfaceFxDraw surface_fx_for(flecs::entity e, const Mat4& entity_world, const std::array<f32, 6>& local_box,
+                                               const Vec3& camera, bool wait);
+    bool fx_wait = false; ///< this frame is a capture / profile: fluid bakes finish first
+    void release_fx();
+    [[nodiscard]] Result<std::string> surface_fx_json(flecs::entity e, std::string name, std::string note);
+    [[nodiscard]] Result<std::string> surface_fx_set_json(std::string_view params);
+    [[nodiscard]] Result<std::string> surface_fx_get_json(std::string_view params);
+    [[nodiscard]] Result<std::string> screen_fx_json(std::string note);
+    [[nodiscard]] Result<std::string> screen_fx_set_json(std::string_view params);
+    [[nodiscard]] Result<std::string> screen_fx_shockwave_json(std::string_view params);
+    [[nodiscard]] Result<std::string> screen_fx_transition_json(std::string_view params);
+    void register_fx_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
     /// Phase H-b grass biomes (runtime_grass_mcp.cpp): grass.set / grass.get.
     [[nodiscard]] flecs::entity rendered_terrain_entity();
     [[nodiscard]] Result<std::string> grass_set_json(std::string_view params);

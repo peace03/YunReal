@@ -53,6 +53,8 @@ struct SceneComponents {
     std::optional<LocalFogVolume> local_fog_volume;
     std::optional<VfxEffect> vfx_effect;
     std::optional<LightShaft> light_shaft;
+    std::optional<SurfaceFx> surface_fx;
+    std::optional<ScreenFx> screen_fx;
     std::optional<Weather> weather;
     std::optional<Interactable> interactable;
     std::optional<Interactor> interactor;
@@ -174,6 +176,8 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "LocalFogVolume", &T::local_fog_volume,
         "VfxEffect", &T::vfx_effect,
         "LightShaft", &T::light_shaft,
+        "SurfaceFx", &T::surface_fx,
+        "ScreenFx", &T::screen_fx,
         "Weather", &T::weather,
         "Interactable", &T::interactable,
         "Interactor", &T::interactor,

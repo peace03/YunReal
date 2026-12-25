@@ -643,6 +643,148 @@
             "visible": { "type": "boolean", "default": true }
           }
         },
+        "SurfaceFx": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Phase I-4 effects of one object, all off by default: dissolve / reveal (progress 0 intact .. 1 gone, glowing edge, stealth cloak, cutaway), engine fluid simulation as a material layer, see-through silhouette.",
+          "properties": {
+            "dissolve": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "progress": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+                "mask": { "type": "string", "enum": ["noise", "fluid", "sweep", "radial", "cutaway"], "default": "noise", "description": "noise | fluid (the density of `SurfaceFx.fluid`) | sweep (along `direction`) | radial (from `origin`) | cutaway (hole between the camera and `target`, so walls stop hiding it)" },
+                "space": { "type": "string", "enum": ["object", "world", "uv"], "default": "object", "description": "object | world | uv: where noise and shapes live" },
+                "noise_scale_m": { "type": "number", "minimum": 0.001, "maximum": 100, "default": 0.25, "description": "noise feature size (m; UV units with space = uv)" },
+                "noise_amount": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.35, "description": "0-1 noise share of sweep / radial / cutaway" },
+                "direction": { "type": "array", "items": {"type": "number", "minimum": -1000, "maximum": 1000}, "minItems": 3, "maxItems": 3, "default": [0, 1, 0], "description": "sweep: this side goes last" },
+                "origin": { "type": "array", "items": {"type": "number", "minimum": -100000, "maximum": 100000}, "minItems": 3, "maxItems": 3, "default": [0, 0, 0], "description": "radial: centre in `space`" },
+                "invert": { "type": "boolean", "default": false, "description": "sweep / radial start from the other end" },
+                "target": { "type": "string", "default": "", "description": "cutaway: entity id to keep visible" },
+                "radius_m": { "type": "number", "minimum": 0.01, "maximum": 100, "default": 1.2, "description": "cutaway: hole radius at progress 1" },
+                "edge_width": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.08, "description": "glowing band, share of the mask range" },
+                "edge_color": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100}, "minItems": 3, "maxItems": 3, "default": [1, 0.25, 0.03] },
+                "edge_intensity": { "type": "number", "minimum": 0, "maximum": 1000, "default": 6, "description": "HDR emissive of the band (feeds bloom)" },
+                "stealth": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "0-1: the dissolved part stays as a refracting cloak" },
+                "stealth_refraction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.35, "description": "0-1 how far the cloak bends the background" },
+                "cut_shadow": { "type": "boolean", "default": true, "description": "the shadow dissolves with the object" },
+                "seed": { "type": "integer", "minimum": 0, "default": 0 }
+              }
+            },
+            "fluid": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "source": { "type": "string", "enum": ["ink", "smoke", "fire"], "default": "ink", "description": "ink (tiles) | smoke | fire (one upright plume)" },
+                "viscosity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.1, "description": "0 thin and curly .. 1 syrup; a change bakes another texture" },
+                "speed": { "type": "number", "minimum": 0, "maximum": 10, "default": 1, "description": "playback rate; 0 freezes" },
+                "resolution": { "type": "integer", "enum": [32, 64, 128, 256], "default": 128, "description": "texels per side of a frame: 32 | 64 | 128 | 256" },
+                "seed": { "type": "integer", "minimum": 0, "default": 0 },
+                "color_a": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100}, "minItems": 3, "maxItems": 3, "default": [0.15, 0.75, 1], "description": "linear colour where the fluid is bright" },
+                "color_b": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100}, "minItems": 3, "maxItems": 3, "default": [0.02, 0.08, 0.35], "description": "... and where it is dark" },
+                "intensity": { "type": "number", "minimum": 0, "maximum": 1000, "default": 2, "description": "HDR emissive multiplier (0 = lit albedo only)" },
+                "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 1, "description": "0-1 cover over the base material" },
+                "tiling": { "type": "array", "items": {"type": "number", "minimum": 0.001, "maximum": 1000}, "minItems": 2, "maxItems": 2, "default": [1, 1], "description": "repeats per UV unit (per metre with object / world)" },
+                "scroll": { "type": "array", "items": {"type": "number", "minimum": -10, "maximum": 10}, "minItems": 2, "maxItems": 2, "default": [0, 0], "description": "UV per second" },
+                "space": { "type": "string", "enum": ["uv", "object", "world"], "default": "uv", "description": "uv | object | world (triplanar)" },
+                "fresnel": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "0-1: fade the face-on part (shield rim)" }
+              }
+            },
+            "see_through": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "color": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100}, "minItems": 3, "maxItems": 3, "default": [0.25, 0.8, 1] },
+                "intensity": { "type": "number", "minimum": 0, "maximum": 1000, "default": 1.5 },
+                "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.6 },
+                "radius": { "type": "number", "minimum": 0, "maximum": 4, "default": 0, "description": "screen-height share of a round window around `center`; 0 = whole screen" },
+                "center": { "type": "array", "items": {"type": "number", "minimum": -1, "maximum": 2}, "minItems": 2, "maxItems": 2, "default": [0.5, 0.5], "description": "screen UV" }
+              }
+            }
+          }
+        },
+        "ScreenFx": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Phase I-4 screen effects (first entity with it wins), all off by default: layer reveal (3D image or frontend UI), refraction, fluid backdrop under the UI, look of scene / mode transitions.",
+          "properties": {
+            "reveal": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "progress": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+                "layer": { "type": "string", "enum": ["scene", "ui"], "default": "scene", "description": "scene (3D image) | ui (the frontend UI over the image)" },
+                "mask": { "type": "string", "enum": ["noise", "fluid", "sweep", "radial"], "default": "noise", "description": "noise | fluid | sweep | radial" },
+                "cover": { "type": "string", "enum": ["color", "snapshot", "fluid", "scan"], "default": "color", "description": "What hides the layer: color | snapshot (the image frozen by screen_fx.snapshot or a transition) | fluid | scan (depth / normal hologram). The ui layer is always uncovered onto the image below it." },
+                "cover_color": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 3, "maxItems": 3, "default": [0, 0, 0] },
+                "noise_scale": { "type": "number", "minimum": 0.001, "maximum": 4, "default": 0.12, "description": "feature size, share of the screen height" },
+                "noise_amount": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.25, "description": "0-1 noise share of sweep / radial" },
+                "angle_deg": { "type": "number", "minimum": -360, "maximum": 360, "default": 0, "description": "sweep direction: 0 = left to right, 90 = top to bottom" },
+                "center": { "type": "array", "items": {"type": "number", "minimum": -1, "maximum": 2}, "minItems": 2, "maxItems": 2, "default": [0.5, 0.5], "description": "radial centre (screen UV)" },
+                "invert": { "type": "boolean", "default": false },
+                "edge_width": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.05 },
+                "edge_color": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100}, "minItems": 3, "maxItems": 3, "default": [0.3, 0.85, 1] },
+                "edge_intensity": { "type": "number", "minimum": 0, "maximum": 100, "default": 1.5 },
+                "seed": { "type": "integer", "minimum": 0, "default": 0 }
+              }
+            },
+            "distortion": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "kind": { "type": "string", "enum": ["heat", "underwater", "glass"], "default": "heat", "description": "heat | underwater | glass" },
+                "layer": { "type": "string", "enum": ["scene", "all"], "default": "scene", "description": "scene | all (the frontend UI too)" },
+                "strength": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5, "description": "0-1" },
+                "scale": { "type": "number", "minimum": 0.05, "maximum": 20, "default": 1, "description": "pattern size multiplier" },
+                "speed": { "type": "number", "minimum": 0, "maximum": 10, "default": 1 },
+                "dispersion": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "0-1 colour fringes" },
+                "rect": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4, "default": [0, 0, 1, 1], "description": "screen UV x0, y0, x1, y1" },
+                "softness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.1, "description": "fade at the rect border (UV); screen borders never fade" },
+                "tint": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 3, "maxItems": 3, "default": [0.35, 0.75, 0.85] },
+                "tint_amount": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "0-1" }
+              }
+            },
+            "backdrop": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "source": { "type": "string", "enum": ["ink", "smoke", "fire"], "default": "ink" },
+                "viscosity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.3 },
+                "speed": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.5 },
+                "resolution": { "type": "integer", "enum": [32, 64, 128, 256], "default": 128 },
+                "seed": { "type": "integer", "minimum": 0, "default": 0 },
+                "color_a": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 3, "maxItems": 3, "default": [0.1, 0.45, 0.7] },
+                "color_b": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 3, "maxItems": 3, "default": [0.02, 0.04, 0.12] },
+                "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+                "tiling": { "type": "number", "minimum": 0.05, "maximum": 50, "default": 1, "description": "repeats per screen height" },
+                "rect": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4, "default": [0, 0, 1, 1] },
+                "softness": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 }
+              }
+            },
+            "transition": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "duration_s": { "type": "number", "minimum": 0.05, "maximum": 30, "default": 1.2 },
+                "mask": { "type": "string", "enum": ["noise", "fluid", "sweep", "radial"], "default": "radial", "description": "as RevealFx.mask" },
+                "refraction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.6, "description": "0-1 lens distortion, strongest half way" },
+                "noise_amount": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.25 },
+                "edge_width": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.06 },
+                "edge_color": { "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 100}, "minItems": 3, "maxItems": 3, "default": [0.25, 0.6, 1] },
+                "edge_intensity": { "type": "number", "minimum": 0, "maximum": 100, "default": 0.9 },
+                "center": { "type": "array", "items": {"type": "number", "minimum": -1, "maximum": 2}, "minItems": 2, "maxItems": 2, "default": [0.5, 0.5] },
+                "hold_action": { "type": "string", "default": "", "description": "Input action with the Hold trigger (yr.define trigger = \"Hold\"): the image charges up while it is held and a shockwave fires when the hold completes. Empty = none." }
+              }
+            }
+          }
+        },
         "Interactable": {
           "type": "object",
           "additionalProperties": false,

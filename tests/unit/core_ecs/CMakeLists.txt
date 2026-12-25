@@ -7,6 +7,7 @@ add_executable(yr_core_ecs_tests
     test_postprocess_g08.cpp
     test_weather.cpp
     test_grass_biome_lens.cpp # Phase H-b
+    test_surface_fx.cpp       # Phase I-4
     test_fixed_step.cpp
     test_scene_delta.cpp
     test_noise.cpp

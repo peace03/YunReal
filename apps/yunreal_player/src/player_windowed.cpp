@@ -249,7 +249,7 @@ void present_frame(rhi::IRhiDevice& device,
         yr::log_warn("Swapchain acquire failed: " + bb_res.error().message);
         return;
     }
-    auto target = blitter.frame_target(device, *bb_res, fb_w, fb_h);
+    auto target = blitter.frame_target(device, *bb_res, fb_w, fb_h, runtime.ui_fx_active());
     if (!target) {
         yr::log_warn("Color filter target unavailable: " + target.error().message);
         blitter.set_color_filter(std::nullopt);
@@ -268,13 +268,19 @@ void present_frame(rhi::IRhiDevice& device,
                           : !info.hovered.empty()  ? Icon::Open
                                                    : Icon::Dot);
     }
-    if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
-        yr::log_warn("HUD render failed: " + r.error().message);
-    }
-    if (frontend != nullptr) {
-        if (auto r = frontend->render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
-            yr::log_warn("Frontend UI render failed: " + r.error().message);
+    const auto draw_ui = [&]() -> Result<void> {
+        if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
+            yr::log_warn("HUD render failed: " + r.error().message);
         }
+        if (frontend != nullptr) {
+            if (auto r = frontend->render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
+                yr::log_warn("Frontend UI render failed: " + r.error().message);
+            }
+        }
+        return {};
+    };
+    if (auto r = runtime.draw_ui_layer(*target, true, draw_ui); !r) { // Phase I-4 (off = draw_ui only)
+        yr::log_warn("UI effects failed: " + r.error().message);
     }
     if (edit_overlay != nullptr && edit_overlay->is_enabled()) {
         const runtime::CameraView cv = runtime.camera_view();
@@ -532,6 +538,9 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         if (steps > 0u) {
             const runtime::InteractionInput hands = input.take_interaction_input(); // consumed even while blocked
             runtime.set_interaction_input(runtime.sequence_blocks_input() ? runtime::InteractionInput{} : hands, steps);
+        }
+        if (const std::string hold = runtime.fx_hold_action(); !hold.empty()) { // Phase I-4 charge effect
+            runtime.set_fx_hold(host.input.hold_progress(hold));
         }
         for (u32 s = 0; s < steps; ++s) {
             if (driver) driver->tick(opts.fixed_dt);

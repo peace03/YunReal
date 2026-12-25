@@ -222,6 +222,159 @@ export interface LocalFogVolume {
     wind_mps?: [number, number, number];
     visible?: boolean;
 }
+/** Phase I-4 effects of one object, all off by default: dissolve / reveal (progress 0 intact .. 1 gone, glowing edge, stealth cloak, cutaway), engine fluid simulation as a material layer, see-through silhouette. */
+export interface SurfaceFx {
+    dissolve?: {
+        enabled?: boolean;
+        progress?: number;
+        /** noise | fluid (the density of `SurfaceFx.fluid`) | sweep (along `direction`) | radial (from `origin`) | cutaway (hole between the camera and `target`, so walls stop hiding it) */
+        mask?: "noise" | "fluid" | "sweep" | "radial" | "cutaway";
+        /** object | world | uv: where noise and shapes live */
+        space?: "object" | "world" | "uv";
+        /** noise feature size (m; UV units with space = uv) */
+        noise_scale_m?: number;
+        /** 0-1 noise share of sweep / radial / cutaway */
+        noise_amount?: number;
+        /** sweep: this side goes last */
+        direction?: [number, number, number];
+        /** radial: centre in `space` */
+        origin?: [number, number, number];
+        /** sweep / radial start from the other end */
+        invert?: boolean;
+        /** cutaway: entity id to keep visible */
+        target?: string;
+        /** cutaway: hole radius at progress 1 */
+        radius_m?: number;
+        /** glowing band, share of the mask range */
+        edge_width?: number;
+        edge_color?: [number, number, number];
+        /** HDR emissive of the band (feeds bloom) */
+        edge_intensity?: number;
+        /** 0-1: the dissolved part stays as a refracting cloak */
+        stealth?: number;
+        /** 0-1 how far the cloak bends the background */
+        stealth_refraction?: number;
+        /** the shadow dissolves with the object */
+        cut_shadow?: boolean;
+        seed?: number;
+    };
+    fluid?: {
+        enabled?: boolean;
+        /** ink (tiles) | smoke | fire (one upright plume) */
+        source?: "ink" | "smoke" | "fire";
+        /** 0 thin and curly .. 1 syrup; a change bakes another texture */
+        viscosity?: number;
+        /** playback rate; 0 freezes */
+        speed?: number;
+        /** texels per side of a frame: 32 | 64 | 128 | 256 */
+        resolution?: number;
+        seed?: number;
+        /** linear colour where the fluid is bright */
+        color_a?: [number, number, number];
+        /** ... and where it is dark */
+        color_b?: [number, number, number];
+        /** HDR emissive multiplier (0 = lit albedo only) */
+        intensity?: number;
+        /** 0-1 cover over the base material */
+        opacity?: number;
+        /** repeats per UV unit (per metre with object / world) */
+        tiling?: [number, number];
+        /** UV per second */
+        scroll?: [number, number];
+        /** uv | object | world (triplanar) */
+        space?: "uv" | "object" | "world";
+        /** 0-1: fade the face-on part (shield rim) */
+        fresnel?: number;
+    };
+    see_through?: {
+        enabled?: boolean;
+        color?: [number, number, number];
+        intensity?: number;
+        opacity?: number;
+        /** screen-height share of a round window around `center`; 0 = whole screen */
+        radius?: number;
+        /** screen UV */
+        center?: [number, number];
+    };
+}
+/** Phase I-4 screen effects (first entity with it wins), all off by default: layer reveal (3D image or frontend UI), refraction, fluid backdrop under the UI, look of scene / mode transitions. */
+export interface ScreenFx {
+    reveal?: {
+        enabled?: boolean;
+        progress?: number;
+        /** scene (3D image) | ui (the frontend UI over the image) */
+        layer?: "scene" | "ui";
+        /** noise | fluid | sweep | radial */
+        mask?: "noise" | "fluid" | "sweep" | "radial";
+        /** What hides the layer: color | snapshot (the image frozen by screen_fx.snapshot or a transition) | fluid | scan (depth / normal hologram). The ui layer is always uncovered onto the image below it. */
+        cover?: "color" | "snapshot" | "fluid" | "scan";
+        cover_color?: [number, number, number];
+        /** feature size, share of the screen height */
+        noise_scale?: number;
+        /** 0-1 noise share of sweep / radial */
+        noise_amount?: number;
+        /** sweep direction: 0 = left to right, 90 = top to bottom */
+        angle_deg?: number;
+        /** radial centre (screen UV) */
+        center?: [number, number];
+        invert?: boolean;
+        edge_width?: number;
+        edge_color?: [number, number, number];
+        edge_intensity?: number;
+        seed?: number;
+    };
+    distortion?: {
+        enabled?: boolean;
+        /** heat | underwater | glass */
+        kind?: "heat" | "underwater" | "glass";
+        /** scene | all (the frontend UI too) */
+        layer?: "scene" | "all";
+        /** 0-1 */
+        strength?: number;
+        /** pattern size multiplier */
+        scale?: number;
+        speed?: number;
+        /** 0-1 colour fringes */
+        dispersion?: number;
+        /** screen UV x0, y0, x1, y1 */
+        rect?: [number, number, number, number];
+        /** fade at the rect border (UV); screen borders never fade */
+        softness?: number;
+        tint?: [number, number, number];
+        /** 0-1 */
+        tint_amount?: number;
+    };
+    backdrop?: {
+        enabled?: boolean;
+        source?: "ink" | "smoke" | "fire";
+        viscosity?: number;
+        speed?: number;
+        resolution?: number;
+        seed?: number;
+        color_a?: [number, number, number];
+        color_b?: [number, number, number];
+        opacity?: number;
+        /** repeats per screen height */
+        tiling?: number;
+        rect?: [number, number, number, number];
+        softness?: number;
+    };
+    transition?: {
+        enabled?: boolean;
+        duration_s?: number;
+        /** as RevealFx.mask */
+        mask?: "noise" | "fluid" | "sweep" | "radial";
+        /** 0-1 lens distortion, strongest half way */
+        refraction?: number;
+        noise_amount?: number;
+        edge_width?: number;
+        edge_color?: [number, number, number];
+        edge_intensity?: number;
+        center?: [number, number];
+        /** Input action with the Hold trigger (yr.define trigger = "Hold"): the image charges up while it is held and a shockwave fires when the hold completes. Empty = none. */
+        hold_action?: string;
+    };
+}
 /** Item 176 light shaft card: sun beam inside the entity's unit box, light along local -Y. */
 export interface LightShaft {
     color?: [number, number, number];

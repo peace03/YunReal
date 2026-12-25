@@ -244,11 +244,13 @@ void PadDriver::capture_pending(PlayerHudOverlay& hud, u32 live_height) {
     std::filesystem::create_directories(path.parent_path(), ec);
     auto overlay = [&](rhi::IRhiDevice& device, rhi::TextureHandle target, u32 w, u32 h) -> Result<void> {
         hud.set_camera(runtime_.camera_view());
-        if (auto r = hud.render(device, target, rhi::Format::RGBA8_UNORM, w, h,
-                                static_cast<f32>(h) / static_cast<f32>(live_height)); !r) {
-            return r;
-        }
-        return host_.draw_ui ? host_.draw_ui(device, target, w, h) : Result<void>{};
+        return runtime_.draw_ui_layer(target, true, [&]() -> Result<void> { // Phase I-4: as present_frame does
+            if (auto r = hud.render(device, target, rhi::Format::RGBA8_UNORM, w, h,
+                                    static_cast<f32>(h) / static_cast<f32>(live_height)); !r) {
+                return r;
+            }
+            return host_.draw_ui ? host_.draw_ui(device, target, w, h) : Result<void>{};
+        });
     };
     if (auto r = runtime_.capture_screenshot(1920, 1080, path, overlay); !r) {
         log_warn("virtual-pad shot failed: " + r.error().message);

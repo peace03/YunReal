@@ -241,6 +241,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     impl_->destroy_atmosphere(device);
     impl_->destroy_deform(device);
     impl_->destroy_face(device);
+    impl_->destroy_fx(device);
     impl_->destroy_decals(device);
     impl_->destroy_light_shafts(device);
     impl_->destroy_water(device);

@@ -47,6 +47,21 @@ namespace {
     return {lo.x, lo.y, lo.z, hi.x, hi.y, hi.z};
 }
 
+/// Box of every mesh instance of a model in entity space (sweep / radial masks of Phase I-4).
+[[nodiscard]] std::array<f32, 6> model_bounds(const CachedGpuModel& model) noexcept {
+    std::array<f32, 6> box{1e30f, 1e30f, 1e30f, -1e30f, -1e30f, -1e30f};
+    for (const CachedModelInstance& inst : model.instances) {
+        Mat4 node(1.0f);
+        std::memcpy(&node, inst.world.data(), sizeof(node));
+        const auto b = transform_bounds(model.meshes[inst.mesh_index].local_bounds, node);
+        for (usize a = 0; a < 3; ++a) {
+            box[a] = (std::min)(box[a], b[a]);
+            box[a + 3] = (std::max)(box[a + 3], b[a + 3]);
+        }
+    }
+    return box;
+}
+
 /// Merges placements that share geometry range and material into one instanced PbrDrawItem, so
 /// glTF nodes and entities reusing a mesh cost one draw call per (primitive, material).
 /// `bounds` (World Partition streamed entities only, else nullopt) makes a draw cullable while
@@ -467,6 +482,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             memo.emplace(path.native(), handle);
             return handle;
         });
+    // Phase I-4 screen effects of this frame, and whether fluid bakes must finish first.
+    fx_wait = exact_timings;
+    if (auto r = begin_fx_frame(vp_unjittered, proj_unjittered[1][1], cam_cfg.near_plane, cam_cfg.far_plane, fx_wait); !r) {
+        return std::unexpected(r.error());
+    }
     // Item 205: forensic timeline keyframe / scrub pose for this render (no-op without forensic
     // components); scrub overrides are restored when the frame leaves this function.
     begin_forensics_frame();
@@ -500,6 +520,25 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // A1: only World Partition streamed entities (cells, HLOD proxies) are culled per pass, so
         // scenes without streaming record exactly the draws they did before.
         const bool streamed = config.cull_streamed_draws && e.has<ecs::StreamedCell>();
+        SurfaceFxDraw fx; // Phase I-4: empty without an enabled SurfaceFx
+        if (e.has<ecs::SurfaceFx>()) {
+            fx = surface_fx_for(e, entity_world, model_bounds(*model), cam_pos, fx_wait);
+            mat.fx = fx.surface;
+        }
+        // The object itself (unless fully dissolved) and its cloak / see-through draws.
+        const auto add_draw = [&](const CachedGpuMesh& m, const asset::LodRange& range, const render::PbrMaterialData& material,
+                                  const std::array<f32, 16>& model_m, const std::array<f32, 16>& prev_m,
+                                  const std::optional<std::array<f32, 6>>& cull) {
+            if (!fx.hidden) batcher.add(m.vb, m.ib, range.first_index, range.index_count, material, model_m, prev_m, cull);
+            for (const auto& extra : {fx.cloak, fx.see_through}) {
+                if (!extra) continue;
+                render::PbrMaterialData overlay = material;
+                overlay.transparent = true;
+                overlay.alpha_cutoff = 0.0f;
+                overlay.fx = extra;
+                batcher.add(m.vb, m.ib, range.first_index, range.index_count, overlay, model_m, prev_m, cull);
+            }
+        };
 
         u32 part_keys_matched = 0; // ECR-G15: bit per part_materials entry that named a part
         for (usize inst_i = 0; inst_i < model->instances.size(); ++inst_i) {
@@ -552,8 +591,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                     cached->lods.empty()
                         ? asset::LodRange{.index_count = static_cast<u32>(cached->cpu_mesh.indices.size())}
                         : cached->lods.front()[lod];
-                batcher.add(cached->vb, cached->ib, range.first_index, range.index_count, mat, model_arr,
-                            prev_arr, bounds);
+                add_draw(*cached, range, mat, model_arr, prev_arr, bounds);
             }
             // glTF primitives: one batch each per material. A .yun.mat.json on the
             // MeshRenderer still overrides the factors it specifies.
@@ -579,10 +617,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                     }
                 }
                 part_mat.highlight = highlight;
-                batcher.add(cached->vb, cached->ib, range.first_index, range.index_count, part_mat,
-                            model_arr, prev_arr, bounds);
+                part_mat.fx = fx.surface;
+                add_draw(*cached, range, part_mat, model_arr, prev_arr, bounds);
             }
 #ifdef YR_RUNTIME_HAS_PHASE3
+            if (fx.hidden) continue; // gone for reflections and GI too
             if (rt_gi_initialized) {
                 rt_draws.push_back(render::RtDrawItem{
                     .vertex_buffer = cached->vb,
@@ -955,6 +994,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // Item 205 scan / hologram / overlay passes on final_ldr after tone mapping (none = no pass).
         if (auto r = register_forensic_passes(render_graph, camera); !r) return std::unexpected(r.error());
     }
+    if (auto r = register_fx_pass(render_graph); !r) return std::unexpected(r.error()); // Phase I-4 (off = no pass)
     if (auto r = render_graph.mark_output("final_ldr"); !r) {
         return std::unexpected(r.error());
     }

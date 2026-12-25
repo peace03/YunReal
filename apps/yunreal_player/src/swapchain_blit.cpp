@@ -301,8 +301,9 @@ void SwapchainBlitter::release_target(rhi::IRhiDevice& device) {
 Result<rhi::TextureHandle> SwapchainBlitter::frame_target(rhi::IRhiDevice& device,
                                                           rhi::TextureHandle backbuffer,
                                                           u32 width,
-                                                          u32 height) {
-    if (!filter_ || !filter_pso_.is_valid()) {
+                                                          u32 height,
+                                                          bool intermediate) {
+    if ((!filter_ || !filter_pso_.is_valid()) && !intermediate) {
         release_target(device); // filter off costs nothing, not even memory
         return backbuffer;
     }
@@ -326,8 +327,11 @@ Result<rhi::TextureHandle> SwapchainBlitter::frame_target(rhi::IRhiDevice& devic
 }
 
 Result<void> SwapchainBlitter::resolve(rhi::IRhiDevice& device, rhi::TextureHandle backbuffer, u32 width, u32 height) {
-    if (!filter_ || !target_.is_valid() || !filter_pso_.is_valid()) {
+    if (!target_.is_valid()) {
         return {};
+    }
+    if (!filter_ || !filter_pso_.is_valid()) {
+        return blit(device, target_, backbuffer, width, height);
     }
     if (ubo_dirty_) {
         std::array<f32, 12> rows{};

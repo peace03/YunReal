@@ -120,6 +120,9 @@ public:
     [[nodiscard]] bool action_pressed(std::string_view name) const;
     [[nodiscard]] f32 action_axis(std::string_view name) const;
     [[nodiscard]] Vec2 action_axis2(std::string_view name) const;
+    /// 0..1 fill of a Hold-triggered button (Phase I-4 charge effects): 1 from the step it completes until
+    /// it is released; 0 for other triggers.
+    [[nodiscard]] f32 hold_progress(std::string_view name) const;
     [[nodiscard]] InputDevice last_device() const noexcept { return last_device_; }
     [[nodiscard]] std::vector<std::string> bindings_of(std::string_view name) const;
 

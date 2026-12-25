@@ -1,0 +1,23 @@
+# QA run of fx_play.luau through the real window path (swapchain, UI layer, hold action).
+#   --scene samples/fx/fx_showcase.yun.scene.json --play samples/fx/fx_play.luau --virtual-pad <copy with %OUT% replaced>
+wait 1
+key 1
+key 3
+wait 0.5
+shot %OUT%/i4_play_1_dissolve.png
+press a
+wait 0.9
+shot %OUT%/i4_play_2_hold.png
+wait 0.6
+release a
+wait 0.2
+shot %OUT%/i4_play_3_transition.png
+wait 1.5
+key f
+key 6
+wait 0.2
+shot %OUT%/i4_play_4_hud_dissolve.png
+key 4
+wait 1
+log done
+quit

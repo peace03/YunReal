@@ -48,6 +48,21 @@ std::unique_ptr<script::LuauSystem> make_system(script::LuauHost host = {}, scri
 
 } // namespace
 
+TEST_CASE("Luau: yr.hold reads the fill of a Hold action", "[luau]") { // Phase I-4
+    ecs::World world;
+    platform::InputActionSystem input;
+    input.settings.step_dt = 0.25f;
+    auto sys = make_system({.input = &input});
+    REQUIRE(sys->load(R"(return {
+        init = function(state, yr) yr.define("movement", { {name = "r", bindings = {"key:r"}, trigger = "Hold", trigger_s = 1} }) end,
+        update = function(yr, batch, state) state.hold = yr.hold("r") end })", "hold").has_value());
+    input.handle_event({.type = platform::EventType::KeyDown, .key_name = "r"});
+    input.end_step();
+    input.end_step();
+    REQUIRE(sys->update(world, 0.25f).has_value());
+    CHECK(*sys->state_json() == R"({"hold":0.5})");
+}
+
 TEST_CASE("Luau: SoA batch writes back to ECS; hot swap keeps state", "[luau]") {
     ecs::World world;
     world.raw().entity("a").set<ecs::Transform>({});

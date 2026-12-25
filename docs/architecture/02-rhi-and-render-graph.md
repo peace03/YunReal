@@ -122,6 +122,14 @@
 - **시선 디버그 뷰**: `PostProcessVolume.debug_view`가 0이 아니면 AgX 톤맵 끝(`gaze_debug_view`, `TonemapConstants.debug_view`)에서 표시 색을 L* 흑백(1)·채도 히트맵(2)·L* 5단 존(3)으로 바꿉니다. 0이면 분기만 지나므로 출력이 비트 동일합니다.
 - **렌즈 물방울 (Phase H-b, 기본 꺼짐)**: `PostProcessVolume.lens_droplets_enabled`이고 렌즈에 물·먼지가 있는 프레임에만 `tonemap_agx` 패스 안에서 반해상도 컴퓨트 1회(`PostFx_LensDroplets`, RGBA16F: xy 굴절 UV 오프셋, z 물 마스크, w 하이라이트(+)/먼지(−))를 돌리고, 톤맵은 `YR_LENS_DROPLETS` 변형으로 배경을 굴절·흐림·하이라이트합니다. 꺼져 있으면 파이프라인·텍스처를 만들지 않고 기존 톤맵 셰이더를 그대로 씁니다(0픽셀).
 
+### 범용 셰이더 효과 (Phase I-4, 기본 꺼짐)
+
+- **표면 효과** (`PbrMaterialData.fx` → `PbrSurfaceFx`, `pbr_surface_fx.cpp`): 값이 있는 드로우만 별도 파이프라인(`gbuffer_fx`·`shadow_fx`·`transparent_fx.slang`)을 씁니다. 첫 사용 때 만들고, 기존 셰이더 진입점의 토큰은 그대로입니다. 디졸브는 G-Buffer와 그림자에서 `discard`하고 테두리는 발광에 더합니다. 스텔스 망토와 가려진 실루엣은 같은 메시를 투명 패스에 한 번 더 그립니다.
+- **화면 효과** (`ScreenFxPass`, `shaders/postfx/screen_fx.slang`): RDG 끝에서 `final_ldr`을 복사해 읽고 삼각형 하나로 다시 씁니다. 활성 효과가 없으면 패스 자체를 등록하지 않습니다. 순서는 굴절(링·아지랑이·물속·유리·홀드·전환 렌즈) → 유체 배경 → 리빌입니다.
+- **UI 레이어**: `EngineRuntime::draw_ui_layer(target, has_ui, draw_ui)`가 UI를 그리기 전 화면을 복사해 두고, 그린 뒤 `reveal.layer = "ui"`와 `distortion.layer = "all"`을 적용합니다. 스왑체인 이미지는 읽지 못할 수 있어 창 모드 플레이어는 그 프레임만 중간 타깃을 거칩니다.
+- **유체 텍스처** (`FluidTextureCache`): VFX 플립북과 같은 CPU Stable Fluids 해석기(`fluid_sim.hpp`)를 작업자 스레드에서 64프레임으로 한 번 굽습니다. RGBA8 배열(색 혼합, 밀도, 움직임 벡터)과 밉이라 GPU 비용은 샘플링뿐입니다. 최대 8장이고 오래 안 쓴 것부터 버립니다.
+- Slang은 진입점 함수를 다른 진입점에서 부르면 컴파일러가 접근 위반으로 죽습니다. `transparent_forward.slang`의 `YR_TRANSPARENT_AS_FUNCTION` 분기가 그 우회입니다.
+
 ## 11. 캐릭터 GPU 스키닝·VAT·BLAS refit (항목 202)
 
 - `yr_render_skin` `CharacterSkinning`: 컴퓨트 `shaders/skin/character_skin.slang`(`cs_skin`, 64 스레드)이 팔레트로 4본 LBS를 계산해 인스턴스별 `asset::Vertex` 배치 정점 버퍼(정점 + 스토리지 + 가속 구조 입력)에 위치·법선·탄젠트를 직접 쓰고, 덮어쓰기 전 위치를 직전 위치 버퍼에 남깁니다. 그래서 기존 CSM·G-버퍼가 그대로 읽고, G-버퍼 전용 VS(`gbuffer_deform.slang` `vs_skinned`)가 직전 위치로 변형 모션 벡터를 냅니다. 팔레트·상수는 에포크 링, 버퍼 해제는 9 에포크 뒤.

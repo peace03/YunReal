@@ -640,6 +640,7 @@ f32 EngineRuntime::time_scale() const noexcept {
 
 Result<void> EngineRuntime::Impl::run_paused_step(f32 unscaled_dt) {
     adapt_time_seconds += unscaled_dt;
+    advance_fx(0.0f, unscaled_dt); // Phase I-4: menus and transitions keep moving
     tick_coro(unscaled_dt, 0.0f); // item 221: frame waits advance, game-time waits hold
     sequencer_paused_step(unscaled_dt);
 #ifdef YR_RUNTIME_HAS_SCRIPT
@@ -784,6 +785,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 
         impl_->advance_weather(fixed_dt);
         impl_->advance_lens(fixed_dt); // Phase H-b (no-op while off)
+        impl_->advance_fx(fixed_dt, fixed_dt / scale); // Phase I-4 (no-op before the first effect)
         impl_->tick_sequencer(fixed_dt); // item 239 (no-op without TriggerVolume and before sequence.*)
         impl_->tick_coro(fixed_dt / scale, scale); // item 221 (no-op until the first coro.* call)
         impl_->world.step(fixed_dt);

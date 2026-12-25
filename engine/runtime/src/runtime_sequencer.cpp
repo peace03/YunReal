@@ -18,7 +18,8 @@ namespace {
 constexpr std::array kEventTools{"scene.patch",      "character.drive",  "narrative.act", "narrative.hint",
                                  "forensics.scan",   "forensics.break",  "camera.director", "facial.play",
                                  "facial.set",       "weather.set",      "voxel.edit",    "ai.noise",
-                                 "interact.input",   "trigger.teleport", "camera.splash",  "camera.lens"};
+                                 "interact.input",   "trigger.teleport", "camera.splash",  "camera.lens",
+                                 "surface_fx.set",   "screen_fx.set",    "screen_fx.shockwave", "screen_fx.transition"};
 
 [[nodiscard]] Result<std::string> read_file(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);

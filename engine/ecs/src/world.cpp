@@ -211,6 +211,10 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LightShaft>("yr.LightShaft")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<SurfaceFx>("yr.SurfaceFx")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ScreenFx>("yr.ScreenFx")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<StreamedCell>("yr.StreamedCell");
 
     world_.component<RigidBody>("yr.RigidBody")
@@ -386,6 +390,8 @@ template Result<std::string> World::json_schema_for<Decal>();
 template Result<std::string> World::json_schema_for<LocalFogVolume>();
 template Result<std::string> World::json_schema_for<VfxEffect>();
 template Result<std::string> World::json_schema_for<LightShaft>();
+template Result<std::string> World::json_schema_for<SurfaceFx>();
+template Result<std::string> World::json_schema_for<ScreenFx>();
 template Result<std::string> World::json_schema_for<Weather>();
 template Result<std::string> World::json_schema_for<Interactable>();
 template Result<std::string> World::json_schema_for<Interactor>();

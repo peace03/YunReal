@@ -208,10 +208,24 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 if (!d.deform.face_history) d.deform.prev_positions = v.history_positions;
                 d.deform.shadow_range = lod;
             }
-            draws.push_back(std::move(d));
+            // Phase I-4: bounds of a standing person; other proportions only shift the sweep's ends.
+            const SurfaceFxDraw fx = !e.has<ecs::SurfaceFx>()
+                                         ? SurfaceFxDraw{}
+                                         : surface_fx_for(e, m, {-0.55f, 0.0f, -0.4f, 0.55f, 1.9f, 0.4f}, view.camera, fx_wait);
+            d.material.fx = fx.surface;
+            for (const auto& extra : {fx.cloak, fx.see_through}) {
+                if (!extra) continue;
+                render::PbrDrawItem overlay = d;
+                overlay.deform = {}; // the transparent pass reads the skinned vertices as they are
+                overlay.material.transparent = true;
+                overlay.material.alpha_cutoff = 0.0f;
+                overlay.material.fx = extra;
+                draws.push_back(std::move(overlay));
+            }
+            if (!fx.hidden) draws.push_back(std::move(d));
             inst.prev_model = model_arr;
             inst.has_prev = true;
-            if (rt && c.ray_traced && cr.rt_mode != "off") {
+            if (rt && c.ray_traced && cr.rt_mode != "off" && !fx.hidden) {
                 rt->push_back(render::RtDrawItem{
                     .vertex_buffer = v.vertex_buffer,
                     .index_buffer = v.index_buffer,

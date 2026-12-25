@@ -367,17 +367,24 @@ TEST_CASE("Input triggers: tap, hold, double tap, chord", "[input_actions][conte
     in.end_step();
     CHECK_FALSE(in.action_pressed("tap")); // held too long
 
+    CHECK(in.hold_progress("hold") == 0.0f);
     in.handle_event(key("h", true));
     steps(2);
     CHECK_FALSE(in.action("hold"));
+    CHECK(in.hold_progress("hold") > 0.5f); // Phase I-4
+    CHECK(in.hold_progress("hold") < 0.8f);
+    CHECK(in.hold_progress("tap") == 0.0f);
+    CHECK(in.hold_progress("nothing") == 0.0f);
     in.end_step();
     CHECK(in.action_pressed("hold"));
+    CHECK(in.hold_progress("hold") == 1.0f);
     in.end_step();
     CHECK_FALSE(in.action_pressed("hold")); // fires once
     CHECK(in.action("hold"));               // and stays on until released
     in.handle_event(key("h", false));
     in.end_step();
     CHECK_FALSE(in.action("hold"));
+    CHECK(in.hold_progress("hold") == 0.0f);
 
     tap("g");
     in.end_step();

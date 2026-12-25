@@ -453,8 +453,10 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
             const std::filesystem::path dst = detail::path_from_utf8(p->path);
             auto cap = runtime.capture_screenshot(
                 w, h, dst,
-                [this](rhi::IRhiDevice& dev, rhi::TextureHandle target, u32 cw, u32 ch) -> Result<void> {
-                    return flow_ui_rt->ui->render(dev, target, rhi::Format::RGBA8_UNORM, cw, ch);
+                [this, &runtime](rhi::IRhiDevice& dev, rhi::TextureHandle target, u32 cw, u32 ch) -> Result<void> {
+                    return runtime.draw_ui_layer(target, true, [&] {
+                        return flow_ui_rt->ui->render(dev, target, rhi::Format::RGBA8_UNORM, cw, ch);
+                    });
                 });
             if (!cap) return std::unexpected(cap.error());
             CaptureResp resp{

@@ -29,6 +29,14 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `grass.get` | 없음 | `exists`, `entity`, `field`(라이브 `GrassField`), `presets`(이름·설명), 마지막 프레임의 `near_blades`·`far_blades`·`dropped` |
 | `camera.lens` | optional `enabled`, `amount`, `size`, `refraction`, `blur`, `highlight`, `trickle`, `evaporation_s`, `clear` | Phase H-b 렌즈 물방울의 스위치·룩·상태(`wet`·`splash`·`dust`·`indoor`·`exposure`). 매개변수가 없으면 읽기만 합니다. `PostProcessVolume`이 없으면 기본값으로 하나 만듭니다 |
 | `camera.splash` | `kind`(`water`/`dust`), `intensity`(0~1), `uv`(왼쪽 위 0,0), optional `enable` | Phase H-b 이벤트: 렌즈에 물보라·먼지를 뿌립니다. 렌즈 물방울이 꺼져 있으면 아무것도 보이지 않고 `note`로 알립니다. 시퀀스 이벤트 트랙에서도 쓸 수 있습니다 |
+| `fx.presets` | 없음 | Phase I-4 셰이더 효과 프리셋 목록(이름, 대상 `surface`/`screen`, 용도, 매개변수 JSON). 브리프에 맞는 것을 고르는 출발점입니다 |
+| `surface_fx.set` | `entity`, optional `preset`, `dissolve{}`, `fluid{}`, `see_through{}`, `animate_to`, `duration_s`, `remove` | 메시·캐릭터 하나의 `SurfaceFx`. 준 키만 바뀌고, 모르는 키와 범위 밖 값은 오류이며 라이브 값을 바꾸지 않습니다. `animate_to`는 게임 시간으로 디졸브를 진행합니다 |
+| `surface_fx.get` | optional `entity` | 효과 상태. `entity`를 빼면 모든 `SurfaceFx`와 유체 텍스처 수·GPU 바이트 |
+| `screen_fx.set` | optional `preset`, `reveal{}`, `distortion{}`, `backdrop{}`, `transition{}`, `animate_to`, `duration_s`, `snapshot`, `remove` | 화면·UI 레이어의 `ScreenFx`. 엔티티가 없으면 만듭니다. `snapshot`은 지금 화면을 얼려 `reveal.cover = "snapshot"`에 씁니다 |
+| `screen_fx.get` | 없음 | 설정, 실제로 돈 패스, 링 수, 전환 진행도, 홀드 값 |
+| `screen_fx.shockwave` | optional `uv` 또는 `position`/`entity`, `strength`, `radius`, `width`, `duration_s`, `dispersion`, `glow`, `progress`, `clear` | 한 번 퍼지는 굴절 링(동시 8개). 월드 중심이면 `radius`는 미터 |
+| `screen_fx.transition` | optional `duration_s`, `mask`, `refraction`, `center`, `progress`, `cancel` | 지금 화면을 얼린 뒤 새 화면이 굴절 리빌로 나타납니다. 호출 → 장면/모드 교체 → 계속 스텝 |
+| `screen_fx.hold` | `progress`(0~1) | 홀드 충전 값. 1에서 충격파 한 번. 창 모드 플레이어는 `transition.hold_action`의 Hold 입력에서 자동으로 넣습니다 |
 | `interact.input` | `grab_held`, `grab_pressed`, `throw_pressed`, `drag_dx`, `drag_dy`(px), `steps`(0~10000), `fixed_dt` | 항목 194. 장면 `Interactor`의 한 프레임 마우스 입력. `steps > 0`이면 그만큼 고정 스텝을 바로 돌립니다. 응답은 `interact.status`(지난 호출 이후 이벤트 포함) |
 | `interact.status` | optional `take_events`(기본 true) | `interactor`·`hovered`(+`hovered_kind`)·`grabbed`·`captures_mouse`·`mechanisms`·`hand`·잡기 분리/힘·충돌음 재생/제한 수·상호작용과 충돌음 CPU ms·렌더 보간 상태·`events`(`grab_begin`/`grab_end`/`thrown`/`grab_broke`/`opened`/`closed`/`valve_done`/`plugged`/`unplugged`) |
 | `physics.stats` | 없음 | 강체(동적/깨어 있음)·관절 수, 최대 선/각속도, 비유한 수, 마지막 스텝 충돌 수·버린 수, 마지막 sim 호출의 `PhysicsWorld::step` CPU ms |

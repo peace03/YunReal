@@ -49,7 +49,9 @@ constexpr std::array kTools{"character.drive",  "character.status", "forensics.s
                             "forensics.break",  "narrative.act",    "narrative.status", "camera.director",
                             "camera.status",    "camera.look",
                             "sequence.play",    "sequence.control", "sequence.status", // item 239
-                            "trigger.status",   "trigger.teleport"};
+                            "trigger.status",   "trigger.teleport",
+                            "surface_fx.set",   "screen_fx.set", // Phase I-4
+                            "screen_fx.shockwave", "screen_fx.transition"};
 
 [[nodiscard]] Result<std::string> call_tool(runtime::EngineRuntime& runtime, std::string_view tool,
                                             std::string_view params, const PlaySession::Frontend& frontend) {

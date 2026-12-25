@@ -501,6 +501,18 @@ public:
     [[nodiscard]] Result<void> splash_camera(std::string_view kind, f32 intensity,
                                              std::array<f32, 2> uv = {0.5f, 0.75f});
 
+    /// Phase I-4: input action ScreenFx.transition.hold_action while the transition look is enabled ("" =
+    /// none). The host feeds InputActionSystem::hold_progress of it to set_fx_hold every frame.
+    [[nodiscard]] std::string fx_hold_action() const;
+    /// Charge 0-1 of a held action: the image is drawn in, a shockwave fires at 1, 0 releases.
+    void set_fx_hold(f32 progress);
+    /// True when ScreenFx acts on the UI layer (reveal.layer = ui, distortion.layer = all): the UI must
+    /// then be drawn through draw_ui_layer into a target that can be copied (not the swapchain image).
+    [[nodiscard]] bool ui_fx_active() const noexcept;
+    /// Runs `draw_ui` (its own command lists) over `target` with the UI-layer effects around it; just
+    /// draw_ui() while none is active. has_ui = false: no UI is drawn, only the refraction applies.
+    [[nodiscard]] Result<void> draw_ui_layer(rhi::TextureHandle target, bool has_ui, const std::function<Result<void>()>& draw_ui);
+
     /// Returns the final tonemapped LDR texture produced by the last render_frame() call.
     [[nodiscard]] rhi::TextureHandle last_lit_texture() const noexcept;
 

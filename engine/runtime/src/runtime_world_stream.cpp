@@ -85,7 +85,11 @@ bool EngineRuntime::cancel_scene_transition() {
 }
 
 world_stream::TransitionStatus EngineRuntime::scene_transition() const {
-    return impl_ && impl_->world_stream ? impl_->world_stream->tracker.status() : world_stream::TransitionStatus{};
+    return impl_ ? impl_->scene_transition_status() : world_stream::TransitionStatus{};
+}
+
+world_stream::TransitionStatus EngineRuntime::Impl::scene_transition_status() const {
+    return world_stream ? world_stream->tracker.status() : world_stream::TransitionStatus{};
 }
 
 std::vector<world_stream::TransitionEvent> EngineRuntime::scene_transition_events(u64 after_sequence) const {

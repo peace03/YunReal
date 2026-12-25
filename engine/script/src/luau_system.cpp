@@ -165,6 +165,11 @@ int yr_pressed(lua_State* L) {
     lua_pushboolean(L, in != nullptr && in->action_pressed(check_view(L, 1)));
     return 1;
 }
+int yr_hold(lua_State* L) {
+    auto* in = self(L).host.input;
+    lua_pushnumber(L, in != nullptr ? in->hold_progress(check_view(L, 1)) : 0.0);
+    return 1;
+}
 int yr_axis(lua_State* L) {
     auto* in = self(L).host.input;
     lua_pushnumber(L, in != nullptr ? in->action_axis(check_view(L, 1)) : 0.0);
@@ -255,7 +260,7 @@ int yr_log(lua_State* L) {
 
 constexpr luaL_Reg kYr[] = {
     {"down", yr_down},       {"pressed", yr_pressed},           {"axis", yr_axis},
-    {"axis2", yr_axis2},     {"device", yr_device},             {"define", yr_define},
+    {"axis2", yr_axis2},     {"hold", yr_hold},                 {"device", yr_device},             {"define", yr_define},
     {"push_context", yr_push_context}, {"pop_context", yr_pop_context},
     {"call", yr_call},       {"hud", yr_hud},                   {"log", yr_log},
     {nullptr, nullptr},

@@ -244,6 +244,14 @@ Validated against `schemas/yun.mat.schema.json`.
 - **끝내기**: 자연 종료는 `blend_out_s` 동안 게임 카메라로 이어지고, 건너뛰기는 컷입니다. `stop`은 중단이라 원래 값으로 되돌리고 필수 이벤트도 실행하지 않습니다.
 - **입력**: `block_input`이면 입력 컨텍스트 `sequence`(우선순위 20, 아래 층 차단)가 올라가고 `camera.look`도 거절됩니다. 건너뛰기는 Space / 패드 B 0.6초 길게.
 
+### 범용 셰이더 효과 (`SurfaceFx`, `ScreenFx`, Phase I-4, 모두 기본 꺼짐)
+
+- `SurfaceFx` (`MeshRenderer`나 `SkinnedCharacter` 엔티티에): `dissolve`(진행도 0 온전 ~ 1 사라짐, 마스크 `noise`·`fluid`·`sweep`·`radial`·`cutaway`, 테두리 색·강도, `stealth` 굴절 망토), `fluid`(2D 유체 레이어: `source`·`viscosity`·`speed`·색 2개·타일·좌표계), `see_through`(가려졌을 때 보이는 실루엣).
+- `ScreenFx` (아무 엔티티 하나, 첫 번째만 적용): `reveal`(진행도 1 보임 ~ 0 가려짐, 3D 화면 또는 UI 레이어), `distortion`(`heat`·`underwater`·`glass`), `backdrop`(3D 위, UI 아래의 유체 배경), `transition`(장면 전환·홀드 입력의 룩).
+- `transition.enabled`이면 `begin_scene_transition`이 만든 장면 전환을 그대로 따라가며, 옛 장면의 마지막 화면을 얼려 두고 새 장면이 준비되면 드러냅니다. 검은 페이드에 가리지 않도록 `cover = none`과 함께 쓰십시오.
+- `edge_intensity`와 `fluid.intensity`는 노출의 영향을 받는 HDR 발광 배수이고, `ScreenFx`의 색은 톤매핑 뒤의 표시 값입니다.
+- 예제: `samples/fx/fx_showcase.yun.scene.json`(효과는 모두 꺼진 상태로 저장).
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.
