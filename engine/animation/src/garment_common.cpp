@@ -1,4 +1,4 @@
-#include "yunreal/animation/garment.hpp"
+#include "garment_internal.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -26,6 +26,10 @@ constexpr f32 kTwoPi = 6.28318530718f;
 }
 
 [[nodiscard]] Vec3 joint_pos(const CharacterRig& rig, u32 j) { return Vec3(rig.rest_model()[j][3]); }
+
+} // namespace
+
+namespace garment_detail {
 
 /// Weights of the body vertices nearest `p` (inverse distance), merged per joint.
 void nearest_weights(const SkinnedMeshData& body, std::span<const u8> use, const Vec3& p, std::map<u32, f32>& out) {
@@ -62,7 +66,10 @@ void top4(const std::map<u32, f32>& m, std::array<u32, 4>& joints, Vec4& weights
     }
 }
 
-} // namespace
+} // namespace garment_detail
+
+using garment_detail::nearest_weights;
+using garment_detail::top4;
 
 Result<GarmentDesc> build_skirt_garment(const CharacterRig& rig, const SkinnedMeshData& body, const SkirtParams& sp) {
     const i32 thigh_l = rig.find("thigh_l"), thigh_r = rig.find("thigh_r");

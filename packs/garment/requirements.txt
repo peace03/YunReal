@@ -1,0 +1,7 @@
+# pack:garment, installed with --no-deps (audited list; licences in THIRD_PARTY_LICENSES.md)
+numpy==1.26.4
+scipy==1.14.1
+svgpathtools==1.8.0
+svgwrite==1.4.3
+pyyaml==6.0.2
+psutil==6.1.0

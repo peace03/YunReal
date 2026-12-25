@@ -66,6 +66,12 @@ ALLOWED_ORPHANS = [
     "mcgill-nlp/llm2vec-meta-llama-3-8b-instruct-mntp",  # Phase H-c2 LoRA adapters, local model cache only
     "bitsandbytes 0.51.0",  # Phase H-c2 optional CPU quantization, model cache venv only
     "notofonts/noto-cjk",  # Phase I-3: OFL 1.1 font file committed under assets/fonts, not a CMake dependency
+    "vast-ai-research/unirig",  # Phase I-1: optional pack, local cache only
+    "maria-korosteleva/garmentcode",  # Phase I-1: optional pack, local cache only
+    "microsoft/trellis",  # Phase I-1: optional pack, local cache only
+    "facebookresearch/dinov2",  # Phase I-1: optional pack, local cache only
+    "maxtirerror/flexicubes",  # Phase I-1: optional pack, local cache only
+    "pack:autorig",  # Phase I-1: optional pack, local cache only
 ]
 
 

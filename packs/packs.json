@@ -468,55 +468,220 @@
       }
     },
     "autorig": {
-      "title": "Auto rigging - UniRig (planned)",
-      "description": "Schema example only.",
-      "status": "planned",
+      "title": "Auto rigging - UniRig (skeleton + skin weights for a static mesh)",
+      "description": "Phase I-1. Offline authoring only: packs/autorig/tools/autorig.py writes a skinned GLB and, for humanoids, a .source.json for character.condition. Nothing runs at game time.",
+      "status": "available",
       "local_only": true,
       "redistributable": false,
       "install_dir": "unirig",
-      "code_license": {"spdx": "MIT", "version": "unverified", "url": "https://github.com/VAST-AI-Research/UniRig/blob/main/LICENSE", "verified": "2026-12-25"},
-      "weights_license": {"spdx": "MIT", "version": "unverified", "url": "https://huggingface.co/VAST-AI/UniRig", "verified": "2026-12-25"},
-      "base_model": "unverified",
-      "distilled_from": "unverified",
-      "commercial_tier": "experimental_only",
-      "x_sbom_note": "Planned pack: no pinned revision and no dependency review, so nothing is version-verified. Release is blocked until it is.",
-      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://huggingface.co/VAST-AI/UniRig", "summary": "Hub VAST-AI/UniRig and GitHub VAST-AI-Research/UniRig report MIT. Dependency tree not reviewed yet.", "verified": "2026-12-22"},
-      "source": {"kind": "huggingface", "repo": "VAST-AI/UniRig", "revision": null},
-      "files": []
+      "code_license": {
+        "spdx": "MIT",
+        "version": "commit 6793c66",
+        "url": "https://github.com/VAST-AI-Research/UniRig/blob/6793c6640ff01c8fb389f3993434124bb43d2933/LICENSE",
+        "verified": "2026-12-25"
+      },
+      "weights_license": {
+        "spdx": "MIT",
+        "version": "revision 36842e2",
+        "url": "https://huggingface.co/VAST-AI/UniRig",
+        "verified": "2026-12-25"
+      },
+      "base_model": [],
+      "distilled_from": [],
+      "commercial_tier": "production",
+      "x_sbom_note": "The checkpoints are trained from scratch per upstream (facebook/opt-350m supplies the architecture only; no OPT weights are used). Training data is Articulation-XL2.0, derived from Objaverse-XL objects with mixed per-object licenses; the publisher releases the weights as MIT. Upstream's GPL-3.0 encoder folder (src/model/michelangelo) and GPL bpy are not downloaded.",
+      "license": {
+        "spdx": "MIT",
+        "class": "permissive",
+        "requires_acceptance": false,
+        "terms_url": "https://huggingface.co/VAST-AI/UniRig",
+        "summary": "Code MIT (except the GPL-3.0 michelangelo folder, excluded), weights MIT, not gated.",
+        "verified": "2026-12-25"
+      },
+      "source": {
+        "kind": "huggingface",
+        "repo": "VAST-AI/UniRig",
+        "revision": "36842e2b5947e9e60f89275b83208c8e74071c63"
+      },
+      "auth": "none",
+      "engine": {
+        "consumer": "packs/autorig/tools/autorig.py (offline, Python + PyTorch CUDA)",
+        "mcp_tools": [
+          "character.condition"
+        ]
+      },
+      "x_post_setup": "packs/autorig/tools/setup_env.py",
+      "files": [
+        {
+          "path": "skeleton/articulation-xl_quantization_256/model.ckpt",
+          "url": "https://huggingface.co/VAST-AI/UniRig/resolve/36842e2b5947e9e60f89275b83208c8e74071c63/skeleton/articulation-xl_quantization_256/model.ckpt",
+          "sha256": "d8cf9b42d56e7bc316d293597ecf8c4c39a8631cdd44a261ecf388242fabd0f4",
+          "size": 1439617174
+        },
+        {
+          "path": "skin/articulation-xl/model.ckpt",
+          "url": "https://huggingface.co/VAST-AI/UniRig/resolve/36842e2b5947e9e60f89275b83208c8e74071c63/skin/articulation-xl/model.ckpt",
+          "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
+          "size": 4375464854
+        }
+      ]
     },
     "garment": {
-      "title": "Garment patterns - GarmentCode (planned)",
-      "description": "Schema example only. Pattern program library, no weights; would feed the XPBD cloth path.",
-      "status": "planned",
+      "title": "Garment patterns - GarmentCode (sewing pattern JSON -> quad mesh -> XPBD cloth)",
+      "description": "Phase I-1. Offline authoring only: packs/garment/tools/garment_gen.py writes .garment.json (quads, UVs, seams) that build_sewn_garment loads into the XPBD solver. No model weights.",
+      "status": "available",
       "local_only": true,
       "redistributable": false,
       "install_dir": "garmentcode",
-      "code_license": {"spdx": "MIT", "version": "unverified", "url": "https://github.com/maria-korosteleva/GarmentCode/blob/main/LICENSE", "verified": "2026-12-25"},
-      "weights_license": {"spdx": "MIT", "version": "unverified", "url": "https://github.com/maria-korosteleva/GarmentCode/blob/main/LICENSE", "verified": "2026-12-25"},
-      "base_model": "unverified",
-      "distilled_from": "unverified",
-      "commercial_tier": "experimental_only",
-      "x_sbom_note": "Planned pack: no pinned revision and no dependency review, so nothing is version-verified. Release is blocked until it is.",
-      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://github.com/maria-korosteleva/GarmentCode", "summary": "GitHub maria-korosteleva/GarmentCode reports MIT. Simulation dependencies not reviewed yet.", "verified": "2026-12-22"},
-      "source": {"kind": "github", "repo": "maria-korosteleva/GarmentCode", "revision": null},
-      "files": []
+      "code_license": {
+        "spdx": "MIT",
+        "version": "commit 3b3c23c",
+        "url": "https://github.com/maria-korosteleva/GarmentCode/blob/3b3c23cff7fb541238da3bfa3dbe8263ab8a97eb/LICENSE",
+        "verified": "2026-12-25"
+      },
+      "weights_license": {
+        "spdx": "MIT",
+        "version": "commit 3b3c23c (no weights)",
+        "url": "https://github.com/maria-korosteleva/GarmentCode/blob/3b3c23cff7fb541238da3bfa3dbe8263ab8a97eb/LICENSE",
+        "verified": "2026-12-25"
+      },
+      "base_model": [],
+      "distilled_from": [],
+      "commercial_tier": "production",
+      "x_sbom_note": "No model weights. Only the pattern programs are used: upstream's simulator (NVIDIA Warp fork), CGAL, CairoSVG and its DLLs, pyrender and the SMPL-derived body meshes are not installed or downloaded.",
+      "license": {
+        "spdx": "MIT",
+        "class": "permissive",
+        "requires_acceptance": false,
+        "terms_url": "https://github.com/maria-korosteleva/GarmentCode",
+        "summary": "Pattern program code, MIT.",
+        "verified": "2026-12-25"
+      },
+      "source": {
+        "kind": "github",
+        "repo": "maria-korosteleva/GarmentCode",
+        "revision": "3b3c23cff7fb541238da3bfa3dbe8263ab8a97eb"
+      },
+      "auth": "none",
+      "engine": {
+        "consumer": "packs/garment/tools/garment_gen.py (offline) -> engine/animation build_sewn_garment"
+      },
+      "x_post_setup": "packs/garment/tools/setup_env.py",
+      "files": [
+        {
+          "path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/maria-korosteleva/GarmentCode/3b3c23cff7fb541238da3bfa3dbe8263ab8a97eb/LICENSE",
+          "sha256": "18da3e9ecad0bc2fc9ea28fb66b57913457da76b52d5236924588a64b1f2b7d3",
+          "size": 1074
+        }
+      ]
     },
     "mesh-gen": {
-      "title": "Image to 3D mesh - TRELLIS image-large (planned)",
-      "description": "Schema example only. The existing tools/trellis_bridge import path consumes its .glb output.",
-      "status": "planned",
+      "title": "Image to 3D mesh - TRELLIS image-large (8 GB, mesh decoder only)",
+      "description": "Phase I-1. Offline authoring only: packs/mesh_gen/tools/image_to_3d.py turns an RGBA cut-out into a textured GLB for `yunreal_cli trellis import`. No PBR maps (TRELLIS 1 predicts colour only).",
+      "status": "available",
       "local_only": true,
       "redistributable": false,
       "install_dir": "trellis-image-large",
-      "code_license": {"spdx": "MIT", "version": "unverified", "url": "https://github.com/microsoft/TRELLIS/blob/main/LICENSE", "verified": "2026-12-25"},
-      "weights_license": {"spdx": "MIT", "version": "unverified", "url": "https://huggingface.co/microsoft/TRELLIS-image-large", "verified": "2026-12-25"},
-      "base_model": "unverified",
-      "distilled_from": "unverified",
-      "commercial_tier": "experimental_only",
-      "x_sbom_note": "Planned pack: no pinned revision and no dependency review, so nothing is version-verified. Release is blocked until it is.",
-      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://huggingface.co/microsoft/TRELLIS-image-large", "summary": "Weights and GitHub microsoft/TRELLIS report MIT. Some runtime dependencies carry their own (non-MIT) licenses and must be reviewed before an available entry is added.", "verified": "2026-12-22"},
-      "source": {"kind": "huggingface", "repo": "microsoft/TRELLIS-image-large", "revision": null},
-      "files": []
+      "code_license": {
+        "spdx": "MIT",
+        "version": "commit 193e050",
+        "url": "https://github.com/microsoft/TRELLIS/blob/193e0502b5cb3eb5997ec457d5340e95d09b158e/LICENSE",
+        "verified": "2026-12-25"
+      },
+      "weights_license": {
+        "spdx": "MIT",
+        "version": "revision 25e0d31; DINOv2 ViT-L/14 reg4 is Apache-2.0",
+        "url": "https://huggingface.co/microsoft/TRELLIS-image-large",
+        "verified": "2026-12-25"
+      },
+      "base_model": [],
+      "distilled_from": [],
+      "commercial_tier": "production",
+      "x_sbom_note": "Conditioning encoder: DINOv2 (Apache-2.0, code and weights). Training data is Objaverse-XL / ABO / 3D-FUTURE / HSSD per the model card; the publisher releases the weights as MIT. Research-only renderers (nvdiffrast, nvdiffrec, diff-gaussian-rasterization, diffoctreerast) and LGPL easydict are not installed.",
+      "license": {
+        "spdx": "MIT",
+        "class": "permissive",
+        "requires_acceptance": false,
+        "terms_url": "https://huggingface.co/microsoft/TRELLIS-image-large",
+        "summary": "TRELLIS code and weights MIT, DINOv2 Apache-2.0, not gated.",
+        "verified": "2026-12-25"
+      },
+      "source": {
+        "kind": "huggingface",
+        "repo": "microsoft/TRELLIS-image-large",
+        "revision": "25e0d31ffbebe4b5a97464dd851910efc3002d96"
+      },
+      "auth": "none",
+      "engine": {
+        "consumer": "packs/mesh_gen/tools/image_to_3d.py (offline) -> yunreal_cli trellis import",
+        "mcp_tools": [
+          "asset.convert_generated"
+        ]
+      },
+      "x_post_setup": "packs/mesh_gen/tools/setup_env.py",
+      "files": [
+        {
+          "path": "pipeline.json",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/pipeline.json",
+          "sha256": "2686b6c9b3b0a100b544d5f9dc7b3ecb15c9d98be9852d68e8731bd8dbe52a42",
+          "size": 1987
+        },
+        {
+          "path": "ckpts/ss_flow_img_dit_L_16l8_fp16.json",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_flow_img_dit_L_16l8_fp16.json",
+          "sha256": "bf69161da7ece9a87394dd4441f0cfa6d4261696a214a8f68388c81fa9a6b5b7",
+          "size": 385
+        },
+        {
+          "path": "ckpts/ss_flow_img_dit_L_16l8_fp16.safetensors",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_flow_img_dit_L_16l8_fp16.safetensors",
+          "sha256": "96dc6bfd4136fd950af564dd16b4ae533c9ba6af8f26c670646b2a9f2789b1db",
+          "size": 1130770840
+        },
+        {
+          "path": "ckpts/ss_dec_conv3d_16l8_fp16.json",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_dec_conv3d_16l8_fp16.json",
+          "sha256": "646781293f1cda74720de85d1cef50a957fb4aebd9a4bd014e454e32f2330ac5",
+          "size": 245
+        },
+        {
+          "path": "ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+          "sha256": "1c76d4a40519aa2d711cc263a8404105231ac26db31d946bed48b84fee79009a",
+          "size": 147591972
+        },
+        {
+          "path": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.json",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_flow_img_dit_L_64l8p2_fp16.json",
+          "sha256": "c0a9bd57227f55cf75ff02562c27bb05c50174f06955f56a79dea2982fd7a8f9",
+          "size": 442
+        },
+        {
+          "path": "ckpts/slat_flow_img_dit_L_64l8p2_fp16.safetensors",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_flow_img_dit_L_64l8p2_fp16.safetensors",
+          "sha256": "693fb2a58ad497bd222007301eeec49d14d60f8c12d2f2f00c221fa747b4c66c",
+          "size": 1203755136
+        },
+        {
+          "path": "ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.json",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.json",
+          "sha256": "293900795cb69cc972d1a20a4940ee12f7e007952c2ae92d128dda91b96ac317",
+          "size": 372
+        },
+        {
+          "path": "ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.safetensors",
+          "url": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.safetensors",
+          "sha256": "3e87aba94b5786407eb06d0502c1ed0885a0027a3f2b8537bfe15b0a92c01859",
+          "size": 181903412
+        },
+        {
+          "path": "dinov2/dinov2_vitl14_reg4_pretrain.pth",
+          "url": "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_reg4_pretrain.pth",
+          "sha256": "36e4deffbaef061a2576705b0c36f93621e2ae20bf6274694821b0b492551b51",
+          "size": 1217607321
+        }
+      ]
     }
   }
 }

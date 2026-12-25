@@ -39,6 +39,15 @@ struct GarmentMaterial {
     std::array<f32, 4> compliance{0.0225f, 0.039f, 0.12f, 0.182f}; ///< warp, weft, shear, bend
 };
 
+/// Distance link of a sewn-mesh layer (family indexes GarmentMaterial::compliance: 0 structural,
+/// 2 shear, 3 bend). Rest length comes from the flat sewing pattern, not from the bind pose.
+struct GarmentMeshLink {
+    u32 i = 0;
+    u32 j = 0;
+    f32 rest = 0.0f;
+    u8 family = 0;
+};
+
 /// One layer: regular grid, row 0 = pinned edge (waist), rows go down, columns go around.
 struct GarmentLayerDesc {
     std::string name;
@@ -51,6 +60,10 @@ struct GarmentLayerDesc {
     std::vector<Vec4> weights;
     std::vector<f32> pin;                        ///< 0 fixed .. 1 free
     f32 cover = 1.0f;                            ///< +1/-1: grid normal orientation (outward)
+    /// Sewn-mesh layer (Phase I-1): when `mesh_links` is non-empty the grid fields are not used;
+    /// XPBD takes the links and triangle normals from here (no tethers, no cut, XPBD only).
+    std::vector<GarmentMeshLink> mesh_links;
+    std::vector<u32> mesh_triangles;
 };
 
 /// Body collision capsule between two deform joints (radius at each end).
@@ -111,6 +124,33 @@ struct GarmentStepStats {
     f32 max_speed = 0.0f; ///< free node speed relative to the root frame, m/s
     bool non_finite = false;
 };
+
+/// Sewing-pattern garment as written by pack:garment (`*.garment.json`; metres, Y up, +Z front).
+struct SewnPattern {
+    std::string name;
+    std::vector<std::array<f32, 3>> positions;  ///< panels placed around the body
+    std::vector<std::array<f32, 2>> pattern_uv; ///< flat panel coordinates (rest shape)
+    std::vector<std::array<u32, 4>> quads;
+    std::vector<std::array<u32, 2>> seams;      ///< vertex pairs sewn together
+};
+
+struct SewnGarmentParams {
+    f32 free_pin = 0.6f;    ///< reach share of ordinary nodes (GarmentDesc::reach_m x pin)
+    f32 reach_m = 0.2f;
+};
+
+struct SewnGarment {
+    GarmentDesc desc;             ///< one mesh layer (seams welded) + body capsules
+    std::vector<u32> node_of;     ///< pattern vertex -> solver node
+};
+
+[[nodiscard]] Result<SewnPattern> parse_sewn_pattern(std::string_view json);
+
+/// Welds the seams, links quad edges / diagonals / bends with flat-pattern rest lengths, pins the
+/// top opening (neckline / waistline) of each piece, skins nodes from the nearest body vertices and
+/// fits capsules to the body around the rig's bones.
+[[nodiscard]] Result<SewnGarment> build_sewn_garment(const CharacterRig& rig, const SkinnedMeshData& body,
+                                                     const SewnPattern& pattern, const SewnGarmentParams& params = {});
 
 class GarmentSolver {
 public:

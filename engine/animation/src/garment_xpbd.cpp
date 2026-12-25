@@ -31,16 +31,20 @@ public:
             L.normal.resize(n);
             L.w.resize(n);
             // Node mass = areal density x grid cell area at bind (pinned nodes: infinite).
-            const f32 cell = cell_area(l);
+            const bool mesh = !l.mesh_links.empty();
+            const f32 cell = mesh ? mesh_area(l) : cell_area(l);
             for (usize i = 0; i < n; ++i) L.w[i] = l.pin[i] <= 0.0f ? 0.0f : 1.0f / (desc_.material.gsm_kg_m2 * cell);
-            for (const GridLink& k : grid_links(l)) {
+            for (const GarmentMeshLink& k : l.mesh_links) {
+                L.links.push_back({k.i, k.j, k.rest, desc_.material.compliance[k.family & 3u]});
+            }
+            for (const GridLink& k : mesh ? std::vector<GridLink>{} : grid_links(l)) {
                 const f32 rest = glm::length(l.bind[k.i] - l.bind[k.j]);
                 L.links.push_back({k.i, k.j, rest, desc_.material.compliance[static_cast<usize>(k.family)]});
                 L.meta.push_back(k);
             }
             // Long-range attachment: each free node to the pinned node at the top of its column.
             L.tether.resize(n, {0u, -1.0f});
-            for (u32 c = 0; c < l.cols; ++c) {
+            for (u32 c = 0; !mesh && c < l.cols; ++c) {
                 f32 along = 0.0f;
                 for (u32 r = 1; r < l.rows; ++r) {
                     along += glm::length(l.bind[r * l.cols + c] - l.bind[(r - 1) * l.cols + c]);
@@ -102,7 +106,11 @@ public:
             for (usize l = 0; l < layers_.size(); ++l) {
                 Layer& L = layers_[l];
                 const GarmentLayerDesc& D = desc_.layers[l];
-                for (usize i = 0; i < L.x.size(); ++i) L.normal[i] = grid_normal(D, L.x, static_cast<u32>(i));
+                if (D.mesh_links.empty()) {
+                    for (usize i = 0; i < L.x.size(); ++i) L.normal[i] = grid_normal(D, L.x, static_cast<u32>(i));
+                } else {
+                    mesh_normals(D, L.x, L.normal);
+                }
                 for (usize i = 0; i < L.x.size(); ++i) {
                     const Vec3 target = glm::mix(L.t0[i], L.t1[i], q);
                     L.prev[i] = L.x[i];
@@ -199,6 +207,7 @@ public:
     std::span<const Vec3> velocities(u32 layer) const override { return layers_[layer].local_vel; }
 
     u32 cut(u32 layer, const Vec2& a, const Vec2& b) override {
+        if (!desc_.layers[layer].mesh_links.empty()) return 0; // grid layers only
         Layer& L = layers_[layer];
         usize w = 0;
         for (usize k = 0; k < L.links.size(); ++k) {
@@ -238,6 +247,28 @@ private:
         std::vector<GridLink> meta;
         std::vector<std::pair<u32, f32>> tether; ///< top node index (column), max length (-1 = none)
     };
+
+    static void mesh_normals(const GarmentLayerDesc& l, std::span<const Vec3> x, std::span<Vec3> out) {
+        std::fill(out.begin(), out.end(), Vec3(0.0f));
+        for (usize t = 0; t + 2 < l.mesh_triangles.size(); t += 3) {
+            const u32 a = l.mesh_triangles[t], b = l.mesh_triangles[t + 1], c = l.mesh_triangles[t + 2];
+            const Vec3 n = glm::cross(x[b] - x[a], x[c] - x[a]);
+            out[a] += n;
+            out[b] += n;
+            out[c] += n;
+        }
+        for (Vec3& n : out) {
+            const f32 len = glm::length(n);
+            n = len > 1e-12f ? n / len : Vec3(0.0f, 0.0f, 1.0f);
+        }
+    }
+
+    /// Flat-pattern area per node: each structural link stands for rest^2 / 2 of cloth.
+    [[nodiscard]] static f32 mesh_area(const GarmentLayerDesc& l) {
+        f32 area = 0.0f;
+        for (const GarmentMeshLink& k : l.mesh_links) area += k.family == 0 ? 0.5f * k.rest * k.rest : 0.0f;
+        return (std::max)(area / static_cast<f32>((std::max)(l.bind.size(), usize{1})), 1e-6f);
+    }
 
     [[nodiscard]] static f32 cell_area(const GarmentLayerDesc& l) {
         f32 area = 0.0f;

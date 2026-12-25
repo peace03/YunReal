@@ -11,6 +11,7 @@ target_link_libraries(yr_animation
         yr_compiler_options
     PRIVATE
         yr::asset
+        glaze::glaze
         ozz_animation
         ozz_animation_offline
         ozz_base

@@ -3263,3 +3263,27 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+## VAST-AI-Research/UniRig (커밋 6793c664) · VAST-AI/UniRig (리비전 36842e2b) — MIT License (pack:autorig, 온디맨드·로컬 전용)
+
+자동 리깅 코드와 가중치. `src/model/michelangelo/`(GPL-3.0)는 sparse checkout에서 제외해 받지 않습니다. 저장소·배포물에 업스트림 코드나 가중치는 없습니다. 함께 쓰는 `src/model/pointcept`는 MIT입니다.
+
+## maria-korosteleva/GarmentCode (커밋 3b3c23cf) — MIT License (pack:garment, 로컬 전용)
+
+재봉 패턴 프로그램만 씁니다. Warp 포크·CGAL(GPL)·CairoSVG(LGPL)·libigl·SMPL 기반 몸 메시는 설치·다운로드하지 않습니다.
+
+## microsoft/TRELLIS (커밋 193e0502) · TRELLIS-image-large (리비전 25e0d31f) — MIT License (pack:mesh-gen, 로컬 전용)
+
+메시 경로만 씁니다. nvdiffrast·nvdiffrec·diff-gaussian-rasterization·diffoctreerast(연구용 조건)와 easydict(LGPL-3.0)는 설치하지 않습니다.
+
+## facebookresearch/dinov2 (커밋 7764ea0f) — Apache-2.0 (pack:mesh-gen 조건 인코더, 로컬 전용)
+
+코드와 ViT-L/14 reg4 가중치. https://github.com/facebookresearch/dinov2/blob/main/LICENSE
+
+## MaxtirError/FlexiCubes (커밋 815e075a) — Apache-2.0 (pack:mesh-gen, 로컬 전용)
+
+메시 추출기. 저장소·배포물 미포함.
+
+## pack:autorig · pack:mesh-gen · pack:garment Python 환경 (모델 캐시의 venv, 저장소·배포물 미포함)
+
+버전은 각 `packs/<pack>/requirements.txt`에 고정합니다. torch 2.4.1(BSD-3, CUDA DLL은 NVIDIA EULA), spconv(Apache-2.0), torch_scatter(MIT), transformers(Apache-2.0), numpy·scipy(BSD-3), trimesh(MIT), xatlas(MIT), fast-simplification(MIT), svgpathtools·svgwrite(MIT), pywin32(PSF) 등. 전이 의존성 중 `certifi`(MPL-2.0)와 `tqdm`(MPL-2.0 AND MIT)은 허용 목록 밖의 파일 단위 카피레프트이며, 사용자 캐시에만 설치하고 재배포하지 않습니다.

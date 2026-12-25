@@ -6,9 +6,14 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <vector>
 
 namespace yr::animation::garment_detail {
+
+/// garment_common.cpp: body skin weights around `p`, then the four largest.
+void nearest_weights(const SkinnedMeshData& body, std::span<const u8> use, const Vec3& p, std::map<u32, f32>& out);
+void top4(const std::map<u32, f32>& m, std::array<u32, 4>& joints, Vec4& weights);
 
 enum class LinkFamily : u8 { Warp = 0, Weft = 1, Shear = 2, Bend = 3 };
 
