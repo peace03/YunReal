@@ -82,6 +82,9 @@ if(YR_ENABLE_SCRIPT)
     add_subdirectory(integration)
 endif()
 add_subdirectory(unit/runtime)
+if(TARGET yr::combat)
+    add_subdirectory(unit/combat) # Phase I-2, YR_ENABLE_COMBAT only
+endif()
 if(YR_ENABLE_EDITOR)
     add_subdirectory(unit/editor)
     add_subdirectory(unit/editor_overlay) # Phase G2-a

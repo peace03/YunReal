@@ -1,0 +1,75 @@
+{
+  "tick_rate": 60,
+  "gravity": 20.0,
+  "knockback_drag": 6.0,
+  "tags": [
+    "State.Stunned.Hit",
+    "State.Invulnerable.HitReact",
+    "State.Invulnerable.Dodge",
+    "State.Debuff.Burning",
+    "State.Buff.Rally",
+    "Ability.Attack.Light",
+    "Ability.Attack.Heavy",
+    "Ability.Attack.Cast",
+    "Ability.Movement.Dodge",
+    "Ability.Buff.Rally"
+  ],
+  "effects": [
+    {"name": "HitStun", "type": "duration", "duration_s": 0.35, "grants": ["State.Stunned.Hit"]},
+    {"name": "HitIFrames", "type": "duration", "duration_s": 0.25, "grants": ["State.Invulnerable.HitReact"]},
+    {"name": "DodgeIFrames", "type": "duration", "duration_s": 0.3, "grants": ["State.Invulnerable.Dodge"]},
+    {"name": "Burn", "type": "periodic", "duration_s": 2.0, "period_s": 0.5, "grants": ["State.Debuff.Burning"],
+     "modifiers": [{"attribute": "Health", "value": -3.0}]},
+    {"name": "Rally", "type": "duration", "duration_s": 6.0, "grants": ["State.Buff.Rally"],
+     "modifiers": [{"attribute": "AttackPower", "op": "multiply", "value": 1.5}]},
+    {"name": "StaminaRegen", "type": "periodic", "period_s": 0.5, "modifiers": [{"attribute": "Stamina", "value": 5.0}]},
+    {"name": "Heal", "type": "instant", "modifiers": [{"attribute": "Health", "value": 25.0}]}
+  ],
+  "projectiles": [
+    {"name": "Fireball", "radius": 0.18, "speed": 18.0, "lifetime_s": 2.0,
+     "hit": {"damage": 22.0, "knockback": 6.0, "knockback_up": 2.0, "hitstop_s": 0.05,
+             "effects": ["HitStun", "HitIFrames", "Burn"]}},
+    {"name": "Arrow", "radius": 0.04, "speed": 500.0, "lifetime_s": 0.5,
+     "hit": {"damage": 8.0, "knockback": 1.0, "effects": []}}
+  ],
+  "abilities": [
+    {"name": "LightSlash", "tags": ["Ability.Attack.Light"], "blocked": ["State.Stunned", "State.Dead"],
+     "cancels": ["Ability.Attack"], "cost_attribute": "Stamina", "cost": 10.0, "cooldown_s": 0.35,
+     "startup_s": 0.1, "active_s": 0.1, "recovery_s": 0.2, "cancel_after_s": 0.25,
+     "melee": {"reach_near": 0.35, "reach_far": 1.7, "radius": 0.08, "yaw_from_deg": 90.0, "yaw_to_deg": -90.0,
+               "hit": {"damage": 12.0, "knockback": 3.5, "knockback_up": 1.0, "hitstop_s": 0.1,
+                       "effects": ["HitStun", "HitIFrames"]}}},
+    {"name": "HeavySlash", "tags": ["Ability.Attack.Heavy"], "blocked": ["State.Stunned", "State.Dead"],
+     "cancels": ["Ability.Attack.Light"], "cost_attribute": "Stamina", "cost": 25.0, "cooldown_s": 1.0,
+     "startup_s": 0.25, "active_s": 0.08, "recovery_s": 0.35,
+     "melee": {"reach_near": 0.35, "reach_far": 2.0, "radius": 0.1, "yaw_from_deg": -120.0, "yaw_to_deg": 120.0,
+               "hit": {"damage": 28.0, "knockback": 14.0, "knockback_up": 4.0, "hitstop_s": 0.16,
+                       "effects": ["HitStun", "HitIFrames"]}}},
+    {"name": "Fireball", "tags": ["Ability.Attack.Cast"], "blocked": ["State.Stunned", "State.Dead"],
+     "cost_attribute": "Stamina", "cost": 30.0, "cooldown_s": 1.5, "startup_s": 0.2, "recovery_s": 0.3,
+     "projectile": "Fireball"},
+    {"name": "Dodge", "tags": ["Ability.Movement.Dodge"], "blocked": ["State.Stunned", "State.Dead"],
+     "cancels": ["Ability.Attack"], "cost_attribute": "Stamina", "cost": 20.0, "cooldown_s": 0.8,
+     "active_s": 0.3, "self_effects": ["DodgeIFrames"], "dash_speed": 12.0},
+    {"name": "Rally", "tags": ["Ability.Buff.Rally"], "blocked": ["State.Dead"], "cooldown_s": 10.0,
+     "active_s": 0.2, "self_effects": ["Rally"]}
+  ],
+  "actors": [
+    {"name": "Hero", "team": 0, "capsule_radius": 0.35, "capsule_height": 1.8,
+     "attributes": {"Health": 100.0, "Stamina": 100.0, "MoveSpeed": 4.0},
+     "hurtboxes": [
+       {"name": "torso", "a": [0.0, 0.8, 0.0], "b": [0.0, 1.35, 0.0], "radius": 0.28, "multiplier": 1.0},
+       {"name": "head", "a": [0.0, 1.65, 0.0], "b": [0.0, 1.65, 0.0], "radius": 0.16, "multiplier": 1.5},
+       {"name": "legs", "a": [0.0, 0.2, 0.0], "b": [0.0, 0.75, 0.0], "radius": 0.2, "multiplier": 0.75}
+     ],
+     "abilities": ["LightSlash", "HeavySlash", "Fireball", "Dodge", "Rally"]},
+    {"name": "Grunt", "team": 1, "capsule_radius": 0.4, "capsule_height": 1.8,
+     "attributes": {"Health": 80.0, "Stamina": 100.0, "Defense": 25.0, "MoveSpeed": 2.5},
+     "hurtboxes": [
+       {"name": "torso", "a": [0.0, 0.8, 0.0], "b": [0.0, 1.35, 0.0], "radius": 0.3, "multiplier": 1.0},
+       {"name": "head", "a": [0.0, 1.65, 0.0], "b": [0.0, 1.65, 0.0], "radius": 0.18, "multiplier": 1.5},
+       {"name": "legs", "a": [0.0, 0.2, 0.0], "b": [0.0, 0.75, 0.0], "radius": 0.22, "multiplier": 0.75}
+     ],
+     "abilities": ["LightSlash"]}
+  ]
+}

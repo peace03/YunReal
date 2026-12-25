@@ -25,6 +25,7 @@ option(YR_ENABLE_FLIP "Enable NVIDIA FLIP visual diff evaluator (Phase 2)" ON)
 option(YR_ENABLE_PHASE3_SUBSYSTEMS "Enable Phase 3 Physics/Animation/Audio/Meshlet/RT/VFX subsystems" ON)
 option(YR_ENABLE_EDITOR "Enable Dear ImGui + ImGuizmo Editor and Player apps (Phase 4)" ON)
 option(YR_ENABLE_TRACY "Send YR_PROFILE_SCOPE zones to the Tracy profiler (Phase B2, BSD-3)" OFF)
+option(YR_ENABLE_COMBAT "Build the optional combat / action / RPG genre module engine/combat (Phase I-2)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -86,6 +87,9 @@ endif()
 # Layer 4: AI Bridge, Runtime & Apps
 add_subdirectory(engine/ai_bridge)
 add_subdirectory(engine/runtime)
+if(YR_ENABLE_COMBAT)
+    add_subdirectory(engine/combat) # Phase I-2: optional genre module (Layer 2), off by default
+endif()
 add_subdirectory(apps/yunreal_cli)
 if(YR_ENABLE_EDITOR)
     add_subdirectory(engine/editor_overlay) # Phase G2-a
