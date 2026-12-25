@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mirror the YunReal agent skills (item 215, Phase E5).
 
-Source of truth: .claude/skills/yunreal-*/ (Claude Code). Mirror: .agents/skills/yunreal-*/ (other agents
+Source of truth: .claude/skills/ yunreal-* plus the SHARED skills (Claude Code). Mirror: .agents/skills/ (other agents
 that read the shared .agents/skills layout). Files are copied byte for byte; stale mirror skills are removed.
 
   python -P scripts/skills_sync.py          # write the mirror
@@ -19,6 +19,11 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC = os.path.join(REPO, ".claude", "skills")
 DST = os.path.join(REPO, ".agents", "skills")
 PREFIX = "yunreal-"
+SHARED = ("story-narrative-spec", "ui-layout-spec")
+
+
+def mirrored(name):
+    return name.startswith(PREFIX) or name in SHARED
 
 
 def tree(root):
@@ -26,7 +31,7 @@ def tree(root):
     if not os.path.isdir(root):
         return out
     for name in sorted(os.listdir(root)):
-        if not name.startswith(PREFIX) or not os.path.isdir(os.path.join(root, name)):
+        if not mirrored(name) or not os.path.isdir(os.path.join(root, name)):
             continue
         for d, _, files in os.walk(os.path.join(root, name)):
             for f in files:
@@ -64,7 +69,7 @@ def main():
         os.remove(os.path.join(DST, k))
     for name in os.listdir(DST) if os.path.isdir(DST) else []:
         p = os.path.join(DST, name)
-        if name.startswith(PREFIX) and os.path.isdir(p) and not any(fs for _, _, fs in os.walk(p)):
+        if mirrored(name) and os.path.isdir(p) and not any(fs for _, _, fs in os.walk(p)):
             shutil.rmtree(p)
     print(f"skills mirror: {len(src)} files, {len(changed)} written, {len(stale)} removed")
     return 0

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "game-assets": {
+      "command": "uvx",
+      "args": ["game-assets==0.65.0"]
+    }
+  }
+}

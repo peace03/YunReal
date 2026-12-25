@@ -169,6 +169,7 @@ TEST_CASE("NewProject smoke: Korean path, thin launchers, play.luau + frontend, 
     }
     require_valid_json_no_bom(proj / ".mcp.json");
     CHECK(slurp(proj / ".mcp.json").find("yunreal_mcp.bat") != std::string::npos);
+    CHECK(slurp(proj / ".mcp.json").find("game-assets==0.65.0") != std::string::npos);
     const fs::path skills = proj / ".claude" / "skills";
     CHECK((GetFileAttributesW(skills.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT) != 0);
     CHECK(fs::is_regular_file(skills / "yunreal-expert" / "SKILL.md"));

@@ -3289,3 +3289,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ## pack:autorig · pack:mesh-gen · pack:garment Python 환경 (모델 캐시의 venv, 저장소·배포물 미포함)
 
 버전은 각 `packs/<pack>/requirements.txt`에 고정합니다. torch 2.4.1(BSD-3, CUDA DLL은 NVIDIA EULA), spconv(Apache-2.0), torch_scatter(MIT), transformers(Apache-2.0), numpy·scipy(BSD-3), trimesh(MIT), xatlas(MIT), fast-simplification(MIT), svgpathtools·svgwrite(MIT), pillow(MIT-CMU), pywin32(PSF) 등. 전이 의존성 중 `certifi`(MPL-2.0)와 `tqdm`(MPL-2.0 AND MIT)은 허용 목록 밖의 파일 단위 카피레프트이며, 사용자 캐시에만 설치하고 재배포하지 않습니다.
+
+## Rare-Works/game-assets 0.65.0 — MIT License (개발용 MCP, 저장소·배포물 미포함)
+
+`.mcp.json`과 새 프로젝트 템플릿이 `uvx game-assets==0.65.0`으로 실행합니다. 코드를 복사하지 않았습니다. 이 도구로 내려받는 에셋은 에셋마다 라이선스가 따로 있습니다(기본 CC0, CC-BY는 승인 시 크레딧 표시). https://github.com/Rare-Works/game-assets/blob/v0.65.0/LICENSE

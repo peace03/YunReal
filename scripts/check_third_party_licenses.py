@@ -72,6 +72,7 @@ ALLOWED_ORPHANS = [
     "facebookresearch/dinov2",  # Phase I-1: optional pack, local cache only
     "maxtirerror/flexicubes",  # Phase I-1: optional pack, local cache only
     "pack:autorig",  # Phase I-1: optional pack, local cache only
+    "rare-works/game-assets",  # dev-time MCP run by uvx from .mcp.json, never linked or shipped
 ]
 
 

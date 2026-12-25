@@ -252,7 +252,7 @@ constexpr std::string_view kAgentsMd = R"MD(# @NAME@ — YunReal 외부 게임 �
 - `scripts/main.ts` — TypeScript 게임플레이 (`@yunreal/sdk`, WASD 이동)
 - `scripts/play.luau`, `play.strings.json` — 게임 흐름(타이틀·일시정지·엔딩)과 화면 문구
 - `assets/` — 임포트한 애셋(prefab 등)
-- `.claude/skills` — 엔진 스킬 폴더로 가는 링크(junction), `.mcp.json` — 엔진 MCP 설정
+- `.claude/skills` — 엔진 스킬 폴더로 가는 링크(junction), `.mcp.json` — 엔진·game-assets MCP 설정
 
 ## 실행
 
@@ -280,6 +280,21 @@ yunreal_player --project <이 폴더> --headless --frames 5
 
 이 폴더에서 AI 에이전트를 열면 `.mcp.json`의 `yunreal` 서버(엔진 `scripts/yunreal_mcp.bat`)가 연결됩니다.
 엔진 스킬의 `scripts/...` 경로는 엔진 루트 기준입니다(`@ENGINE@/scripts/...`).
+
+## 스토리
+
+시나리오·퀘스트·NPC 대사·분기·컷신은 `story-narrative-spec` 스킬을 따릅니다.
+`STORY_RULES.md`·`CHARACTERS.md`를 두고, 비트 시트를 먼저 쓴 뒤 검수 게이트 4개를 통과시킵니다.
+
+## 에셋 (game-assets MCP)
+
+`.mcp.json`의 `game-assets` 서버(`uvx game-assets==0.65.0`, MIT)는 `uv`가 있어야 켜집니다. 없어도 `yunreal` 서버는 동작합니다.
+
+- 흐름: game-assets 검색·다운로드 → YunReal Asset Conditioner(`asset.import` → `asset.condition`) → YunReal MCP 배치. 룩은 실사(realistic) 권장.
+- 기본은 CC0만 씁니다. CC-BY는 소유자 승인 후 `credit=true`로 켜고 `game-assets.json`·`ASSET_CREDITS.md`를 커밋해 게임 크레딧에 표시합니다.
+- Sketchfab·Objaverse·SimReady·ABO 에셋은 상표·저작권을 눈으로 확인하고, 의심되면 쓰지 않습니다.
+- 작업이 끝나면 `~/.game-assets/cache`를 지웁니다.
+- 자세한 규칙: `yunreal-asset-mesh` 스킬.
 )MD";
 
 constexpr std::string_view kGitignore = "# build and package output\n"

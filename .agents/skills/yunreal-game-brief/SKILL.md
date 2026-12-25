@@ -44,5 +44,7 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
 
 ## 연계
 
+- 스토리·퀘스트·NPC 대사·분기·컷신: `story-narrative-spec`(비트 시트 선작성 + 검수 게이트 4개).
+- 무료 에셋 가져오기(game-assets MCP, CC0 기본): `yunreal-asset-mesh`.
 - 슬라이스 이후 작업: `yunreal-expert`(도메인 라우터). 점수·보정 규칙 세부: `yunreal-quality-loop`. 장면 편집: `yunreal-scene`. 예산·프레임: `yunreal-perf`.
 - TTS·립싱크 같은 선택 모델은 `yunreal setup --packs <id>`로 받는다(`packs/packs.json`, `yunreal-audio`).

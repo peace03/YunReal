@@ -62,6 +62,7 @@ YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기
 
 - 세 bat 은 `yunreal.project.json`의 `engine_root`만 읽고 엔진의 `scripts/run.ps1 -Launch ...`를 부릅니다. 실행 옵션(`--play`, `--frontend-ui` 등)은 `run.ps1`에만 있어 **엔진을 갱신하면 기존 프로젝트에도 반영**됩니다(C++ 변경은 엔진 재빌드 필요). `PackageGame.bat`의 결과는 프로젝트의 `dist\<이름>\`입니다.
 - 프로젝트의 `.claude\skills`는 엔진 스킬 폴더로 가는 링크(junction)이고 `.mcp.json`은 `scripts/yunreal_mcp.bat`을 가리킵니다. **프로젝트 폴더를 재귀 삭제하거나 `git clean -x` 하기 전에 `cmd /c rmdir .claude\skills`로 링크부터 끊으십시오.** Windows PowerShell 5.1 의 재귀 삭제는 링크를 따라가 엔진 스킬을 지울 수 있습니다.
+- `.mcp.json`(저장소 루트와 새 프로젝트)에는 무료 에셋 검색용 [game-assets](https://github.com/Rare-Works/game-assets) MCP(`uvx game-assets==0.65.0`, MIT)도 들어 있습니다. `uv`가 없으면 이 서버만 연결에 실패합니다. 라이선스 규칙은 `yunreal-asset-mesh` 스킬을 따릅니다.
 - 엔진 폴더를 옮겼거나 이전 템플릿으로 만든 프로젝트는 프로젝트 폴더에서 `<엔진>\yunreal.cmd sync-project --engine <엔진>` 한 번으로 다시 연결됩니다. 생성기가 만든 bat 만 새 것으로 바꾸고 직접 만든 bat 은 그대로 둡니다. 타이틀·메뉴는 `scripts\play.luau`가 있는 프로젝트에서 켜집니다.
 
 ### 2. 빌드 및 전체 테스트 (Windows MSVC + Ninja)

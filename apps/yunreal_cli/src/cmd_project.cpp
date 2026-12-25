@@ -160,7 +160,8 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
            text.find("engine_root") == std::string::npos;
 }
 
-/// Adds or replaces mcpServers.yunreal in .mcp.json, keeping other servers.
+/// Adds or replaces mcpServers.yunreal in .mcp.json, keeping other servers. game-assets is added
+/// only when absent, so a project's own pin or settings survive `project sync`.
 [[nodiscard]] bool write_mcp_json(const fs::path& path, const std::string& wrapper_win) {
     glz::generic doc{};
     std::error_code ec;
@@ -172,6 +173,12 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
     server["command"] = "cmd";
     server["args"] = glz::generic::array_t{glz::generic("/c"), glz::generic(wrapper_win)};
     doc["mcpServers"]["yunreal"] = server;
+    if (!doc["mcpServers"].contains("game-assets")) {
+        glz::generic assets{};
+        assets["command"] = "uvx";
+        assets["args"] = glz::generic::array_t{glz::generic("game-assets==0.65.0")};
+        doc["mcpServers"]["game-assets"] = assets;
+    }
     std::string out;
     if (glz::write<glz::opts{.prettify = true}>(doc, out)) return false;
     out.push_back('\n');
