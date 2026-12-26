@@ -44,6 +44,7 @@ add_library(yr_asset STATIC
     src/mesh_tangents.cpp
     src/scene_glb_writer.cpp
     src/shader_compiler.cpp
+    src/split_compare.cpp
     src/terrain_gen.cpp
     src/terrain_gen_erode.cpp
     src/terrain_gen_maps.cpp

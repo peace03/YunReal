@@ -244,3 +244,43 @@ TEST_CASE("Runtime style: tools reject bad input and leave the scene alone", "[r
     CHECK(s.call<Style>("render.set_style_preset", R"({"strength":0.7})").style.outline == 0.5f);
     CHECK(s.call<Style>("render.set_style_preset", R"({"preset":"cel_shading"})").style.outline == 1.0f);
 }
+
+TEST_CASE("Runtime debug view: clay and wireframe leave the final image alone", "[runtime][style][split_view][gpu]") {
+    TempDir tmp;
+    Session plain(write_scene(tmp.dir, "plain", "", true));
+    if (!plain.ok) SKIP("Headless Vulkan runtime unavailable");
+    Session s(write_scene(tmp.dir, "view", "", true));
+    REQUIRE(s.ok);
+    CHECK((s.shot(3) == plain.shot(3)));
+    CHECK_FALSE(s.rt.aov_texture("clay").is_valid());
+    CHECK(s.rt.rhi_device()->pipeline_create_counters().created == plain.rt.rhi_device()->pipeline_create_counters().created);
+
+    std::vector<Image> views;
+    for (const auto& [view, name] : {std::pair{yr::runtime::DebugView::Clay, "clay"}, std::pair{yr::runtime::DebugView::Wireframe, "wireframe"}}) {
+        INFO(name);
+        s.rt.set_debug_view(view);
+        const Image lit = s.shot(3);
+        CHECK((lit == plain.shot(3)));
+        auto rb = s.rt.rhi_device()->readback_texture(s.rt.aov_texture(name));
+        REQUIRE(rb.has_value());
+        CHECK(changed(lit, *rb) > 0.3);
+        std::size_t opaque = 0;
+        for (std::size_t i = 3; i < rb->size(); i += 4u) opaque += (*rb)[i] == 255u ? 1u : 0u;
+        CHECK(opaque == rb->size() / 4u);
+        views.push_back(std::move(*rb));
+    }
+    CHECK(changed(views[0], views[1]) > 0.3);
+    s.rt.set_debug_view(yr::runtime::DebugView::Off);
+    CHECK((s.shot(2) == plain.shot(2)));
+    CHECK_FALSE(s.rt.aov_texture("wireframe").is_valid());
+
+    // A capture asks for the views by name without turning the live view on, even over the wireframe style.
+    s.style(R"({"preset":"wireframe"})");
+    REQUIRE(s.rt.capture_aov({.width = kW, .height = kH, .aovs = {"lit", "clay", "wireframe"}, .output_dir = tmp.dir.string(), .frames = 1}).has_value());
+    CHECK(std::filesystem::exists(tmp.dir / "clay.png"));
+    CHECK(s.rt.debug_view() == yr::runtime::DebugView::Off);
+    CHECK(s.fails("render.set_debug_view", R"({"view":"x"})"));
+    CHECK_FALSE(s.fails("render.set_debug_view", R"({"view":"clay"})"));
+    CHECK(s.rt.debug_view() == yr::runtime::DebugView::Clay);
+    CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
+}

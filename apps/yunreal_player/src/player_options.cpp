@@ -63,7 +63,7 @@ namespace {
     return manifest;
 }
 
-constexpr std::array<std::string_view, 10> kSupportedAovs = {
+constexpr std::array<std::string_view, 12> kSupportedAovs = {
     "lit",
     "hdr_lit",
     "albedo",
@@ -74,6 +74,8 @@ constexpr std::array<std::string_view, 10> kSupportedAovs = {
     "overdraw",
     "gi_irradiance",
     "physics_colliders",
+    "clay",
+    "wireframe",
 };
 
 [[nodiscard]] bool is_supported_aov(std::string_view aov) noexcept {
@@ -205,7 +207,7 @@ void print_player_usage() {
         << "  --fixed-dt <dt>      Fixed simulation timestep in seconds (default: 0.016666667)\n"
         << "  --seed <u64>         Deterministic simulation seed (default: 42)\n"
         << "  --aov <list>         Comma-separated AOVs to capture in headless mode\n"
-        << "                       (lit|albedo|normal|depth|meshlet_id|overdraw|gi_irradiance|physics_colliders)\n"
+        << "                       (lit|albedo|normal|depth|meshlet_id|overdraw|gi_irradiance|physics_colliders|clay|wireframe)\n"
         << "  --out <dir>          Output directory for captured AOV PNGs and frame_report.json\n"
         << "  --mcp                Start JSON-RPC 2.0 MCP stdio server attached to EngineRuntime\n"
         << "  --no-validation      Disable Vulkan validation layers\n"

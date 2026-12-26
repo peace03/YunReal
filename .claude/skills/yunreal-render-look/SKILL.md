@@ -15,6 +15,7 @@ description: YunReal 렌더 결과를 보고 다듬는다 — AOV 캡처, 골든
 2. 비교: `render.compare_golden`(NVIDIA FLIP) 또는 E4 `bit_identity.py` 방식의 픽셀 차(0픽셀 = 비트 동일).
 3. 리뷰: `render.capture_review_pack`(여러 시점 + 보고서 JSON). 그다음 `python -P scripts/contact_sheet.py --report <output_dir>/review_report.json`으로 시트 한 장을 만들어 1~2턴에 봅니다(절차는 `yunreal-quality-loop`의 "컨택트 시트로 리뷰").
 4. 룩: `look.list_presets` → `scene.apply_look_preset`. 세부 값은 `PostProcessVolume`(노출 `exposure_ev`, 블룸, 안개, GTAO, 톤매핑)을 `scene.patch`로.
+   형상 비교: `render.capture_aov {"aovs":["clay","wireframe","lit"]}` → `yunreal_cli compare-html clay.png lit.png --out page.html`(오프라인 슬라이더 페이지).
    그림체: `render.get_style_preset`(목록) → `render.set_style_preset {"preset":"cel_shading"}`, 쿼터뷰: `camera.set_projection {"mode":"isometric","target":...}`. 둘 다 `scene.save`로 장면에 남는다.
 5. 구도: `camera.frame_qa`(`output_mode:"gate"`이면 1.8 KB 안의 pass/fail + 제안 패치), `camera.director`·`camera.status`·`camera.telemetry`.
 6. 셰이더: `shader.recompile`(Slang). 재질 파일: `material.write`.

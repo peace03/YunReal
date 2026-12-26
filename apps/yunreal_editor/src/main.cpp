@@ -29,6 +29,9 @@ struct CliOptions {
     bool update_check = false; // headless only: windowed runs check unless no_update_check
     bool no_update_check = false;
     std::string update_result;
+    yr::runtime::DebugView split = yr::runtime::DebugView::Off;
+    yr::u32 split_percent = 50;
+    std::string split_html;
 };
 
 void print_usage() {
@@ -42,6 +45,9 @@ void print_usage() {
               << "  --width <W>        Viewport/window width in pixels (default: 1280)\n"
               << "  --height <H>       Viewport/window height in pixels (default: 720)\n"
               << "  --out <dir>        Output directory for headless editor_frame.png capture\n"
+              << "  --split <clay|wireframe>  Start with the split view on (left side of the viewport)\n"
+              << "  --split-pos <0..100>      Divider position in percent (default: 50)\n"
+              << "  --split-html <file>       Headless: write the comparison page (needs --split)\n"
               << "  --bg-input         Accept input posted by scripts/bg_input.ps1\n"
               << "  --no-update-check  Do not look for engine updates (same as YUNREAL_NO_UPDATE_CHECK=1)\n"
               << "  --update-check     Look for engine updates in headless mode too\n"
@@ -119,6 +125,25 @@ void print_usage() {
             const auto v = next_val(arg);
             if (v.empty()) return false;
             opts.out_dir = std::string(v);
+        } else if (arg == "--split") {
+            const auto v = next_val(arg);
+            if (v != "clay" && v != "wireframe") {
+                std::cerr << "Invalid --split value: " << v << "\n";
+                return false;
+            }
+            opts.split = v == "clay" ? yr::runtime::DebugView::Clay : yr::runtime::DebugView::Wireframe;
+        } else if (arg == "--split-pos") {
+            const auto v = next_val(arg);
+            const bool zero = v == "0";
+            if ((!zero && !parse_u32(v, opts.split_percent)) || opts.split_percent > 100u) {
+                std::cerr << "Invalid --split-pos value: " << v << "\n";
+                return false;
+            }
+            if (zero) opts.split_percent = 0;
+        } else if (arg == "--split-html") {
+            const auto v = next_val(arg);
+            if (v.empty()) return false;
+            opts.split_html = std::string(v);
         } else if (arg == "--update-result") {
             const auto v = next_val(arg);
             if (v.empty()) return false;
@@ -151,6 +176,9 @@ int run_headless(const CliOptions& opts) {
         return 1;
     }
 
+    editor.runtime().set_debug_view(opts.split);
+    editor.set_split_position(static_cast<yr::f32>(opts.split_percent) / 100.0f);
+
     while (editor.update_check_running()) { // bounded by the fetch timeout
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -171,6 +199,15 @@ int run_headless(const CliOptions& opts) {
             return 1;
         }
         yr::log_info("Exported headless editor frame: " + png_path.string());
+    }
+
+    if (!opts.split_html.empty()) {
+        if (auto page = editor.export_split_compare(std::filesystem::path(opts.split_html)); !page) {
+            yr::log_error("Failed to write the comparison page: " + page.error().message);
+            editor.shutdown();
+            return 1;
+        }
+        yr::log_info("Exported comparison page: " + opts.split_html);
     }
 
     const auto& m = editor.last_metrics();
@@ -214,6 +251,9 @@ int run_windowed(const CliOptions& opts) {
         yr::log_error("Failed to initialize windowed editor: " + init_res.error().message);
         return 1;
     }
+
+    editor.runtime().set_debug_view(opts.split);
+    editor.set_split_position(static_cast<yr::f32>(opts.split_percent) / 100.0f);
 
     auto* sdl_win = static_cast<SDL_Window*>(window->native_handle());
     const SDL_WindowID my_win_id = sdl_win ? SDL_GetWindowID(sdl_win) : 0;

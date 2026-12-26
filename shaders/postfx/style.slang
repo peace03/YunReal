@@ -188,5 +188,29 @@ float4 fs_wireframe(StyleVertex input) : SV_Target0 {
         }
     }
     line_v *= lerp(1.0f, 0.3f, smoothstep(0.35f, 0.9f, covered / 25.0f)) * saturate(params.y);
-    return blend_out(p, to_srgb(lerp(c, ink.rgb, line_v)));
+    return float4(blend_out(p, to_srgb(lerp(c, ink.rgb, line_v))).rgb, 1.0f);
+}
+
+/// Untextured geometry: a neutral material under a key light over the viewer's left shoulder.
+/// g_prep holds ambient occlusion when grid.w is set.
+[shader("fragment")]
+float4 fs_clay(StyleVertex input) : SV_Target0 {
+    int2 p = int2(input.position.xy);
+    float3 c = paper.rgb * 0.12f; // sky
+    if (g_depth.Load(int3(p, 0)) > 0.0f) {
+        float3 n = normalize(g_normal.Load(int3(p, 0)).xyz);
+        float3 v = view_dir.xyz;
+        float3 right = normalize(cross(float3(0, 1, 0), v) + float3(1e-4f, 0, 0));
+        float3 key = normalize(v + float3(0, 0.9f, 0) - 0.7f * right);
+        float half_key = 0.5f + 0.5f * dot(n, key);
+        float light = 0.22f + 0.13f * n.y + 0.75f * half_key * half_key;
+        if (grid.w > 0.0f) {
+            float2 o = resolution.zw; // the AO is noisy and half size: average a small tent
+            float ao = g_prep.SampleLevel(g_linear, input.uv + float2(o.x, o.y), 0.0f).r + g_prep.SampleLevel(g_linear, input.uv + float2(-o.x, o.y), 0.0f).r +
+                       g_prep.SampleLevel(g_linear, input.uv + float2(o.x, -o.y), 0.0f).r + g_prep.SampleLevel(g_linear, input.uv - o, 0.0f).r;
+            light *= 0.25f * ao;
+        }
+        c = paper.rgb * light;
+    }
+    return float4(blend_out(p, to_srgb(c)).rgb, 1.0f);
 }

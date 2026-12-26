@@ -15,7 +15,8 @@
 namespace yr::render {
 
 /// Order of ecs::kStylePresets.
-enum class StylePreset : u32 { Photoreal = 0, CelShading, Retro3d, PixelArt, Sketch, Watercolor, OneBit, Wireframe };
+enum class StylePreset : u32 { Photoreal = 0, CelShading, Retro3d, PixelArt, Sketch, Watercolor, OneBit, Wireframe,
+    Clay }; ///< Clay: untextured geometry view (runtime debug view), not a scene preset
 inline constexpr usize kStylePresetCount = 8;
 
 struct StyleFrame {
@@ -45,6 +46,8 @@ struct StyleInputs {
     rhi::TextureHandle wire_depth{}; ///< wireframe only: depth of the line pass
     PbrCameraData camera;            ///< the camera `depth` was rendered with
     f32 time_s = 0.0f;
+    rhi::TextureHandle ao{};      ///< Clay only, optional: ambient occlusion of any size
+    bool target_is_empty = false; ///< the target holds no image yet: nothing is copied or blended over
 };
 
 class StylePass {

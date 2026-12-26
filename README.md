@@ -65,6 +65,7 @@ YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기
 - `.mcp.json`(저장소 루트와 새 프로젝트)에는 무료 에셋 검색용 [game-assets](https://github.com/Rare-Works/game-assets) MCP(`uvx game-assets==0.65.0`, MIT)도 들어 있습니다. `uv`가 없으면 이 서버만 연결에 실패합니다. 라이선스 규칙은 `yunreal-asset-mesh` 스킬을 따릅니다.
 - 엔진 폴더를 옮겼거나 이전 템플릿으로 만든 프로젝트는 프로젝트 폴더에서 `<엔진>\yunreal.cmd sync-project --engine <엔진>` 한 번으로 다시 연결됩니다. 생성기가 만든 bat 만 새 것으로 바꾸고 직접 만든 bat 은 그대로 둡니다. 타이틀·메뉴는 `scripts\play.luau`가 있는 프로젝트에서 켜집니다.
 - **엔진 업데이트**: 에디터는 켜질 때 뒤에서 `origin/main`을 확인하고, 새 커밋이 있으면 위쪽에 "엔진 업데이트 있음 (N개 커밋)" 배너를 보여 줍니다. [업데이트]를 누르면 에디터가 닫히고 `scripts/update_engine.ps1`이 창 없이 받기 → 릴리스 증분 빌드 → `sync-project` → 에디터 다시 열기를 합니다. 실패하면 이전 소스와 실행 파일로 되돌리고 로그 경로(`build/update/logs/`)를 보여 줍니다. 엔진 폴더가 `main` 브랜치이고 커밋하지 않은 변경이 없을 때만 동작합니다. 수동 확인은 툴바의 **엔진 → 업데이트 확인**, 자동 확인 끄기는 `--no-update-check` 또는 `YUNREAL_NO_UPDATE_CHECK=1`입니다.
+- **분할 비교**: 에디터 툴바의 [분할 비교]에서 클레이나 와이어프레임을 고르면 뷰포트가 끌 수 있는 경계로 나뉩니다(왼쪽 형상, 오른쪽 최종 렌더). [비교 페이지 저장 (HTML)]은 인터넷 없이 열리는 비교 페이지 한 개를 `captures/split_compare/`에 만듭니다. 이미 있는 캡처 두 장은 `yunreal_cli compare-html <왼쪽.png> <오른쪽.png> --out <page.html>`로 묶습니다.
 
 ### 2. 빌드 및 전체 테스트 (Windows MSVC + Ninja)
 

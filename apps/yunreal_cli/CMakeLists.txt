@@ -1,5 +1,6 @@
 add_executable(yunreal_cli
     src/cmd_asset_import.cpp
+    src/cmd_compare.cpp
     src/cmd_pak.cpp
     src/cmd_polyhaven.cpp
     src/cmd_project.cpp

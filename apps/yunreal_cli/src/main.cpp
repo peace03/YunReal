@@ -1,5 +1,6 @@
 #include "cmd_asset_import.hpp"
 #include "cmd_pak.hpp"
+#include "cmd_compare.hpp"
 #include "cmd_polyhaven.hpp"
 #include "cmd_project.hpp"
 #include "cmd_texture.hpp"
@@ -84,6 +85,8 @@ void print_usage() {
               << "  inspect   --scene <path> [--query <q>]                Inspect entities/components as JSON\n"
               << "  diff      --candidate <png> --golden <png> [--threshold <0.99>]\n"
               << "                                                        Compare two images with SSIM/PSNR\n"
+              << "  compare-html <left.png> <right.png> --out <page.html> [--title <text>] [--left-label <text>]\n"
+              << "            [--right-label <text>] [--position <0..100>]  Offline page with a draggable divider\n"
               << "  render    --scene <path> --out <dir> [--width 640] [--height 360] [--aov lit]\n"
               << "                                                        Headless AOV capture / render\n"
               << "  asset     import <gltf> --out <dir> [--name <id>] [--target-height <m>]\n"
@@ -405,6 +408,9 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "diff") {
             return handle_diff(sub_args);
+        }
+        if (subcommand == "compare-html") {
+            return yr::cli::handle_compare_html(sub_args);
         }
         if (subcommand == "render") {
             return handle_render(sub_args);

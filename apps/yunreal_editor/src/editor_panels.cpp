@@ -1,6 +1,7 @@
 #include "editor_panels.hpp"
 #include "editor_inspector.hpp"
 #include "editor_math.hpp"
+#include "editor_split_view.hpp"
 #include "editor_update_panel.hpp"
 #include "editor_viewport.hpp"
 
@@ -153,6 +154,8 @@ void draw_transport_toolbar_panel(EditorApp& app) {
 
     // Second row, so a long message is never cut by the controls.
     draw_engine_menu(app);
+    ImGui::SameLine();
+    draw_split_view_menu(app);
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", app.status_message().c_str());

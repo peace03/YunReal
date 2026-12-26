@@ -1009,6 +1009,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         still.view_proj = mat4_to_array(vp_unjittered);
         still.jitter = {0.0f, 0.0f};
         if (auto r = register_style_passes(render_graph, camera, still, draws); !r) return std::unexpected(r.error());
+        if (auto r = register_view_passes(render_graph, camera, still, draws, extra_aov_outputs); !r) return std::unexpected(r.error());
     }
     if (auto r = register_fx_pass(render_graph); !r) return std::unexpected(r.error()); // Phase I-4 (off = no pass)
     if (auto r = render_graph.mark_output("final_ldr"); !r) {

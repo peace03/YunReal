@@ -220,6 +220,7 @@ YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합
 
 - 저작권: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. 라이선스: <https://github.com/NVlabs/nanolize/blob/main/LICENSE>(2026-12-26 확인).
 - 사용 범위: 코드·프롬프트·에셋을 복사하지 않았습니다. 다음 아이디어만 참고해 새로 썼습니다: 라벨 붙은 컨택트 시트로 컷을 리뷰(`scripts/contact_sheet.py`), SHOTS·PROPS 선언 표와 공용 팩토리(`tools/long_qa/props.py`, `.claude/skills/yunreal-asset-mesh/blender_shots.py`), Blender headless 실행 규칙(`yunreal-asset-mesh` 스킬).
+- 분할 비교(커밋 b922c40d 확인): 클레이 화면과 최종 렌더를 슬라이더로 나눠 보는 아이디어만 참고해 `apps/yunreal_editor/src/editor_split_view.cpp`와 `engine/asset/src/split_compare.cpp`를 새로 썼습니다. 루트 `LICENSE`와 `nano-code2video/harness/LICENSE`·`NOTICE` 모두 Apache License 2.0입니다.
 - 그 저장소에 함께 있는 모션 캡처·글꼴·인체·사진 자산은 받지 않았습니다.
 
 ## Pluh Inc. Godot 4 VFX 애드온(2026) — MIT License (설계 참고, 코드 미포함)
@@ -3172,7 +3173,7 @@ THE SOFTWARE.
 
 - 저작권: © 2014-2021 Adobe (http://www.adobe.com/). Noto는 Google Inc.의 상표입니다. 글꼴 파일에 Reserved Font Name 선언은 없습니다.
 - 파일: `assets/fonts/noto_sans_kr/NotoSansKR-Regular.otf` (4,644,748바이트, SHA-256 `69975a0ac8472717870aefeab0a4d52739308d90856b9955313b2ad5e0148d68`). 업스트림 `Sans/SubsetOTF/KR/NotoSansKR-Regular.otf`(커밋 `f8d157532fbfaeda587e826d4cd5b21a49186f7c`)를 **수정하지 않고** 담았습니다. 라이선스 원문은 같은 폴더의 `OFL.txt`입니다.
-- 사용 범위: Dear ImGui 도구 화면(`engine/editor_overlay`, `apps/yunreal_editor`)의 한글 글꼴로만 씁니다(Phase I-3). 게임 화면(RmlUi·플레이어 HUD)은 쓰지 않습니다.
+- 사용 범위: Dear ImGui 도구 화면(`engine/editor_overlay`, `apps/yunreal_editor`)의 한글 글꼴로 쓰고(Phase I-3), 오프라인 비교 페이지(`engine/asset/src/split_compare.cpp`)에 수정하지 않은 파일을 저작권·OFL 표시와 함께 내장합니다. 게임 화면(RmlUi·플레이어 HUD)은 쓰지 않습니다.
 - OFL 1.1 의무: 글꼴만 따로 팔지 않고, 재배포할 때 저작권 표시와 라이선스 전문을 함께 둡니다. 글꼴을 고치면 같은 OFL로 배포해야 합니다. 이 글꼴로 만든 화면·문서에는 OFL이 적용되지 않습니다.
 
 ```text

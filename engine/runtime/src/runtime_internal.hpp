@@ -615,6 +615,14 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<void> register_style_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,
                                                      const render::PbrCameraData& unjittered,
                                                      const std::vector<render::PbrDrawItem>& draws);
+    /// Geometry views (AOVs "clay" and "wireframe"): the live debug_view and the ones a capture asks for.
+    DebugView debug_view = DebugView::Off;
+    std::unique_ptr<render::StylePass> view_pass; ///< null until the first view
+    [[nodiscard]] Result<void> register_view_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,
+                                                    const render::PbrCameraData& unjittered,
+                                                    const std::vector<render::PbrDrawItem>& draws,
+                                                    const std::vector<std::string>& extra_aov_outputs);
+    [[nodiscard]] Result<std::string> set_debug_view_json(std::string_view params);
     void release_style();
     [[nodiscard]] Result<std::string> style_json(std::string note);
     [[nodiscard]] Result<std::string> set_style_json(std::string_view params);

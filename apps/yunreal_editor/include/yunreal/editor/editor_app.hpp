@@ -9,6 +9,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <deque>
 #include <filesystem>
 #include <functional>
@@ -138,6 +139,17 @@ public:
         active_aov_ = aov;
     }
 
+    // Split view (editor_split_view.cpp). runtime().set_debug_view() chooses the left side; Off = no split.
+    [[nodiscard]] f32 split_position() const noexcept {
+        return split_position_;
+    }
+    void set_split_position(f32 position) noexcept {
+        split_position_ = std::clamp(position, 0.0f, 1.0f);
+    }
+    /// Writes the left view and the final render of one frame as an offline comparison page and returns
+    /// its path. An empty `output` = captures/split_compare/ under the working directory.
+    [[nodiscard]] Result<std::filesystem::path> export_split_compare(const std::filesystem::path& output = {});
+
     [[nodiscard]] GizmoOperation gizmo_operation() const noexcept {
         return gizmo_op_;
     }
@@ -237,6 +249,7 @@ private:
 
     bool playing_ = false;
     AovChannel active_aov_ = AovChannel::Lit;
+    f32 split_position_ = 0.5f; ///< divider, share of the viewport width
     GizmoOperation gizmo_op_ = GizmoOperation::Translate;
     GizmoSpace gizmo_space_ = GizmoSpace::World;
 

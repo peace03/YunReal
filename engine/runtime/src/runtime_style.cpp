@@ -1,5 +1,6 @@
 // Art style presets (RenderStyle -> render::StylePass) and the orthographic / isometric camera: the
 // per-frame side and the MCP tools render.set_style_preset, render.get_style_preset, camera.set_projection.
+// Also the geometry views "clay" and "wireframe" (render.set_debug_view), which leave the final image alone.
 #include "runtime_internal.hpp"
 
 #include "yunreal/core/log.hpp"
@@ -10,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <tuple>
 
 namespace yr::runtime {
 
@@ -28,6 +30,15 @@ struct ProjectionParams {
     std::optional<f32> ortho_height_m, yaw_deg, pitch_deg, distance_m;
     std::optional<std::string> target;
     std::optional<std::array<f32, 3>> focus;
+};
+
+struct DebugViewParams {
+    std::string view;
+};
+
+struct DebugViewResponse {
+    bool ok = true;
+    std::string view;
 };
 
 struct PresetInfo {
@@ -164,8 +175,67 @@ Result<void> EngineRuntime::Impl::register_style_passes(render::RenderGraph& gra
     });
 }
 
+Result<void> EngineRuntime::Impl::register_view_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,
+                                                       const render::PbrCameraData& unjittered,
+                                                       const std::vector<render::PbrDrawItem>& draws,
+                                                       const std::vector<std::string>& extra_aov_outputs) {
+    for (const auto& [view, name, preset] : {std::tuple{DebugView::Clay, "clay", render::StylePreset::Clay},
+                                             std::tuple{DebugView::Wireframe, "wireframe", render::StylePreset::Wireframe}}) {
+        if (debug_view != view && std::ranges::find(extra_aov_outputs, name) == extra_aov_outputs.end()) continue;
+        const bool wire = view == DebugView::Wireframe;
+        const std::string output = name;
+        if (auto r = graph.add_resource({.name = output, .format = "RGBA8_UNORM", .render_target = true}); !r) return r;
+        render::RdgPassDesc pass{.name = "view_" + output, .type = render::RdgPassType::Graphics,
+                                 .reads = {"depth", "gbuffer_normal", "gbuffer_albedo", wire ? "wire_depth" : "gtao"},
+                                 .writes = {output}};
+        // The wireframe style has already registered the same lines.
+        if (wire && !(style_frame.active() && style_frame.preset == render::StylePreset::Wireframe)) {
+            auto lines = render::register_wireframe_lines(
+                graph, [this, camera = unjittered, draws](rhi::IRhiDevice& dev, rhi::IRhiCommandList& cmd,
+                                                          const render::PbrGbufferTargets& targets) {
+                    return pbr_pipeline.render_gbuffer(dev, cmd, camera, draws, targets);
+                });
+            if (!lines) return lines;
+        }
+        if (!view_pass) view_pass = std::make_unique<render::StylePass>();
+        auto added = graph.add_pass(pass, [this, wire, preset, output, camera](rhi::IRhiCommandList& cmd,
+                                                                               const render::RdgExecutionContext& ctx) -> Result<void> {
+            const render::StyleInputs in{.target = ctx.texture(output),
+                                         .depth = ctx.texture("depth"),
+                                         .normal = ctx.texture("gbuffer_normal"),
+                                         .albedo = ctx.texture("gbuffer_albedo"),
+                                         .wire_depth = wire ? ctx.texture("wire_depth") : rhi::TextureHandle{},
+                                         .camera = camera,
+                                         .ao = wire ? rhi::TextureHandle{} : ctx.texture("gtao"),
+                                         .target_is_empty = true};
+            return view_pass->record(*ctx.device, cmd, render::style_defaults(preset), in, true);
+        });
+        if (!added) return added;
+        if (auto r = graph.mark_output(output); !r) return r;
+    }
+    return {};
+}
+
+Result<std::string> EngineRuntime::Impl::set_debug_view_json(std::string_view params) {
+    auto p = parse<DebugViewParams>(params, "render.set_debug_view");
+    if (!p) return std::unexpected(p.error());
+    if (p->view == "off") debug_view = DebugView::Off;
+    else if (p->view == "clay") debug_view = DebugView::Clay;
+    else if (p->view == "wireframe") debug_view = DebugView::Wireframe;
+    else return make_error(ErrorCode::InvalidArgument, "render.set_debug_view: view must be off, clay or wireframe.");
+    return write(DebugViewResponse{.view = p->view});
+}
+
+void EngineRuntime::set_debug_view(DebugView view) noexcept {
+    if (impl_) impl_->debug_view = view;
+}
+
+DebugView EngineRuntime::debug_view() const noexcept { return impl_ ? impl_->debug_view : DebugView::Off; }
+
 void EngineRuntime::Impl::release_style() {
     if (style_pass && device) style_pass->destroy(*device);
+    if (view_pass && device) view_pass->destroy(*device);
+    view_pass.reset();
     style_pass.reset();
     style_frame = {};
 }
@@ -254,6 +324,13 @@ void EngineRuntime::Impl::register_style_tools(ai_bridge::IMcpToolRegistry& regi
                             .description = "Current art style and the list of presets with what each is for.",
                             .input_schema_json = R"J({"type":"object","additionalProperties":false,"properties":{}})J"},
                            [this](std::string_view) { return style_json({}); });
+    registry.register_tool({.name = "render.set_debug_view",
+                            .description = "Renders an untextured clay or a wireframe view of the live camera beside the final image, which "
+                                           "does not change (editor split view, profiling). Default off = no cost. One-off captures do not "
+                                           "need it: ask render.capture_aov for the aovs lit, clay, wireframe.",
+                            .input_schema_json =
+                                R"J({"type":"object","additionalProperties":false,"required":["view"],"properties":{"view":{"type":"string","enum":["off","clay","wireframe"]}}})J"},
+                           [this](std::string_view p) { return set_debug_view_json(p); });
     registry.register_tool({.name = "camera.set_projection",
                             .description = "Projection of a camera (default: the primary one): perspective, orthographic (parallel rays along its "
                                            "Transform) or isometric (quarter view around target / focus from yaw / pitch; the Transform is kept, "

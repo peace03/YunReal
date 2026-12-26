@@ -1,5 +1,6 @@
 #include "editor_viewport.hpp"
 #include "editor_math.hpp"
+#include "editor_split_view.hpp"
 
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/editor/editor_app.hpp"
@@ -135,6 +136,8 @@ void draw_viewport_panel(EditorApp& app) {
     } else {
         ImGui::Dummy(img_size);
     }
+
+    draw_split_view(app, img_min, img_size, channel == AovChannel::Lit || fallback_to_lit ? "최종 렌더" : aov_channel_label(channel));
 
     // Overlays must project with the aspect the runtime rendered at, since the image is
     // stretched into the panel.

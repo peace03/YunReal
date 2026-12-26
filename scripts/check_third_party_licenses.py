@@ -38,7 +38,7 @@ EXTRA_REQUIRED = [
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
 ALLOWED_ORPHANS = [
     "pluh inc. godot 4 vfx",
-    "nvlabs/nanolize",  # nano-code2video: design reference only (contact sheet, SHOTS/PROPS tables)
+    "nvlabs/nanolize",  # nano-code2video: design reference only (contact sheet, SHOTS/PROPS tables, split view)
     "makehuman mpfb2",
     "tokisangames/terrain3d",
     "zylann/godot_voxel",

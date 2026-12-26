@@ -134,6 +134,7 @@
 
 - **스타일 패스** (`StylePass`, `shaders/postfx/style*.slang`): 톤맵·포렌식 뒤, 화면 효과(`screen_fx`)와 UI 앞에서 `final_ldr`을 다시 칠합니다. RDG 패스 `style`이 GPU 패스 `style_prep`(큰 픽셀 또는 반해상도 붓질)과 `style_final`을 기록합니다. `photoreal`이거나 `strength`가 0이면 패스·파이프라인·텍스처를 만들지 않습니다. TAA 뒤라 히스토리에 섞이지 않습니다.
 - **와이어프레임** (`register_wireframe_lines` + `IRhiCommandList::set_wireframe_override`): 재지정이 켜진 동안 `set_pipeline`이 같은 파이프라인의 선 채움 쌍둥이(첫 사용 때 생성)를 묶습니다. 그래서 G-버퍼 패스 전체(메시·캐릭터·지형·식생·잔디)를 `wire_*` 임시 타깃에 한 번 더 그려 실제 삼각형 선을 얻고, 장면 깊이와 비교해 가려진 선을 뺍니다. `StylePass`와 독립이라 다른 뷰(분할 화면 등)에서도 `wire_depth`만 읽으면 됩니다.
+- **클레이·와이어프레임 화면** (`EngineRuntime::set_debug_view`, AOV `clay`·`wireframe`): 별도 `StylePass`가 새 RGBA8 텍스처에 그립니다. `final_ldr`은 읽지도 쓰지도 않습니다. 클레이는 G-버퍼 노멀·깊이와 `gtao`를, 와이어프레임은 위의 선 패스를 씁니다. 꺼져 있으면 패스·파이프라인·텍스처를 만들지 않습니다. 에디터가 분할 비교의 왼쪽에 씁니다(`docs/experiments/split_view/LOG.md`).
 - **직교 투영**: `PbrCameraData::near_plane`이 **음수**이면 직교 카메라이고 근평면 거리는 절댓값입니다. 부호가 그대로 셰이더에 갑니다. 새 코드는 `orthographic()`·`near_distance()`·`shading_eye()`를 쓰십시오.
 - **직교 셰이더 변형**: 직교용 셰이더 코드는 전부 `#ifdef YR_ORTHOGRAPHIC` 안에 둡니다. 실행 시 분기는 타지 않아도 원근 영상의 픽셀 몇 개를 1/255만큼 바꿨기 때문입니다(측정: 장면당 6~21픽셀). 프레임이 직교 카메라이면 런타임이 `IRhiCommandList::set_orthographic(true)`를 켜고, RHI는 바인딩된 파이프라인의 변형을 **처음 쓸 때** 만들어 끼웁니다(`ShaderDesc::orthographic`, `asset::shader_variant`). 정의를 언급하지 않는 셰이더는 원래 파이프라인을 그대로 씁니다. 직교 카메라를 안 쓰면 아무것도 컴파일하지 않습니다. 셰이더에서 뷰 거리가 필요하면 `clip.w` 대신 `YR_CLIP_VIEW_DEPTH`, 근평면 거리는 `YR_NEAR`를 쓰십시오.
 - **직교에서 달라지는 것**: CSM은 이때 4단을 균등 분할하고, 식생 Hi-Z 가림 컬링은 끕니다. 물·유리의 화면 공간 반사는 직교에서 하늘 반사로 대신합니다.

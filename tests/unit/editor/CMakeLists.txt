@@ -1,6 +1,7 @@
 add_executable(yr_editor_tests
     test_editor_app.cpp
     test_engine_update.cpp
+    test_split_view.cpp
     test_emoji_tint.cpp
     test_player_hud.cpp
     test_player_ui.cpp

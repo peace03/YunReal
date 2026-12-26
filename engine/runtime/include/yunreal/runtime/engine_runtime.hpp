@@ -356,6 +356,8 @@ struct GraphicsStatus {
     u32 resolution_changes = 0; ///< since dynamic resolution started
 };
 
+enum class DebugView : u32 { Off = 0, Clay, Wireframe };
+
 class EngineRuntime {
 public:
     EngineRuntime();
@@ -515,6 +517,11 @@ public:
 
     /// Returns the final tonemapped LDR texture produced by the last render_frame() call.
     [[nodiscard]] rhi::TextureHandle last_lit_texture() const noexcept;
+
+    /// Renders a geometry view beside the final image from the next frame on (editor split view):
+    /// aov_texture("clay") / aov_texture("wireframe"). The final image never changes; Off adds no pass.
+    void set_debug_view(DebugView view) noexcept;
+    [[nodiscard]] DebugView debug_view() const noexcept;
 
     /// Returns the GPU texture handle for a named RDG resource/AOV from the last frame.
     [[nodiscard]] rhi::TextureHandle aov_texture(std::string_view aov_name) const noexcept;

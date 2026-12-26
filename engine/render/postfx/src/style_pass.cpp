@@ -33,7 +33,7 @@ struct Recipe {
     const char* final_entry;
     u32 paint_radius;       ///< fs_paint only
 };
-constexpr std::array<Recipe, kStylePresetCount> kRecipes{{
+constexpr std::array<Recipe, kStylePresetCount + 1> kRecipes{{ // scene presets, then Clay
     {nullptr, nullptr, nullptr, 0},
     {"fs_paint", nullptr, "fs_cel", 2},
     {"fs_cells", "STYLE_RETRO", "fs_cells", 0},
@@ -42,6 +42,7 @@ constexpr std::array<Recipe, kStylePresetCount> kRecipes{{
     {"fs_paint", nullptr, "fs_watercolor", 4},
     {"fs_cells", nullptr, "fs_1bit", 0},
     {nullptr, nullptr, "fs_wireframe", 0},
+    {nullptr, nullptr, "fs_clay", 0},
 }};
 
 [[nodiscard]] u32 default_pixel_height(StylePreset p) noexcept {
@@ -80,6 +81,7 @@ StyleFrame style_defaults(StylePreset preset) noexcept {
         f.ink = {0.45f, 0.85f, 1.0f};
         f.paper = {0.045f, 0.055f, 0.075f};
         break;
+    case StylePreset::Clay: f.paper = {0.62f, 0.60f, 0.57f}; break;
     default: break;
     }
     return f;
@@ -266,8 +268,13 @@ Result<void> StylePass::record(rhi::IRhiDevice& device, rhi::IRhiCommandList& cm
         return make_error(ErrorCode::InvalidArgument, "Style presets need a valid colour target.");
     }
     const Recipe& recipe = kRecipes[static_cast<usize>(frame.preset)];
-    if (auto r = s.ensure(device, s.source, size, format, false, "style_source"); !r) return r;
-    cmd.copy_texture(s.source.texture, in.target);
+    rhi::TextureHandle source = s.black;
+    if (!in.target_is_empty) {
+        if (auto r = s.ensure(device, s.source, size, format, false, "style_source"); !r) return r;
+        cmd.copy_texture(s.source.texture, in.target);
+        source = s.source.texture;
+    }
+    const bool clay_ao = frame.preset == StylePreset::Clay && in.ao.is_valid();
 
     const u32 cell = style_cell_size(frame, size.y);
     const bool cells = cell > 1u || recipe.paint_radius == 0u;
@@ -284,7 +291,7 @@ Result<void> StylePass::record(rhi::IRhiDevice& device, rhi::IRhiCommandList& cm
         .inv_view_proj = iv,
         .resolution = {w, h, 1.0f / w, 1.0f / h},
         .grid = {static_cast<f32>(prep_size.x), static_cast<f32>(prep_size.y), static_cast<f32>(cell),
-                 static_cast<f32>(recipe.paint_radius)},
+                 clay_ao ? 1.0f : static_cast<f32>(recipe.paint_radius)},
         .depth = {in.camera.near_plane, in.camera.far_plane, in.camera.orthographic() ? 1.0f : 0.0f, 2.0f / (proj11 * h)},
         .params = {std::clamp(frame.strength, 0.0f, 1.0f), std::clamp(frame.outline, 0.0f, 2.0f),
                    std::clamp(frame.pattern_scale, 0.25f, 4.0f), frame.levels},
@@ -305,7 +312,7 @@ Result<void> StylePass::record(rhi::IRhiDevice& device, rhi::IRhiCommandList& cm
                                .debug_name = name});
         cmd.set_pipeline(pso);
         cmd.set_uniform_buffer(0, 0, s.ubo, offset, kUboStride);
-        cmd.set_texture(0, 1, s.source.texture);
+        cmd.set_texture(0, 1, source);
         cmd.set_texture(0, 2, in.depth);
         cmd.set_texture(0, 3, in.normal);
         cmd.set_texture(0, 4, in.albedo);
@@ -315,7 +322,7 @@ Result<void> StylePass::record(rhi::IRhiDevice& device, rhi::IRhiCommandList& cm
         cmd.draw({.vertex_count = 3});
         cmd.end_render_pass();
     };
-    rhi::TextureHandle prep = s.black;
+    rhi::TextureHandle prep = clay_ao ? in.ao : s.black;
     if (recipe.prep_entry != nullptr) {
         auto pso = s.pipeline(device, "style_prep.slang", recipe.prep_entry, recipe.prep_define, rhi::Format::RGBA8_UNORM);
         if (!pso) return std::unexpected(pso.error());
