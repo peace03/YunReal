@@ -13,6 +13,7 @@
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <thread>
 
 namespace {
 
@@ -25,6 +26,9 @@ struct CliOptions {
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;
     bool bg_input = false;
+    bool update_check = false; // headless only: windowed runs check unless no_update_check
+    bool no_update_check = false;
+    std::string update_result;
 };
 
 void print_usage() {
@@ -39,6 +43,9 @@ void print_usage() {
               << "  --height <H>       Viewport/window height in pixels (default: 720)\n"
               << "  --out <dir>        Output directory for headless editor_frame.png capture\n"
               << "  --bg-input         Accept input posted by scripts/bg_input.ps1\n"
+              << "  --no-update-check  Do not look for engine updates (same as YUNREAL_NO_UPDATE_CHECK=1)\n"
+              << "  --update-check     Look for engine updates in headless mode too\n"
+              << "  --update-result <file>  Show the result written by scripts/update_engine.ps1\n"
               << "  --help, -h         Show this help message\n";
 }
 
@@ -65,6 +72,14 @@ void print_usage() {
         }
         if (arg == "--bg-input") {
             opts.bg_input = true;
+            continue;
+        }
+        if (arg == "--no-update-check") {
+            opts.no_update_check = true;
+            continue;
+        }
+        if (arg == "--update-check") {
+            opts.update_check = true;
             continue;
         }
         if (arg == "--headless") {
@@ -104,12 +119,21 @@ void print_usage() {
             const auto v = next_val(arg);
             if (v.empty()) return false;
             opts.out_dir = std::string(v);
+        } else if (arg == "--update-result") {
+            const auto v = next_val(arg);
+            if (v.empty()) return false;
+            opts.update_result = std::string(v);
         } else {
             std::cerr << "Unknown option: " << arg << "\n";
             return false;
         }
     }
     return true;
+}
+
+[[nodiscard]] bool update_check_disabled(const CliOptions& opts) {
+    const char* env = std::getenv("YUNREAL_NO_UPDATE_CHECK");
+    return opts.no_update_check || (env != nullptr && std::string_view(env) == "1");
 }
 
 int run_headless(const CliOptions& opts) {
@@ -119,12 +143,17 @@ int run_headless(const CliOptions& opts) {
     cfg.width = opts.width;
     cfg.height = opts.height;
     cfg.initial_scene = std::filesystem::path(opts.scene_path);
+    cfg.check_updates = opts.update_check && !update_check_disabled(opts);
+    cfg.update_report = std::filesystem::path(opts.update_result);
 
     if (auto init_res = editor.initialize(cfg); !init_res) {
         yr::log_error("Failed to initialize headless editor: " + init_res.error().message);
         return 1;
     }
 
+    while (editor.update_check_running()) { // bounded by the fetch timeout
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
     for (yr::u32 f = 0; f < opts.frames; ++f) {
         auto frame_res = editor.tick_and_render_frame();
         if (!frame_res) {
@@ -178,6 +207,8 @@ int run_windowed(const CliOptions& opts) {
     cfg.height = fb0.y > 0 ? fb0.y : opts.height;
     cfg.initial_scene = std::filesystem::path(opts.scene_path);
     cfg.window = window.get();
+    cfg.check_updates = !update_check_disabled(opts);
+    cfg.update_report = std::filesystem::path(opts.update_result);
 
     if (auto init_res = editor.initialize(cfg); !init_res) {
         yr::log_error("Failed to initialize windowed editor: " + init_res.error().message);
@@ -249,6 +280,9 @@ int run_windowed(const CliOptions& opts) {
 
         if (auto pres = device->present_swapchain(); !pres) {
             yr::log_warn("Swapchain present warning: " + pres.error().message);
+        }
+        if (editor.exit_requested()) { // scripts/update_engine.ps1 waits for this process
+            running = false;
         }
     }
 

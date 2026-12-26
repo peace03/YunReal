@@ -1,6 +1,7 @@
 #include "editor_panels.hpp"
 #include "editor_inspector.hpp"
 #include "editor_math.hpp"
+#include "editor_update_panel.hpp"
 #include "editor_viewport.hpp"
 
 #include "yunreal/ecs/components.hpp"
@@ -151,6 +152,8 @@ void draw_transport_toolbar_panel(EditorApp& app) {
     }
 
     // Second row, so a long message is never cut by the controls.
+    draw_engine_menu(app);
+    ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", app.status_message().c_str());
 
@@ -412,8 +415,11 @@ void draw_mcp_console_panel(EditorApp& app) {
 
 void draw_editor_ui(EditorApp& app) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->WorkPos);
-    ImGui::SetNextWindowSize(viewport->WorkSize);
+    const f32 banner = draw_update_banner(app); // 0 without an update: the layout is then untouched
+    const ImVec2 host_pos(viewport->WorkPos.x, viewport->WorkPos.y + banner);
+    const ImVec2 host_size(viewport->WorkSize.x, (std::max)(viewport->WorkSize.y - banner, 1.0f));
+    ImGui::SetNextWindowPos(host_pos);
+    ImGui::SetNextWindowSize(host_size);
     ImGui::SetNextWindowViewport(viewport->ID);
 
     const ImGuiWindowFlags host_flags =
@@ -431,7 +437,7 @@ void draw_editor_ui(EditorApp& app) {
     const ImGuiID dockspace_id = ImGui::GetID("YunRealEditorDockSpace");
     if (!app.dock_layout_initialized()) {
         app.dock_layout_initialized() = true;
-        build_default_dock_layout(dockspace_id, viewport->WorkPos, viewport->WorkSize);
+        build_default_dock_layout(dockspace_id, viewport->WorkPos, viewport->WorkSize); // full size: dismissing the banner restores it exactly
     }
     ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
     ImGui::End();

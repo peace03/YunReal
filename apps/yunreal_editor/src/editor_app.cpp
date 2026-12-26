@@ -23,13 +23,15 @@ bool load_korean_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 p
     if (!std::filesystem::is_regular_file(font_path, ec)) {
         return false;
     }
-    // GetGlyphRangesKorean in ImGui 1.91.9 = Latin + jamo + the full 11172 precomposed syllables.
+    // GetGlyphRangesKorean of ImGui 1.91.9 (Latin, jamo, the 11172 syllables) plus the dashes, arrows and
+    // circled digits of commit subjects. U+2026 stays out: ImGui draws its own "..." for cut labels.
+    static const ImWchar kRanges[] = {0x0020, 0x00FF, 0x2010, 0x2025, 0x2190, 0x2199, 0x2460, 0x2473,
+                                      0x3131, 0x3163, 0xAC00, 0xD7A3, 0xFFFD, 0xFFFD, 0};
     ImFontConfig cfg{};
     cfg.OversampleH = 1; // keeps the ~11k-glyph atlas small
     cfg.OversampleV = 1;
     const std::string utf8_path = font_path.generic_string();
-    return io.Fonts->AddFontFromFileTTF(utf8_path.c_str(), pixel_size, &cfg,
-                                        io.Fonts->GetGlyphRangesKorean()) != nullptr;
+    return io.Fonts->AddFontFromFileTTF(utf8_path.c_str(), pixel_size, &cfg, kRanges) != nullptr;
 }
 
 bool merge_emoji_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 pixel_size) {
@@ -180,10 +182,20 @@ Result<void> EditorApp::initialize(const EditorConfig& config) {
     }
 
     status_message_ = "Editor Initialized";
+    if (!config.update_report.empty()) {
+        update_report_ = read_update_report(config.update_report);
+    }
+    if (config.check_updates) {
+        check_for_updates(false);
+    }
     return {};
 }
 
 void EditorApp::shutdown() {
+    update_checker_.stop();
+    update_status_ = {};
+    update_report_.reset();
+    update_check_manual_ = update_dismissed_ = update_unsaved_ = exit_requested_ = false;
     if (rhi::IRhiDevice* device = runtime_.rhi_device()) {
         device->wait_idle();
         if (composite_target_.is_valid()) {

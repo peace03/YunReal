@@ -64,6 +64,7 @@ YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기
 - 프로젝트의 `.claude\skills`는 엔진 스킬 폴더로 가는 링크(junction)이고 `.mcp.json`은 `scripts/yunreal_mcp.bat`을 가리킵니다. **프로젝트 폴더를 재귀 삭제하거나 `git clean -x` 하기 전에 `cmd /c rmdir .claude\skills`로 링크부터 끊으십시오.** Windows PowerShell 5.1 의 재귀 삭제는 링크를 따라가 엔진 스킬을 지울 수 있습니다.
 - `.mcp.json`(저장소 루트와 새 프로젝트)에는 무료 에셋 검색용 [game-assets](https://github.com/Rare-Works/game-assets) MCP(`uvx game-assets==0.65.0`, MIT)도 들어 있습니다. `uv`가 없으면 이 서버만 연결에 실패합니다. 라이선스 규칙은 `yunreal-asset-mesh` 스킬을 따릅니다.
 - 엔진 폴더를 옮겼거나 이전 템플릿으로 만든 프로젝트는 프로젝트 폴더에서 `<엔진>\yunreal.cmd sync-project --engine <엔진>` 한 번으로 다시 연결됩니다. 생성기가 만든 bat 만 새 것으로 바꾸고 직접 만든 bat 은 그대로 둡니다. 타이틀·메뉴는 `scripts\play.luau`가 있는 프로젝트에서 켜집니다.
+- **엔진 업데이트**: 에디터는 켜질 때 뒤에서 `origin/main`을 확인하고, 새 커밋이 있으면 위쪽에 "엔진 업데이트 있음 (N개 커밋)" 배너를 보여 줍니다. [업데이트]를 누르면 에디터가 닫히고 `scripts/update_engine.ps1`이 창 없이 받기 → 릴리스 증분 빌드 → `sync-project` → 에디터 다시 열기를 합니다. 실패하면 이전 소스와 실행 파일로 되돌리고 로그 경로(`build/update/logs/`)를 보여 줍니다. 엔진 폴더가 `main` 브랜치이고 커밋하지 않은 변경이 없을 때만 동작합니다. 수동 확인은 툴바의 **엔진 → 업데이트 확인**, 자동 확인 끄기는 `--no-update-check` 또는 `YUNREAL_NO_UPDATE_CHECK=1`입니다.
 
 ### 2. 빌드 및 전체 테스트 (Windows MSVC + Ninja)
 

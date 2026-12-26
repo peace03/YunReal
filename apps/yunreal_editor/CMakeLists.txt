@@ -25,6 +25,8 @@ add_library(yr_editor_core STATIC
     src/editor_panels.cpp
     src/editor_viewport.cpp
     src/editor_inspector.cpp
+    src/editor_update_panel.cpp
+    src/engine_update.cpp
 )
 add_library(yr::editor_core ALIAS yr_editor_core)
 

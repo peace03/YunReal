@@ -2,6 +2,7 @@
 
 #include "yunreal/core/result.hpp"
 #include "yunreal/editor/editor_types.hpp"
+#include "yunreal/editor/engine_update.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
 #include "yunreal/platform/window.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
@@ -11,6 +12,7 @@
 #include <deque>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -179,6 +181,41 @@ public:
         deferred_ui_actions_.push_back(std::move(action));
     }
 
+    // Engine update (editor_update_panel.cpp)
+    void check_for_updates(bool manual);
+    void poll_update_check();
+    [[nodiscard]] bool update_check_running() const noexcept {
+        return update_checker_.running();
+    }
+    [[nodiscard]] const UpdateStatus& update_status() const noexcept {
+        return update_status_;
+    }
+    [[nodiscard]] bool update_banner_visible() const noexcept {
+        return update_status_.state == UpdateState::Available && !update_dismissed_;
+    }
+    void dismiss_update() noexcept {
+        update_dismissed_ = true;
+    }
+    [[nodiscard]] const std::optional<UpdateReport>& update_report() const noexcept {
+        return update_report_;
+    }
+    void dismiss_update_report() {
+        defer_ui_action([this] { update_report_.reset(); });
+    }
+    /// Compares the live world with the scene file on disk (also true while a simulation has moved things).
+    [[nodiscard]] bool has_unsaved_scene_changes() const;
+    void refresh_update_unsaved() {
+        update_unsaved_ = has_unsaved_scene_changes();
+    }
+    [[nodiscard]] bool update_unsaved() const noexcept {
+        return update_unsaved_;
+    }
+    /// Starts update_engine.ps1 and asks the main loop to exit; the editor keeps running on failure.
+    [[nodiscard]] Result<void> start_engine_update(bool save_scene);
+    [[nodiscard]] bool exit_requested() const noexcept {
+        return exit_requested_;
+    }
+
 private:
     [[nodiscard]] Result<void> recreate_composite_target(u32 width, u32 height);
     void ensure_valid_selection();
@@ -216,6 +253,13 @@ private:
     ai_bridge::FrameReport last_frame_report_{};
     std::vector<McpConsoleEntry> mcp_console_log_;
     std::vector<std::function<void()>> deferred_ui_actions_;
+    UpdateChecker update_checker_;
+    UpdateStatus update_status_{};
+    std::optional<UpdateReport> update_report_;
+    bool update_check_manual_ = false;
+    bool update_dismissed_ = false;
+    bool update_unsaved_ = false;
+    bool exit_requested_ = false;
     platform::InjectedReplayer injected_replayer_;
     std::vector<platform::InjectedEvent> injected_frame_events_;
     u32 injected_prev_buttons_ = 0;

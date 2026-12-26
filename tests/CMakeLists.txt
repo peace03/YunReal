@@ -122,6 +122,12 @@ if(Python3_Interpreter_FOUND)
     set_tests_properties(motion_embed_cache_selftest PROPERTIES SKIP_RETURN_CODE 77)
     add_test(NAME brief_to_slice_selftest
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/brief_to_slice.py" --self-test)
+    # Editor in-app update: update_engine.ps1 against a temporary local bare repository.
+    if(WIN32)
+        add_test(NAME update_engine_selftest
+            COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/update_engine_selftest.py")
+        set_tests_properties(update_engine_selftest PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
 endif()
 
 # Discovery runs each test executable through the launcher right after it links.

@@ -100,6 +100,10 @@ struct EditorConfig {
     std::filesystem::path initial_scene;
     std::filesystem::path shader_root;
     std::filesystem::path ts_sdk_dir;
+    bool check_updates = false;           ///< compare with origin/main in the background after startup
+    u32 update_fetch_timeout_ms = 10'000; ///< a slower or missing network counts as offline
+    std::filesystem::path engine_root;    ///< empty: found from the executable path
+    std::filesystem::path update_report;  ///< result file of update_engine.ps1 to show once
     platform::IWindow* window = nullptr;
 };
 
