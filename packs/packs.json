@@ -10,7 +10,11 @@
     {"id": "baitouwuya/any-hair", "version": "v1.3.0", "commit": "77e1a58f20c695d42f1124364e97740c1180e09f", "copyright": "Copyright 2026 baitouwuya",
      "license": {"spdx": "Apache-2.0", "version": "2.0 as declared upstream; LICENSE text at v1.3.0 deviates from the standard text", "url": "https://github.com/baitouwuya/any-hair/blob/v1.3.0/LICENSE", "verified": "2026-12-26", "obligations": ["ship the upstream LICENSE text verbatim (THIRD_PARTY_LICENSES.md)", "state changes in adapted files"]},
      "notice": false, "ml_weights": false, "used_in": ["engine/animation/src/hair_growth.cpp"],
-     "note": "Scalp flow and head clearance only. GitHub reports the license as NOASSERTION because sections 4(d), 6, 7 and 9 are reworded."}
+     "note": "Scalp flow and head clearance only. GitHub reports the license as NOASSERTION because sections 4(d), 6, 7 and 9 are reworded."},
+    {"id": "facebookresearch/MHR", "version": "v1.2.2", "commit": "137525d1f27011afe65e475b9b3071518d43f954", "copyright": "Copyright (c) Meta Platforms, Inc. and affiliates.",
+     "license": {"spdx": "Apache-2.0", "version": "2.0, LICENSE at v1.2.2 (standard text)", "url": "https://github.com/facebookresearch/MHR/blob/v1.2.2/LICENSE", "verified": "2026-12-26", "obligations": ["keep the copyright notice and license text (THIRD_PARTY_LICENSES.md)", "state changes in adapted files"]},
+     "notice": false, "ml_weights": false, "used_in": ["packs/body/tools/mhr_rig.py"],
+     "note": "Rig evaluation ported from PyTorch to NumPy. Upstream has no NOTICE file. The model data is pack:body. The SMPL conversion tool was not taken."}
   ],
   "packs": {
     "tts": {
@@ -533,6 +537,72 @@
           "url": "https://huggingface.co/VAST-AI/UniRig/resolve/36842e2b5947e9e60f89275b83208c8e74071c63/skin/articulation-xl/model.ckpt",
           "sha256": "9d40cf42fb9d4c10d8b373d9f4f557c6fbbc5ebacae7ae6b3dce5a0d8a18bc33",
           "size": 4375464854
+        }
+      ]
+    },
+    "body": {
+      "title": "Parametric human body - Momentum Human Rig (MHR) v1.2.2",
+      "description": "Phase J-2. Offline authoring only: packs/body/tools/mhr_body.py solves an MHR body for the given measurements and writes a Character Conditioner source and a yun.body_measurements JSON. The game ships the conditioned character, never the model data.",
+      "status": "available",
+      "local_only": true,
+      "redistributable": true,
+      "install_dir": "mhr-v1.2.2",
+      "code_license": {
+        "spdx": "Apache-2.0",
+        "version": "2.0, LICENSE at v1.2.2",
+        "url": "https://github.com/facebookresearch/MHR/blob/v1.2.2/LICENSE",
+        "verified": "2026-12-26"
+      },
+      "weights_license": {
+        "spdx": "Apache-2.0",
+        "version": "2.0, LICENSE.txt inside every data archive, byte-identical to the repository LICENSE",
+        "url": "https://github.com/facebookresearch/MHR/blob/v1.2.2/LICENSE",
+        "verified": "2026-12-26",
+        "obligations": [
+          "ship the copyright notice, the license text and a statement of changes with characters made from the model (THIRD_PARTY_LICENSES.md)"
+        ]
+      },
+      "base_model": [],
+      "distilled_from": [],
+      "commercial_tier": "production",
+      "license": {
+        "spdx": "Apache-2.0",
+        "class": "permissive",
+        "requires_acceptance": false,
+        "terms_url": "https://github.com/facebookresearch/MHR/blob/v1.2.2/LICENSE",
+        "summary": "Code and model data Apache-2.0 (Meta Platforms, Inc. and affiliates). Not gated. No NOTICE file upstream.",
+        "verified": "2026-12-26"
+      },
+      "source": {
+        "kind": "github",
+        "repo": "facebookresearch/MHR",
+        "revision": "137525d1f27011afe65e475b9b3071518d43f954"
+      },
+      "auth": "none",
+      "engine": {
+        "consumer": "packs/body/tools/mhr_body.py (offline) -> character.condition (yr::animation::condition_character)",
+        "mcp_tools": [
+          "character.condition"
+        ]
+      },
+      "files": [
+        {
+          "path": "mhr-assets-v1-common.zip",
+          "url": "https://github.com/facebookresearch/MHR/releases/download/v1.2.2/mhr-assets-v1-common.zip",
+          "sha256": "e8fa874ccdaa12a87ee830d5aac84581c68bde6dceb919836d75c39671c05724",
+          "size": 241332
+        },
+        {
+          "path": "mhr-assets-v1-lod1.zip",
+          "url": "https://github.com/facebookresearch/MHR/releases/download/v1.2.2/mhr-assets-v1-lod1.zip",
+          "sha256": "2ce8cb91de90873ec80813a0c587344738496819ba3f09fefbc5393c40dc6e2e",
+          "size": 24270756
+        },
+        {
+          "path": "mhr-assets-v1-lod3.zip",
+          "url": "https://github.com/facebookresearch/MHR/releases/download/v1.2.2/mhr-assets-v1-lod3.zip",
+          "sha256": "69c5af01a245d4a9399a83b287f1fd66b6253c070607474d331023543865233c",
+          "size": 7923625
         }
       ]
     },

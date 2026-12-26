@@ -141,6 +141,12 @@ TEST_CASE("character.condition: source -> conditioned character files, bad input
     CHECK(fs::exists(p.scene / "chars" / "out" / "tubes_char.character.json"));
     CHECK(bytes_of(p.scene / "chars" / "tubes.source.json") == before);
 
+    // Phase J-2: clips of another character in the project, retargeted by the same call.
+    r = p.call(R"({"source_path":"chars/tubes.source.json","output_dir":"chars/out","name":"tubes_rt","qa":false,"retarget":[{"source_path":"chars/out/tubes_char.glb","clips":["walk"]}]})");
+    if (!r) FAIL(r.error().message << ": " << r.error().detail);
+    CHECK(r->find("rt_walk") != std::string::npos);
+    CHECK_FALSE(p.call(R"({"source_path":"chars/tubes.source.json","output_dir":"chars/out","retarget":[{"source_path":"../../../outside.glb"}]})"));
+
     // License gate, option ranges, escaping paths, non-JSON source, missing output_dir.
     p.write_source("bad.source.json", "CC-BY-NC-4.0");
     CHECK_FALSE(p.call(R"({"source_path":"chars/bad.source.json","output_dir":"chars/out"})"));

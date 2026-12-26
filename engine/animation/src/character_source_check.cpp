@@ -41,7 +41,15 @@ Result<void> validate_character_source(const CharacterSource& src, const Charact
     if (!(std::isfinite(src.unit_scale) && src.unit_scale > 0.0f)) {
         return make_error(ErrorCode::InvalidArgument, "Character source unit_scale must be finite and > 0.");
     }
-    for (const f32 v : {o.target_height_m, o.arm_angle_deg, o.min_weight, o.forearm_twist_ratio, o.upperarm_twist_ratio,
+    if (src.body_measurements) {
+        const BodyMeasurements& m = *src.body_measurements;
+        bool ok = m.version == 1 && m.units == "m";
+        for (const f32 v : {m.height, m.shoulder_width, m.chest, m.waist, m.hip, m.arm_length, m.inseam, m.neck}) {
+            ok = ok && std::isfinite(v) && v > 0.0f;
+        }
+        if (!ok) return make_error(ErrorCode::InvalidArgument, "body_measurements needs version 1, units \"m\" and positive numbers.");
+    }
+    for (const f32 v : {o.target_height_m.value_or(0.0f), o.arm_angle_deg, o.min_weight, o.forearm_twist_ratio, o.upperarm_twist_ratio,
                         o.thigh_twist_ratio}) {
         if (!std::isfinite(v)) return make_error(ErrorCode::InvalidArgument, "Character condition options must be finite.");
     }

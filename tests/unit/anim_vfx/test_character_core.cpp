@@ -6,6 +6,7 @@
 #include "yunreal/animation/character_conditioner.hpp"
 #include "yunreal/animation/character_limits.hpp"
 #include "yunreal/animation/character_rig.hpp"
+#include "yunreal/animation/clip_retarget.hpp"
 #include "yunreal/animation/locomotion.hpp"
 #include "yunreal/animation/motion_qa.hpp"
 #include "yunreal/animation/vat_bake.hpp"
@@ -21,6 +22,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <string>
 
@@ -333,4 +337,179 @@ TEST_CASE("Character conditioner: MPFB2 source (YR_D1A_SOURCE) -> character file
     REQUIRE(rep);
     std::printf("D1AMETRIC mpfb condition %.0f ms: %s\n", ms, to_json(*rep).c_str());
     CHECK(rep->extreme_poses.size() == 3u);
+}
+
+namespace {
+
+/// Same humanoid with other leg and arm lengths (joints and vertices moved together).
+CharacterSource proportioned(f32 leg, f32 arm) {
+    CharacterSource s = synthetic_tpose();
+    const auto move = [&](std::array<f32, 3>& p) {
+        p[1] = p[1] < 0.95f ? p[1] * leg : p[1] + 0.95f * (leg - 1.0f);
+        if (std::abs(p[0]) > 0.18f) p[0] = std::copysign(0.18f + (std::abs(p[0]) - 0.18f) * arm, p[0]);
+    };
+    for (auto& j : s.joints) {
+        move(j.head);
+        move(j.tail);
+    }
+    for (auto& p : s.positions) move(p);
+    return s;
+}
+
+/// The same skeleton and motion with every joint frame turned by `q` and renamed.
+std::pair<std::vector<JointDesc>, ClipDesc> with_other_axes(const GltfRig& r, const ClipDesc& clip, const Quat& q) {
+    std::vector<JointDesc> joints = r.skin.joints;
+    ClipDesc c = clip;
+    const Quat inv = glm::inverse(q);
+    for (usize j = 0; j < joints.size(); ++j) {
+        const bool root = joints[j].parent < 0;
+        joints[j].name = "src:" + joints[j].name;
+        joints[j].rotation = root ? joints[j].rotation * q : inv * joints[j].rotation * q;
+        if (!root) joints[j].translation = inv * joints[j].translation;
+        for (auto& k : c.tracks[j].rotations) k.value = root ? k.value * q : inv * k.value * q;
+        for (auto& k : c.tracks[j].translations) k.value = root ? k.value : inv * k.value;
+    }
+    return {joints, c};
+}
+
+} // namespace
+
+TEST_CASE("Clip retarget: walk keeps planted feet and arm directions on other proportions", "[character][retarget][phase-j2]") {
+    auto a = condition_character_source(synthetic_tpose(), {.target_height_m = 0.0f, .qa = false});
+    auto b = condition_character_source(proportioned(1.25f, 0.8f), {.target_height_m = 0.0f, .twist_joints = false, .qa = false});
+    REQUIRE(a);
+    REQUIRE(b);
+    const GltfRig ra = as_rig(*a);
+    const ClipDesc& walk = *clip_named(ra, "walk");
+    auto rt = retarget_humanoid_clip(ra.skin.joints, walk, b->rig.joints);
+    REQUIRE(rt);
+    CHECK(rt->report.leg_ratio == Catch::Approx(1.25f).margin(0.01f));
+    CHECK(rt->report.max_ankle_error_m < 0.002);
+    CHECK(rt->report.max_arm_angle_error_deg < 0.5);
+    CHECK(rt->report.target_foot_slide_m < rt->report.source_foot_slide_m * 1.25 + 0.002);
+    CHECK(rt->clip.tracks.size() == b->rig.joints.size());
+    // Rotations only: the ankles leave their paths when thigh and calf ratios differ.
+    std::vector<JointDesc> long_calf = b->rig.joints;
+    for (auto& j : long_calf) {
+        if (j.name.starts_with("foot_")) j.translation *= 1.3f;
+    }
+    auto planted = retarget_humanoid_clip(ra.skin.joints, walk, long_calf);
+    auto loose = retarget_humanoid_clip(ra.skin.joints, walk, long_calf, {.plant_feet = false});
+    REQUIRE(planted);
+    REQUIRE(loose);
+    CHECK(planted->report.max_ankle_error_m < loose->report.max_ankle_error_m);
+
+    // Same body: the clip comes back unchanged.
+    auto same = retarget_humanoid_clip(ra.skin.joints, walk, ra.skin.joints);
+    REQUIRE(same);
+    CHECK(same->report.max_ankle_error_m < 0.002);
+    CHECK(same->report.max_arm_angle_error_deg < 0.2);
+
+    // Other joint axes and names give the same result.
+    const Quat q = glm::normalize(Quat(0.6f, 0.3f, -0.5f, 0.2f));
+    const auto [joints, clip] = with_other_axes(ra, walk, q);
+    ClipRetargetOptions named;
+    for (const auto& j : ra.skin.joints) named.joint_map.push_back({"src:" + j.name, j.name});
+    CHECK_FALSE(retarget_humanoid_clip(joints, clip, b->rig.joints)); // no name matches
+    auto other = retarget_humanoid_clip(joints, clip, b->rig.joints, named);
+    REQUIRE(other);
+    for (usize j = 0; j < rt->clip.tracks.size(); ++j) {
+        const auto& x = rt->clip.tracks[j].rotations;
+        const auto& y = other->clip.tracks[j].rotations;
+        REQUIRE(x.size() == y.size());
+        for (usize k = 0; k < x.size(); k += 7) CHECK(std::abs(glm::dot(x[k].value, y[k].value)) > 0.99999f);
+    }
+}
+
+TEST_CASE("Clip retarget: an A-pose clip follows onto a T-pose rig, bad input is rejected", "[character][retarget][phase-j2]") {
+    auto a = condition_character_source(synthetic_tpose(), {.target_height_m = 0.0f, .qa = false});
+    REQUIRE(a);
+    const GltfRig ra = as_rig(*a);
+    const ClipDesc& reach = *clip_named(ra, "reach");
+    const CharacterSource t = synthetic_tpose();
+    std::vector<JointDesc> tpose;
+    for (const auto& j : t.joints) {
+        const Vec3 head(j.head[0], j.head[1], j.head[2]);
+        Vec3 parent(0.0f);
+        if (j.parent >= 0) {
+            const auto& p = t.joints[static_cast<usize>(j.parent)].head;
+            parent = Vec3(p[0], p[1], p[2]);
+        }
+        tpose.push_back({.name = j.name, .parent = j.parent, .translation = head - parent});
+    }
+    auto rt = retarget_humanoid_clip(ra.skin.joints, reach, tpose);
+    REQUIRE(rt);
+    CHECK(rt->report.max_arm_angle_error_deg < 0.5);
+
+    ClipDesc bad = reach;
+    bad.tracks.pop_back();
+    CHECK_FALSE(retarget_humanoid_clip(ra.skin.joints, bad, tpose));
+    bad = reach;
+    bad.duration_sec = std::numeric_limits<f32>::quiet_NaN();
+    CHECK_FALSE(retarget_humanoid_clip(ra.skin.joints, bad, tpose));
+    CHECK_FALSE(retarget_humanoid_clip(ra.skin.joints, reach, tpose, {.fps = 0.0f}));
+    tpose[3].parent = 9;
+    CHECK_FALSE(retarget_humanoid_clip(ra.skin.joints, reach, tpose));
+    CHECK_FALSE(retarget_humanoid_clip(ra.skin.joints, reach, {}));
+}
+
+TEST_CASE("Character conditioner: body measurements and retargeted clips reach the output files", "[character][retarget][phase-j2]") {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("yr_j2_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    struct Cleanup {
+        fs::path dir;
+        ~Cleanup() {
+            std::error_code ec;
+            fs::remove_all(dir, ec);
+        }
+    } cleanup{dir};
+    fs::create_directories(dir);
+    auto donor = condition_character_source(synthetic_tpose(), {.qa = false});
+    REQUIRE(donor);
+    REQUIRE(write_gltf_rig((dir / "donor.glb").string(), donor->rig));
+
+    CharacterSource s = proportioned(1.1f, 1.0f);
+    const BodyMeasurements m{.height = 1.9f, .shoulder_width = 0.36f, .chest = 0.9f, .waist = 0.8f, .hip = 1.0f, .arm_length = 0.54f, .inseam = 0.85f, .neck = 0.35f};
+    s.body_measurements = m;
+    CharacterConditionOptions o{.qa = false};
+    o.retarget.push_back({.path = (dir / "donor.glb").string(), .clips = {"walk", "qa_deep_squat"}});
+    auto cc = condition_character_source(s, o);
+    REQUIRE(cc);
+    CHECK(cc->report.scale == Catch::Approx(1.0f)); // measured sources keep their height
+    REQUIRE(cc->report.retargeted);
+    REQUIRE(cc->report.retargeted->size() == 2u);
+    CHECK(clip_named(as_rig(*cc), "rt_walk") != nullptr);
+    CHECK(clip_named(as_rig(*cc), "rt_qa_deep_squat") != nullptr);
+    CHECK(clip_named(as_rig(*cc), "rt_idle") == nullptr);
+
+    o.target_height_m = 2.0f * cc->report.height_m; // explicit height: the measurements scale along
+    auto big = condition_character_source(s, o);
+    REQUIRE(big);
+    CHECK(big->report.body_measurements->chest == Catch::Approx(1.8f).margin(1e-3f));
+
+    o.retarget[0].prefix = ""; // the generated walk already has that name
+    CHECK_FALSE(condition_character_source(s, o));
+    o.retarget[0].prefix = "rt_";
+    o.retarget[0].clips = {"no_such_clip"};
+    CHECK_FALSE(condition_character_source(s, o));
+    s.body_measurements->hip = -1.0f;
+    CHECK_FALSE(condition_character_source(s, {.qa = false}));
+}
+
+TEST_CASE("Character conditioner: .source.json files in YR_J2_SOURCES -> characters in YR_J2_OUT", "[character][phase-j2][j2-source]") {
+    // YR_J2_DONOR: optional GLB (the skyline android) whose clips are retargeted onto each body.
+    const char* src_dir = std::getenv("YR_J2_SOURCES");
+    const char* out_dir = std::getenv("YR_J2_OUT");
+    if (!src_dir || !out_dir) {
+        SUCCEED("YR_J2_SOURCES / YR_J2_OUT not set");
+        return;
+    }
+    for (const auto& e : std::filesystem::directory_iterator(src_dir)) {
+        if (!e.path().string().ends_with(".source.json")) continue;
+        CharacterConditionOptions o{.source_path = e.path().string(), .output_dir = out_dir};
+        if (const char* donor = std::getenv("YR_J2_DONOR")) o.retarget.push_back({.path = donor, .clips = {"walk", "reach", "qa_deep_squat", "qa_cross_twist"}});
+        auto rep = condition_character(o);
+        if (!rep) FAIL(rep.error().message << " " << rep.error().detail);
+        std::printf("J2METRIC %s\n", to_json(*rep).c_str());
+    }
 }

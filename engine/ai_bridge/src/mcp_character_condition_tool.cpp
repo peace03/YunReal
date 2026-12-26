@@ -14,11 +14,19 @@
 namespace yr::ai_bridge::rig_tools_detail {
 
 // Request types stay out of the anonymous namespace: glaze reflection needs linkage.
+struct CharacterRetargetParams {
+    std::string source_path;
+    std::vector<std::string> clips;
+    std::string prefix = "rt_";
+    std::vector<std::array<std::string, 2>> joint_map;
+    bool plant_feet = true;
+};
+
 struct CharacterConditionParams {
     std::string source_path;
     std::string output_dir;
     std::string name;
-    f32 target_height_m = 1.78f;
+    std::optional<f32> target_height_m;
     f32 arm_angle_deg = 45.0f;
     u32 max_influences = 4;
     f32 min_weight = 0.005f;
@@ -28,6 +36,7 @@ struct CharacterConditionParams {
     bool skinned_lods = false;
     std::optional<std::array<f32, 4>> base_color;
     std::optional<animation::HairRecipe> hair;
+    std::vector<CharacterRetargetParams> retarget;
 };
 
 namespace {
@@ -37,7 +46,8 @@ namespace {
     if (!p.name.empty() && !is_safe_file_name(p.name)) {
         return make_error(ErrorCode::InvalidArgument, "character.condition: name must be a plain file name.", p.name);
     }
-    if (!std::isfinite(p.target_height_m) || p.target_height_m < 0.0f || p.target_height_m > 10.0f ||
+    const f32 height = p.target_height_m.value_or(0.0f);
+    if (!std::isfinite(height) || height < 0.0f || height > 10.0f ||
         !std::isfinite(p.arm_angle_deg) || p.arm_angle_deg < 0.0f || p.arm_angle_deg > 90.0f ||
         p.max_influences < 1 || p.max_influences > 8 || !std::isfinite(p.min_weight) || p.min_weight < 0.0f ||
         p.min_weight > 0.5f) {
@@ -77,6 +87,13 @@ namespace {
         if (auto r = animation::validate_hair_recipe(*p.hair); !r) return std::unexpected(r.error());
         o.hair = p.hair;
     }
+    if (p.retarget.size() > 16) return make_error(ErrorCode::InvalidArgument, "character.condition: at most 16 retarget sources.");
+    for (const CharacterRetargetParams& r : p.retarget) {
+        auto path = checked_path(hooks, scene_dir, r.source_path, {".glb", ".gltf"}, "retarget.source_path");
+        if (!path) return std::unexpected(path.error());
+        o.retarget.push_back({.path = to_utf8(*path), .clips = r.clips, .prefix = r.prefix,
+                              .options = {.joint_map = r.joint_map, .plant_feet = r.plant_feet}});
+    }
     auto rep = animation::condition_character(o);
     if (!rep) return std::unexpected(rep.error());
     return animation::to_json(*rep);
@@ -96,10 +113,12 @@ void register_character_condition_tool(IMcpToolRegistry& registry, const McpEngi
                            "axis, target height, A-pose arm angle, influence cap + renormalisation, twist joints, "
                            "locomotion clips and the extreme-pose / rig QA; skinned_lods (item 211) compares position-only and "
                            "pose-displacement LODs on the qa poses (skinned_lod in the report). hair (Phase J-1) is a .hair.json recipe object (scalp, style, clump, curl, frizz, look; omitted values keep "
-                           "their defaults): grown on the conditioned head, checked and saved as <name>.hair.json. Returns the condition report. The source "
+                           "their defaults): grown on the conditioned head, checked and saved as <name>.hair.json. retarget (Phase J-2) adds clips of other humanoid GLB files, fitted "
+                           "to this body (leg length ratio, ankle IK; joint_map = [source, target] pairs for other joint names). target_height_m defaults to 1.78, or to the "
+                           "source height when it has body_measurements (pack:body), which are then also written as <name>.body_measurements.json. Returns the condition report. The source "
                            "is never modified; both paths are confined.",
             .input_schema_json =
-                R"({"type":"object","properties":{"source_path":{"type":"string"},"output_dir":{"type":"string"},"name":{"type":"string"},"target_height_m":{"type":"number","minimum":0,"maximum":10,"default":1.78},"arm_angle_deg":{"type":"number","minimum":0,"maximum":90,"default":45},"max_influences":{"type":"integer","minimum":1,"maximum":8,"default":4},"min_weight":{"type":"number","minimum":0,"maximum":0.5,"default":0.005},"twist_joints":{"type":"boolean","default":true},"clips":{"type":"boolean","default":true},"qa":{"type":"boolean","default":true},"skinned_lods":{"type":"boolean","default":false},"base_color":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":4,"maxItems":4},"hair":{"type":"object"}},"required":["source_path","output_dir"]})",
+                R"({"type":"object","properties":{"source_path":{"type":"string"},"output_dir":{"type":"string"},"name":{"type":"string"},"target_height_m":{"type":"number","minimum":0,"maximum":10},"arm_angle_deg":{"type":"number","minimum":0,"maximum":90,"default":45},"max_influences":{"type":"integer","minimum":1,"maximum":8,"default":4},"min_weight":{"type":"number","minimum":0,"maximum":0.5,"default":0.005},"twist_joints":{"type":"boolean","default":true},"clips":{"type":"boolean","default":true},"qa":{"type":"boolean","default":true},"skinned_lods":{"type":"boolean","default":false},"base_color":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":4,"maxItems":4},"hair":{"type":"object"},"retarget":{"type":"array","maxItems":16,"items":{"type":"object","properties":{"source_path":{"type":"string"},"clips":{"type":"array","items":{"type":"string"}},"prefix":{"type":"string","default":"rt_"},"joint_map":{"type":"array","items":{"type":"array","items":{"type":"string"},"minItems":2,"maxItems":2}},"plant_feet":{"type":"boolean","default":true}},"required":["source_path"]}}},"required":["source_path","output_dir"]})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             if (auto r = check_request(params_json); !r) return std::unexpected(r.error());

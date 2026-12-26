@@ -77,6 +77,35 @@ constexpr TwistSpec kTwists[] = {
     {"thigh_r", "calf_r", "", "thigh_twist_01_r", 0.25f, false},
 };
 
+/// Phase J-2: retargets the chosen clips of `r` onto `anim` and appends them (twist joints: empty tracks).
+[[nodiscard]] Result<void> add_retargeted_clips(const CharacterRetargetSource& r, std::span<const JointDesc> anim, usize joint_count,
+                                                std::vector<ClipDesc>& clips, CharacterConditionReport& rep) {
+    auto rig = load_gltf_rig(r.path, {.load_meshes = false});
+    if (!rig) return std::unexpected(rig.error());
+    if (!rep.retargeted) rep.retargeted.emplace();
+    const auto has = [](std::span<const ClipDesc> list, const std::string& name) {
+        return std::ranges::any_of(list, [&](const ClipDesc& c) { return c.name == name; });
+    };
+    for (const std::string& name : r.clips) {
+        if (!has(rig->clips, name)) return make_error(ErrorCode::NotFound, "Retarget source has no clip " + name + ".", r.path);
+    }
+    for (const ClipDesc& c : rig->clips) {
+        if (r.clips.empty() ? c.name.starts_with("qa_") : std::ranges::find(r.clips, c.name) == r.clips.end()) continue;
+        auto rt = retarget_humanoid_clip(rig->skin.joints, c, anim, r.options);
+        if (!rt) return std::unexpected(rt.error());
+        rt->clip.name = r.prefix + c.name;
+        rt->report.clip = rt->clip.name;
+        if (has(clips, rt->clip.name)) {
+            return make_error(ErrorCode::InvalidArgument, "Retargeted clip name is taken (choose another prefix): " + rt->clip.name + ".", r.path);
+        }
+        rt->clip.tracks.resize(joint_count);
+        rep.clips.push_back(rt->clip.name);
+        rep.retargeted->push_back(std::move(rt->report));
+        clips.push_back(std::move(rt->clip));
+    }
+    return {};
+}
+
 } // namespace
 
 namespace character_detail {
@@ -154,7 +183,8 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
         hi = (std::max)(hi, p.y);
     }
     rep.source_height_m = hi - lo;
-    rep.scale = o.target_height_m > 0.0f && rep.source_height_m > 1e-4f ? o.target_height_m / rep.source_height_m : 1.0f;
+    const f32 target_height = o.target_height_m.value_or(src.body_measurements ? 0.0f : 1.78f);
+    rep.scale = target_height > 0.0f && rep.source_height_m > 1e-4f ? target_height / rep.source_height_m : 1.0f;
     const Vec3 origin(head[h.pelvis].x, lo, head[h.pelvis].z);
     const auto place = [&](Vec3 p) { return (p - origin) * rep.scale; };
     for (auto& p : pos) p = place(p);
@@ -164,6 +194,11 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
     }
     head[h.root] = Vec3(0.0f);
     rep.height_m = (hi - lo) * rep.scale;
+    if (src.body_measurements) {
+        rep.body_measurements = src.body_measurements;
+        BodyMeasurements& m = *rep.body_measurements;
+        for (f32* v : {&m.height, &m.shoulder_width, &m.chest, &m.waist, &m.hip, &m.arm_length, &m.inseam, &m.neck}) *v *= rep.scale;
+    }
 
     // Sparse source weights (all influences) + histogram.
     std::vector<Sparse> w(nv);
@@ -317,6 +352,10 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
         desc.locomotion = std::move(gen->locomotion);
     }
 
+    for (const CharacterRetargetSource& r : o.retarget) { // Phase J-2
+        if (auto ok = add_retargeted_clips(r, anim, skel.size(), clips, rep); !ok) return std::unexpected(ok.error());
+    }
+
     // 6. Character description.
     desc.rig = rep.name + ".glb";
     desc.root = skel[h.root].name;
@@ -424,11 +463,18 @@ Result<CharacterConditionReport> condition_character(const CharacterConditionOpt
            .author = src->license.author, .source_url = src->license.source_url, .title = src->license.title,
            .basis = src->license.basis,
            .scale = rep.scale, .files = src->files,
-           .modifications = "body group only, triangulated, A-pose arms, 4 weights per vertex, twist joints, procedural clips"};
+           .modifications = (src->modifications.empty() ? std::string("body group only, triangulated") : src->modifications) +
+                            ", A-pose arms, 4 weights per vertex, twist joints, procedural clips"};
+    for (const CharacterRetargetSource& r : o.retarget) prov.modifications += ", clips retargeted from " + utf8(from_utf8(r.path).filename());
     std::string pj;
     (void)glz::write<glz::opts{.prettify = true}>(prov, pj);
     const fs::path prov_path = dir / from_utf8(rep.name + ".provenance.json");
     if (auto r = write_text(prov_path, pj); !r) return std::unexpected(r.error());
+    if (rep.body_measurements) {
+        std::string mj;
+        (void)glz::write<glz::opts{.prettify = true}>(*rep.body_measurements, mj);
+        if (auto r = write_text(dir / from_utf8(rep.name + ".body_measurements.json"), mj); !r) return std::unexpected(r.error());
+    }
     rep.glb_path = utf8(glb);
     rep.character_path = utf8(char_path);
     rep.provenance_path = utf8(prov_path);

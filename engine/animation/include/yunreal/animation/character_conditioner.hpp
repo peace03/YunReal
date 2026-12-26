@@ -15,11 +15,14 @@
 //     LBS without vs with the twist layer) + rig_qa (analyze_rig) on the deform skeleton
 //  7. optional strand hair (Phase J-1): a recipe is grown on the conditioned head, checked, written as
 //     <name>.hair.json and named by the character description
+//  8. optional clips of another character (Phase J-2), retargeted to this body's proportions
 // Output: <name>.glb (skin + clips), <name>.character.json (CharacterDesc), <name>.provenance.json
-// and <name>.condition_report.json in output_dir.
+// and <name>.condition_report.json in output_dir; sources with body measurements (pack:body) also get
+// <name>.body_measurements.json (schemas/yun.body_measurements.schema.json).
 
 #include "yunreal/animation/character_lod.hpp"
 #include "yunreal/animation/character_rig.hpp"
+#include "yunreal/animation/clip_retarget.hpp"
 #include "yunreal/animation/gltf_rig_export.hpp"
 #include "yunreal/animation/hair_groom.hpp"
 #include "yunreal/core/result.hpp"
@@ -54,13 +57,29 @@ struct CharacterSourceLicense {
     std::string basis;
 };
 
-/// `<name>.source.json` (tools/character_conditioner/mpfb_extract.py).
+/// schemas/yun.body_measurements.schema.json: metres, chest / waist / hip / neck are circumferences.
+struct BodyMeasurements {
+    u32 version = 1;
+    std::string units = "m";
+    f32 height = 0.0f;
+    f32 shoulder_width = 0.0f;
+    f32 chest = 0.0f;
+    f32 waist = 0.0f;
+    f32 hip = 0.0f;
+    f32 arm_length = 0.0f;
+    f32 inseam = 0.0f;
+    f32 neck = 0.0f;
+};
+
+/// `<name>.source.json` (tools/character_conditioner/mpfb_extract.py, packs/body/tools/mhr_body.py).
 struct CharacterSource {
     std::string name;
     f32 unit_scale = 1.0f;     ///< source units -> meters
     std::string up = "y";      ///< "y" | "z"
     std::string forward = "+z";
     CharacterSourceLicense license;
+    std::string modifications; ///< what the source tool changed (Apache-2.0 4(b)); goes into the provenance
+    std::optional<BodyMeasurements> body_measurements;
     std::vector<CharacterSourceFile> files;
     std::vector<std::array<f32, 3>> positions;
     std::vector<std::array<u32, 3>> triangles;
@@ -68,11 +87,20 @@ struct CharacterSource {
     std::vector<std::vector<std::array<f32, 2>>> influences; ///< per vertex [joint, weight]
 };
 
+/// Phase J-2: clips of another humanoid GLB / glTF, added as `<prefix><clip name>`.
+struct CharacterRetargetSource {
+    std::string path;
+    std::vector<std::string> clips; ///< empty = every clip except qa_*
+    std::string prefix = "rt_";
+    ClipRetargetOptions options;
+};
+
 struct CharacterConditionOptions {
     std::string source_path;       ///< .source.json (condition_character only)
     std::string output_dir;        ///< condition_character only
     std::string name;              ///< output base name; empty = source name
-    f32 target_height_m = 1.78f;   ///< 0 = keep the source height
+    /// 0 = keep the source height; nullopt = 1.78, or the source height when it has body measurements.
+    std::optional<f32> target_height_m;
     f32 arm_angle_deg = 45.0f;     ///< A-pose: upper arm below horizontal
     u32 max_influences = 4;
     f32 min_weight = 0.005f;       ///< smaller influences are dropped before renormalizing
@@ -87,6 +115,7 @@ struct CharacterConditionOptions {
     bool skinned_lods = false;
     /// Phase J-1: strand hair recipe (nullopt = none, outputs unchanged).
     std::optional<HairRecipe> hair;
+    std::vector<CharacterRetargetSource> retarget; ///< Phase J-2 (empty = none, outputs unchanged)
     std::array<f32, 4> base_color{0.82f, 0.84f, 0.86f, 1.0f};
     /// "self-generated" needs license.author and license.basis (item 207).
     std::string spdx_allow_list = "CC0-1.0,CC-BY-4.0,MIT,Apache-2.0,OFL-1.1,self-generated";
@@ -130,6 +159,8 @@ struct CharacterConditionReport {
     u32 rig_qa_issues = 0;
     std::optional<SkinnedLodReport> skinned_lod; ///< item 211, only with options.skinned_lods
     std::optional<HairQa> hair;                  ///< Phase J-1, only with options.hair
+    std::optional<std::vector<ClipRetargetReport>> retargeted; ///< Phase J-2, only with options.retarget
+    std::optional<BodyMeasurements> body_measurements;         ///< Phase J-2, scaled with the character
     std::string glb_path;
     std::string character_path;
     std::string provenance_path;

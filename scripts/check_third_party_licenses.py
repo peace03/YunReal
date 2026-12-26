@@ -33,6 +33,7 @@ EXTRA_REQUIRED = [
     ("fidelityfx-fsr", "gpuopen-effects/fidelityfx-fsr"),  # Phase G4-c: ported to shaders/postfx/fsr1.slang
     ("groomlab", "thekesslereffect/groomlab"),  # Phase J-1: curl math adapted in engine/animation hair_curl*
     ("any-hair", "baitouwuya/any-hair"),  # Phase J-1: scalp flow and clearance adapted in hair_growth.cpp
+    ("mhr", "facebookresearch/MHR"),  # Phase J-2: rig evaluation adapted in packs/body/tools/mhr_rig.py; model data is pack:body
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -166,6 +167,7 @@ def self_test() -> int:
         "## GPUOpen-Effects/FidelityFX-FSR 1.0 — MIT\n\nhttps://x\n"
         "## thekesslereffect/groomlab — Apache\n\nhttps://x\n"
         "## baitouwuya/any-hair — Apache\n\nhttps://x\n"
+        "## facebookresearch/MHR — Apache\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [
