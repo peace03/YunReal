@@ -7,6 +7,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <iterator>
@@ -53,6 +54,10 @@ constexpr usize kMaxRecipeBytes = 64 * 1024;
     m.lid_shadow = r.eyes.lid_shadow;
     m.gaze_rad = {glm::radians(r.eyes.gaze_deg[0]), glm::radians(r.eyes.gaze_deg[1])};
     m.seed = static_cast<f32>(r.eyes.seed % 1024u);
+    m.half_res_scatter = r.scatter.half_res;
+    m.lash_color = r.lashes.color;
+    m.lash_width_m = r.lashes.width_mm * 0.001f;
+    m.lash_ao = r.lashes.enabled ? r.lashes.contact_ao : 0.0f;
     return m;
 }
 
@@ -70,6 +75,7 @@ EngineRuntime::Impl::CharacterRuntime::SkinSet::~SkinSet() {
     for (const u32 s : {body, eyes}) {
         if (s != 0) owner->remove_surface(*device, s);
     }
+    if (lashes != 0) owner->remove_lashes(*device, lashes);
     for (const auto b : {eye_vb, eye_ib}) {
         if (b.is_valid()) device->destroy_buffer(b);
     }
@@ -100,6 +106,8 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
 
     // Face landmarks in bind space; a character without a face keeps plain skin.
     std::vector<animation::EyeOpening> openings;
+    std::vector<u32> folds;
+    const bool wrinkles = recipe->wrinkles.strength > 0.0f && a.face;
     if (a.face) {
         const facial::FaceLandmarks& l = a.face_report.landmarks;
         const i32 head = animation::find_joint(a.asset->rig.skin.joints, "head");
@@ -129,13 +137,37 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
             }
             m.eyes[side] = {.centre = e->centre, .half_width = e->half_width, .upper = e->upper, .lower = e->lower, .ball = e->ball, .radius = e->radius};
             if (recipe->eyes.enabled) openings.push_back(*e);
+            set->openings[side] = std::move(*e);
+        }
+        if (wrinkles) {
+            set->wrinkles = recipe->wrinkles;
+            folds = animation::wrinkle_mask(mesh.positions, mesh.normals, f);
+            set->strain = facial::build_face_strain(mesh.positions, mesh.indices, a.face->union_vertices);
         }
     }
 
     const std::vector<f32> thickness = animation::skin_thickness(mesh.positions, mesh.normals, std::span(a.indices).first(a.lod[0][1]));
-    auto body = skin_shading.add_surface(*device, mesh.positions, mesh.normals, thickness);
+    auto body = skin_shading.add_surface(*device, mesh.positions, mesh.normals, thickness, folds);
     if (!body) return std::unexpected(body.error());
     set->body = *body;
+    if (auto r = skin_shading.prepare(*device, wrinkles, recipe->scatter.half_res); !r) return std::unexpected(r.error());
+    if (recipe->lashes.enabled) {
+        const animation::LashSet l = animation::make_lashes(mesh.positions, set->openings, recipe->lashes);
+        std::vector<render::SkinLash> strands, cards;
+        for (const auto& lid : l.lids) {
+            const u32 flags = (lid.eye << 31u) | (lid.upper ? 0u : 1u << 30u);
+            const auto put = [&](const animation::LashStrand& s, std::vector<render::SkinLash>& to) {
+                to.push_back({.a = s.a | flags, .b = s.b, .t = s.t, .length_m = s.length_m, .fan = s.fan, .start = s.start, .curl = s.curl, .along = s.along});
+            };
+            for (u32 i = 0; i < lid.count; ++i) put(l.strands[lid.first + i], strands);
+            for (u32 i = 0; i < lid.card_columns; ++i) put(l.cards[lid.first_card + i], cards);
+        }
+        if (!strands.empty()) {
+            auto id = skin_shading.add_lashes(*device, {.strands = strands, .cards = cards, .columns = l.lids.front().card_columns, .per_lid = recipe->lashes.count});
+            if (!id) return std::unexpected(id.error());
+            set->lashes = *id;
+        }
+    }
     if (!openings.empty()) {
         const animation::EyeMesh eye = animation::make_eye_mesh(openings);
         auto eyes = skin_shading.add_surface(*device, eye.positions, eye.normals, {});
@@ -165,6 +197,7 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
 
 void EngineRuntime::Impl::CharacterRuntime::drop_skin(Instance& inst) {
     if (inst.skin_look && inst.skin_look->set) device->wait_idle(); // rare: a frame in flight may still read the buffers
+    if (inst.skin_look && inst.skin_look->tension.is_valid()) device->destroy_buffer(inst.skin_look->tension);
     inst.skin_look.reset();
 }
 
@@ -179,7 +212,56 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_skin(Instance& inst, 
         if (!set) return std::unexpected(set.error());
         inst.skin_look->set = std::move(*set);
     }
-    if (inst.skin_look->set) inst.skin_look->pose = palette[inst.skin_look->set->joint];
+    if (!inst.skin_look->set) return {};
+    inst.skin_look->pose = palette[inst.skin_look->set->joint];
+    return update_skin_face(inst, a);
+}
+
+Result<void> EngineRuntime::Impl::CharacterRuntime::update_skin_face(Instance& inst, const Asset& a) {
+    SkinLook& k = *inst.skin_look;
+    const SkinSet& s = *k.set;
+    k.face.reset();
+    if (!inst.facial || !a.face || inst.facial->applied_targets == 0) return {};
+    if (s.lashes == 0 && s.wrinkles.strength <= 0.0f) return {};
+    const Facial& f = *inst.facial;
+    const std::vector<u32>& ids = a.face->union_vertices;
+    auto face = std::make_shared<render::SkinFaceFrame>();
+    const std::span<const Vec3> positions = a.asset->rig.meshes.front().positions;
+    const auto delta = [&](u32 v) {
+        const auto it = std::ranges::lower_bound(ids, v);
+        return it != ids.end() && *it == v ? f.deltas[static_cast<usize>(it - ids.begin())] : Vec3(0.0f);
+    };
+    face->lids = true;
+    for (usize i = 0; i < 2; ++i) {
+        const animation::EyeOpening& e = s.openings[i];
+        face->upper[i] = e.upper;
+        face->lower[i] = e.lower;
+        if (e.half_width > 0.0f) (void)animation::morph_lids(e, positions, delta, face->upper[i], face->lower[i]); // else the rest margins
+    }
+    if (s.wrinkles.strength > 0.0f) {
+        const facial::WrinkleWeights w = facial::wrinkle_weights(f.player.weights());
+        const facial::FaceLandmarks& l = a.face_report.landmarks;
+        const bool left_is_plus = l.eye_left.x >= l.eye_right.x;
+        face->fold_left = left_is_plus ? w.left : w.right;
+        face->fold_right = left_is_plus ? w.right : w.left;
+        face->fold_strength = s.wrinkles.strength;
+        face->fold_tension = s.wrinkles.tension;
+        if (s.wrinkles.tension > 0.0f && !s.strain.edges.empty()) {
+            if (!k.tension.is_valid()) {
+                auto b = device->create_buffer({.size_bytes = positions.size() * sizeof(u32), .storage_buffer = true, .debug_name = "skin_tension"});
+                if (!b) return std::unexpected(b.error());
+                k.tension = *b;
+                k.packed.assign(positions.size(), 0u);
+                k.strain.assign(ids.size(), Vec2(0.0f));
+            }
+            facial::face_tension(s.strain, f.deltas, k.strain);
+            const auto unorm = [](f32 v) { return static_cast<u32>(std::clamp(2.0f * v, 0.0f, 1.0f) * 65535.0f + 0.5f); };
+            for (usize i = 0; i < ids.size(); ++i) k.packed[ids[i]] = unorm(k.strain[i].x) | (unorm(k.strain[i].y) << 16u);
+            if (auto r = device->upload_buffer(k.tension, {reinterpret_cast<const u8*>(k.packed.data()), k.packed.size() * sizeof(u32)}); !r) return r;
+            face->tension = k.tension;
+        }
+    }
+    k.face = std::move(face);
     return {};
 }
 
@@ -200,7 +282,8 @@ void EngineRuntime::Impl::CharacterRuntime::emit_skin(Instance& inst, const rend
         s.shared = std::make_shared<const render::SkinMaterial>(s.material);
     }
     skin_draws.push_back({.surface = s.body, .eye = false, .vertex_buffer = body.vertex_buffer, .index_buffer = body.index_buffer,
-                          .first_index = body.first_index, .index_count = body.index_count, .model = body.model_matrix, .material = s.shared});
+                          .first_index = body.first_index, .index_count = body.index_count, .model = body.model_matrix, .material = s.shared,
+                          .face = k.face, .lashes = s.lashes, .head = to_arr(k.pose)});
     if (s.eyes == 0) return;
     const Mat4 head = model * k.pose;
     const Mat4 prev = k.has_prev ? k.prev_head : head;
@@ -220,7 +303,7 @@ void EngineRuntime::Impl::CharacterRuntime::emit_skin(Instance& inst, const rend
     d.deform.shadow_range = {0u, 3u};
     draws.push_back(std::move(d));
     skin_draws.push_back({.surface = s.eyes, .eye = true, .vertex_buffer = s.eye_vb, .index_buffer = s.eye_ib,
-                          .first_index = 3u, .index_count = s.eye_indices, .model = to_arr(head), .material = s.shared});
+                          .first_index = 3u, .index_count = s.eye_indices, .model = to_arr(head), .material = s.shared, .face = k.face});
 }
 
 Result<void> EngineRuntime::Impl::register_skin_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,

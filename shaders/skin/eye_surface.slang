@@ -88,6 +88,10 @@ SkinTargets fs_eye(SurfaceOutput i) {
     float occ_up = 1.0f - 0.80f * exp(-max(to_up, 0.0f) / (0.0030f * s)), occ_low = 1.0f - 0.45f * exp(-max(to_low, 0.0f) / (0.0009f * s));
     float occ_side = 1.0f - 0.6f * smoothstep(0.5f, 1.0f, corner);
     float lids = lerp(1.0f, occ_up * occ_low * occ_side, eye_look.y);
+    // Phase J-3b: the row of lashes over the margin keeps light from the eyeball under it.
+    float lash = eye_look.w * exp(-max(to_up, 0.0f) / (0.0028f * s));
+    float low_lash = 0.35f * eye_look.w * exp(-max(to_low, 0.0f) / (0.0008f * s));
+    lids *= (1.0f - 0.8f * lash) * (1.0f - low_lash);
 
     float ao = ambient_occlusion(i.position.xy);
     float spin = 6.2831853f * frame_noise(i.position.xy);
@@ -105,7 +109,7 @@ SkinTargets fs_eye(SurfaceOutput i) {
         float reach = kStand * s / max(dot(lb, bn), 0.15f);
         float soft = 0.0006f * s;
         float shade = smoothstep(-soft, soft, to_up - reach * max(lb.y, 0.0f)) * smoothstep(-soft, soft, to_low - 0.5f * reach * max(-lb.y, 0.0f));
-        float vis = lerp(1.0f, shade, eye_look.y);
+        float vis = lerp(1.0f, shade, eye_look.y) * (1.0f - 0.7f * lash);
         if (ls.sun) vis *= sun_shadow(i.world, N0, max(flat_ndl, 0.05f), spin);
         if (vis <= 0.0f) continue;
         // The cornea focuses light on the far side of the iris.
@@ -122,6 +126,7 @@ SkinTargets fs_eye(SurfaceOutput i) {
     float3 rb = mul(transpose(rot), R);
     // Reflections of the sky end where the ray would hit a lid.
     float clear_up = lerp(1.0f, smoothstep(0.0f, 0.0012f * s, to_up - kStand * s * max(rb.y, 0.0f) / max(rb.z, 0.15f)), eye_look.y);
+    clear_up *= 1.0f - 0.7f * lash;
     clear_up *= 1.0f - 0.85f * eye_look.y * smoothstep(0.1f, 0.65f, rb.x * (k == 0u ? -1.0f : 1.0f)); // the nose hides the sky
     float2 dfg = g_brdf_lut.SampleLevel(g_clamp, float2(NdV, rough), 0.0f);
     spec += g_prefilter.SampleLevel(g_clamp, R, rough * csm_params.w).rgb * irr.a * ((f0 * dfg.x + dfg.y) * clear_up * occ_low * lerp(1.0f, occ_side * occ_side, eye_look.y) * min(ao + 0.25f, 1.0f) * camera.w);

@@ -93,7 +93,10 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_hair(Instance& inst, 
                               .volume_size = g.volume.size,
                               .density = g.volume.density,
                               .visibility = g.volume.visibility,
-                              .solid = animation::kHairSolid};
+                              .solid = animation::kHairSolid,
+                              .min_width_px = g.performance.min_width_px,
+                              .dual_scattering = g.performance.dual_scattering,
+                              .opacity_map = g.performance.opacity_map};
     m.strands.reserve(g.strands.size());
     for (const auto& s : g.strands) m.strands.push_back({s.color[0], s.color[1], s.color[2], s.width_scale});
     auto gpu = hair.add_groom(*device, m);

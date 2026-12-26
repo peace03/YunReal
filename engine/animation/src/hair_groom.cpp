@@ -127,6 +127,7 @@ Result<void> validate_hair_recipe(const HairRecipe& r) {
     in("look.tip_lighten", r.look.tip_lighten, 0.0f, 1.0f);
     in("look.roughness", r.look.roughness, 0.05f, 1.0f);
     in("look.specular", r.look.specular, 0.0f, 4.0f);
+    in("performance.min_width_px", r.performance.min_width_px, 0.0f, 2.0f);
     if (!bad.empty()) return make_error(ErrorCode::InvalidArgument, "Hair recipe value out of range: " + bad);
     return {};
 }
@@ -151,6 +152,7 @@ Result<HairGroom> build_hair_groom(std::span<const JointDesc> joints, std::span<
     g.name = r.name;
     g.joint = std::string(joint);
     g.look = r.look;
+    g.performance = r.performance;
     const std::vector<Follicle> roots = place_follicles(mesh, ji, *head, r.scalp, r.seed, g.qa.scalp_area_m2);
     if (roots.size() < r.scalp.strands) return make_error(ErrorCode::InvalidArgument, "Hair: no room for follicles on this scalp.");
     const u32 count = r.scalp.strands;

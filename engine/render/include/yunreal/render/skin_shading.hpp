@@ -64,6 +64,34 @@ struct SkinMaterial {
     f32 lid_shadow = 1.0f;
     std::array<f32, 2> gaze_rad{};
     f32 seed = 1.0f;
+    // Phase J-3b.
+    bool half_res_scatter = false; ///< blur at half size (any skin of the frame asking for it switches the pass)
+    std::array<f32, 3> lash_color{0.018f, 0.011f, 0.008f};
+    f32 lash_width_m = 0.00012f;
+    f32 lash_ao = 0.0f;            ///< shade of the lashes on the eyeball
+};
+
+/// Phase J-3b: what one character's expression changes this frame.
+struct SkinFaceFrame {
+    // Folds: forehead, glabella, eye corner, nasolabial 0 .. 1 on the +x and -x half. Strength 0 = no folds drawn.
+    std::array<f32, 4> fold_left{}, fold_right{};
+    f32 fold_strength = 0.0f;
+    f32 fold_tension = 0.0f;
+    rhi::BufferHandle tension;     ///< u32 per vertex: unorm16 compression, stretch (1 = 50 %); invalid = none
+    bool lids = false;             ///< the margins below replace those of SkinMaterial::eyes
+    std::array<std::array<f32, 3>, 2> upper{}, lower{};
+};
+
+/// Phase J-3b: one eyelash, rooted between two vertices of the drawn mesh (animation::LashStrand).
+struct SkinLash {
+    u32 a = 0, b = 0;              ///< vertex ids; a: bit 31 = second eye, bit 30 = lower lid
+    f32 t = 0.0f, length_m = 0.0f, fan = 0.0f, start = 0.0f, curl = 0.0f, along = 0.0f;
+};
+struct SkinLashes {
+    std::span<const SkinLash> strands;
+    std::span<const SkinLash> cards; ///< `columns` per lid, lid after lid
+    u32 columns = 0;
+    u32 per_lid = 45;              ///< strands of an upper lid
 };
 
 /// One draw. Vertices are asset::Vertex; `surface` holds the bind-space data of the same vertex ids.
@@ -75,11 +103,17 @@ struct SkinDraw {
     u32 index_count = 0;
     std::array<f32, 16> model{};
     std::shared_ptr<const SkinMaterial> material;
+    // Phase J-3b.
+    std::shared_ptr<const SkinFaceFrame> face; ///< null = rest expression
+    u32 lashes = 0;                ///< add_lashes id, 0 = the painted lash line
+    std::array<f32, 16> head{};    ///< bind space of the head -> space of the drawn vertices (lashes only)
 };
 
 struct SkinShadingStats {
     u32 draws = 0;
     u32 triangles = 0;
+    u32 lash_strands = 0; ///< drawn as ribbons
+    u32 lash_cards = 0;   ///< card strips (lids x layers)
     u64 gpu_bytes = 0; ///< surface buffers (without the transient targets)
 };
 
@@ -90,11 +124,18 @@ public:
     SkinShading(const SkinShading&) = delete;
     SkinShading& operator=(const SkinShading&) = delete;
 
-    /// Uploads bind positions, normals and skin thickness (m; empty = opaque). Compiles on the first call.
+    /// Uploads bind positions, normals, skin thickness (m; empty = opaque) and wrinkle regions (rgba8; empty = none).
+    /// Compiles on the first call.
     [[nodiscard]] Result<u32> add_surface(rhi::IRhiDevice& device, std::span<const Vec3> positions, std::span<const Vec3> normals,
-                                          std::span<const f32> thickness_m);
+                                          std::span<const f32> thickness_m, std::span<const u32> folds = {});
     void remove_surface(rhi::IRhiDevice& device, u32 surface);
-    /// Adds "skin_shading" + "skin_scatter" right after the opaque lighting (none = nothing).
+    [[nodiscard]] Result<u32> add_lashes(rhi::IRhiDevice& device, const SkinLashes& lashes);
+    void remove_lashes(rhi::IRhiDevice& device, u32 lashes);
+    /// Compiles what draws with folds / a half-size blur need; without it they are drawn plain.
+    [[nodiscard]] Result<void> prepare(rhi::IRhiDevice& device, bool folds, bool half_res_scatter);
+    /// Level of detail of the lashes by the width of an eye on screen: x strands, y cards, z painted line (0 .. 1).
+    [[nodiscard]] static std::array<f32, 3> lash_lod(f32 eye_px) noexcept;
+    /// Adds "skin_shading" + "skin_scatter" (+ "skin_lashes") right after the opaque lighting (none = nothing).
     [[nodiscard]] Result<bool> register_with_rdg(RenderGraph& graph, const PbrCameraData& camera, const PbrLightData& lights,
                                                  std::span<const SkinDraw> draws, std::function<HairSunShadow()> shadow);
     [[nodiscard]] SkinShadingStats stats() const noexcept;

@@ -9,6 +9,7 @@
 #include "yunreal/core/types.hpp"
 
 #include <array>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -39,6 +40,7 @@ struct SkinScatterRecipe {
     f32 strength = 1.0f;     ///< 0 = plain diffuse
     f32 width = 1.0f;        ///< scale of the skin diffusion profile
     f32 transmission = 1.0f; ///< light through thin parts
+    bool half_res = false;   ///< Phase J-3b: blur a half-size copy, keep the fine detail from the full-size light
 };
 struct SkinBrowRecipe {
     f32 strength = 0.85f; ///< painted brow hairs, 0 = none
@@ -58,6 +60,24 @@ struct EyeRecipe {
     std::array<f32, 2> gaze_deg{0.0f, 0.0f}; ///< yaw (character's left), pitch (up)
     u32 seed = 1;
 };
+/// Phase J-3b: folds of the expression over the skin, no extra geometry.
+struct WrinkleRecipe {
+    f32 strength = 0.0f;  ///< 0 = none .. 2; fold depth and shading at full expression
+    f32 tension = 1.0f;   ///< 0 .. 1 how much local compression / stretch of the face steers them
+};
+/// Phase J-3b: eyelashes on the lid margins: strands near the camera, layered cards further away, the painted lash
+/// line beyond that.
+struct LashRecipe {
+    bool enabled = false;
+    u32 count = 45;           ///< strands of one upper lid, 30 .. 60 (the lower lid has half)
+    f32 length_mm = 8.5f;     ///< upper lid, middle
+    f32 lower_length_mm = 4.5f;
+    f32 curl_deg = 65.0f;     ///< turn from root to tip
+    f32 width_mm = 0.12f;
+    std::array<f32, 3> color{0.018f, 0.011f, 0.008f};
+    f32 contact_ao = 0.8f;    ///< shade of the lashes on the eyeball
+    u32 seed = 1;
+};
 struct SkinRecipe {
     u32 version = 1;
     std::string name;
@@ -67,6 +87,8 @@ struct SkinRecipe {
     SkinScatterRecipe scatter;
     SkinBrowRecipe brows;
     EyeRecipe eyes;
+    WrinkleRecipe wrinkles;
+    LashRecipe lashes;
 };
 
 [[nodiscard]] Result<SkinRecipe> parse_skin_recipe(std::string_view json);
@@ -79,6 +101,7 @@ struct EyeOpening {
     std::array<f32, 3> upper{}, lower{};
     Vec3 ball{0.0f};          ///< eyeball centre
     f32 radius = 0.0f;
+    std::vector<u32> upper_rim, lower_rim; ///< margin vertices, one per place, by increasing x
 };
 
 /// Landmarks of the face in bind space (facial::FaceLandmarks + rims).
@@ -94,6 +117,36 @@ struct SkinFaceInput {
 
 /// Fits the lid margins and an eyeball that touches them from behind. NotFound: no opening there.
 [[nodiscard]] Result<EyeOpening> fit_eye(std::span<const Vec3> positions, const SkinFaceInput& face, u32 side);
+
+/// Phase J-3b: `upper` and `lower` of the opening after an expression moved its rim vertices by `delta(vertex)`.
+[[nodiscard]] bool morph_lids(const EyeOpening& rest, std::span<const Vec3> positions, const std::function<Vec3(u32)>& delta,
+                              std::array<f32, 3>& upper, std::array<f32, 3>& lower);
+
+/// One eyelash. The root lies between two margin vertices and moves with them.
+struct LashStrand {
+    u32 a = 0, b = 0;       ///< margin vertices (a at smaller x)
+    f32 t = 0.0f;           ///< 0 at a .. 1 at b
+    f32 length_m = 0.0f;
+    f32 fan = 0.0f;         ///< lean along the lid towards +x, tangent of the angle
+    f32 start = 0.0f;       ///< angle to the outward direction at the root (rad, towards the lid's own skin)
+    f32 curl = 0.0f;        ///< turn from root to tip (rad)
+    f32 along = 0.0f;       ///< place on the margin 0 .. 1
+};
+struct LashSet {
+    std::vector<LashStrand> strands; ///< every eye and lid
+    std::vector<LashStrand> cards;   ///< columns of the card strips
+    /// Per eye and lid: range in `strands` and in `cards`.
+    struct Lid {
+        u32 eye = 0;
+        bool upper = true;
+        u32 first = 0, count = 0, first_card = 0, card_columns = 0;
+    };
+    std::vector<Lid> lids;
+};
+[[nodiscard]] LashSet make_lashes(std::span<const Vec3> positions, std::span<const EyeOpening> eyes, const LashRecipe& recipe);
+
+/// Phase J-3b: where the face folds, RGBA8 per vertex: forehead, glabella, eye corners, nasolabial.
+[[nodiscard]] std::vector<u32> wrinkle_mask(std::span<const Vec3> positions, std::span<const Vec3> normals, const SkinFaceInput& face);
 
 /// Front cap of both eyeballs in bind space (positions, outward normals, triangles).
 struct EyeMesh {

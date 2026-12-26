@@ -15,4 +15,6 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Preset win
 - 다른 피부색은 `tone.color`(선형 반사율)만 바꾸면 됩니다. 지도는 평균값 대비 비율로만 쓰입니다.
 - 레시피의 모든 값과 범위: `engine/animation/include/yunreal/animation/skin_look.hpp`, `validate_skin_recipe`.
 
-측정·한계: `docs/experiments/phase_j3/`.
+- 표정 주름·속눈썹·반해상도 번짐(Phase J-3b)은 `skin/j3b_expressive.skin.json`이 예입니다. `wrinkles.strength`(0~2), `lashes.enabled`·`count`(30~60), `scatter.half_res`. 모두 기본 꺼짐입니다.
+
+측정·한계: `docs/experiments/phase_j3/`, `docs/experiments/phase_j3b/`.

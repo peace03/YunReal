@@ -2,6 +2,9 @@
 // along the three bind-space axes and stick to the body; lips, brows, lid margins and blood are painted from
 // face landmarks in the same space.
 #include "skin_common.slang"
+#ifdef SKIN_WRINKLES
+#include "skin_wrinkles.slang"
+#endif
 
 [shader("vertex")]
 SurfaceOutput vs_surface(SurfaceInput i) {
@@ -13,7 +16,13 @@ SurfaceOutput vs_surface(SurfaceInput i) {
     o.normal = mul((float3x3)model, i.normal);
     SkinBind b = g_bind[i.vertex];
     o.bind = b.position_thickness;
-    o.bind_normal = b.normal.xyz;
+    o.bind_normal = b.normal;
+#ifdef SKIN_WRINKLES
+    float side = smoothstep(-0.012f, 0.012f, o.bind.x);
+    o.folds = float4(b.folds & 255u, (b.folds >> 8u) & 255u, (b.folds >> 16u) & 255u, b.folds >> 24u) / 255.0f * lerp(fold_right, fold_left, side);
+    uint packed = fold.y > 0.0f ? g_tension[i.vertex] : 0u;
+    o.tension = float2(packed & 0xFFFFu, packed >> 16u) * (0.5f / 65535.0f);
+#endif
     return o;
 }
 
@@ -181,7 +190,15 @@ SkinTargets fs_skin(SurfaceOutput i) {
     // Bump from the slope without tangents (Mikkelsen 2010, surface gradient from screen derivatives).
     float3 dpx = ddx(i.world), dpy = ddy(i.world);
     float strength = surface.z * face.bump_scale;
+#ifdef SKIN_WRINKLES
+    Fold crease = fold_at(p, i.folds, i.tension);
+    strength *= crease.relief;
+#endif
     float dhx = dot(slope, ddx(p)) * strength, dhy = dot(slope, ddy(p)) * strength;
+#ifdef SKIN_WRINKLES
+    dhx += ddx(crease.height);
+    dhy += ddy(crease.height);
+#endif
     float3 r1 = cross(dpy, N0), r2 = cross(N0, dpx);
     float det = dot(dpx, r1);
     float3 N = normalize(abs(det) * N0 - (det < 0.0f ? -1.0f : 1.0f) * (dhx * r1 + dhy * r2) + N0 * 1e-12f);
@@ -191,10 +208,16 @@ SkinTargets fs_skin(SurfaceOutput i) {
     float rough = clamp((surface.x - surface.y * (gray - 0.5638f)) * face.rough_scale, 0.12f, 1.0f);
     float lost = saturate(1.0f / max(len, 0.5f) - 1.0f) * strength;
     rough = saturate(sqrt(rough * rough + min(lost, 0.12f)));
+#ifdef SKIN_WRINKLES
+    rough = saturate(rough + crease.rough);
+#endif
     float rough2 = rough * 0.62f;
     float f0 = detail.w * face.spec_scale;
 
     float ao = ambient_occlusion(i.position.xy);
+#ifdef SKIN_WRINKLES
+    ao *= crease.open;
+#endif
     float spin = 6.2831853f * frame_noise(i.position.xy);
     float NdV = max(dot(N, V), 1e-3f);
     // Light leaking through thin parts (Jimenez et al. 2010): the scattering profile over the thickness.
@@ -213,6 +236,9 @@ SkinTargets fs_skin(SurfaceOutput i) {
         if (ndl > 0.0f && flat_ndl > -0.1f) {
             float vis = s.sun ? sun_shadow(i.world, N0, max(flat_ndl, 0.05f), spin) : 1.0f;
             float3 e = s.energy * (ndl * vis * saturate(1.0f + 10.0f * flat_ndl));
+#ifdef SKIN_WRINKLES
+            e *= lerp(crease.open, 1.0f, ndl); // slanted light does not reach the bottom of a fold
+#endif
             float f = schlick(max(dot(normalize(V + s.dir), V), 0.0f), f0);
             diffuse += e * (1.0f - f) / PI;
             spec += e * f * lerp(ggx_lobe(N, V, s.dir, rough), ggx_lobe(N, V, s.dir, rough2), 0.18f);

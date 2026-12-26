@@ -136,7 +136,10 @@ Result<bool> HairStrands::register_with_rdg(RenderGraph& graph, const PbrCameraD
         // Level of detail: fewer, wider strands and longer segments as pixels grow.
         const f32 px_m = pixel * (ortho ? 1.0f : (std::max)(depth - 0.5f * radius, camera.near_plane)) / scale;
         const f32 share = std::clamp(kFullDetailPixel / px_m, kMinShare, 1.0f);
-        const u32 strands = std::clamp(static_cast<u32>(share * static_cast<f32>(g.strand_count)), 1u, g.strand_count);
+        // Phase J-3b: thinner than `min_width_px` even so: fewer strands of that width cover the same, down to half of them.
+        const f32 width_px = g.info.diameter_m / (share * px_m);
+        const f32 thin = g.info.min_width_px > width_px ? (std::max)(width_px / g.info.min_width_px, 0.5f) : 1.0f;
+        const u32 strands = std::clamp(static_cast<u32>((std::max)(share * thin, kMinShare) * static_cast<f32>(g.strand_count)), 1u, g.strand_count);
         const u32 stride = std::clamp(static_cast<u32>(1.5f * px_m / g.segment_m), 1u, 4u);
         const u32 pts = (g.info.points - 2u) / stride + 2u;
 
@@ -168,6 +171,20 @@ Result<bool> HairStrands::register_with_rdg(RenderGraph& graph, const PbrCameraD
         c.draw = {g.info.points, strands, stride, pts};
         c.look = {g.info.roughness, g.info.specular, g.info.tip_lighten, static_cast<f32>(g.strand_count) / static_cast<f32>(strands)};
         c.screen = {static_cast<f32>(camera.width), static_cast<f32>(camera.height), camera.jitter[0], camera.jitter[1]};
+        if (g.info.opacity_map) {
+            for (usize i = 0; i < picked.size(); ++i) {
+                const Vec3 mid = g.info.volume_origin + 0.5f * g.info.volume_cell_m * Vec3(g.info.volume_size);
+                const Vec3 at(picked[i].pos[0], picked[i].pos[1], picked[i].pos[2]);
+                const f32 far_away = glm::length(at - mid);
+                const Vec3 z = picked[i].pos[3] > 0.5f ? (at - mid) / (std::max)(far_away, 1e-4f) : at;
+                const Vec3 x = glm::normalize(glm::cross(std::abs(z.y) < 0.9f ? Vec3(0.0f, 1.0f, 0.0f) : Vec3(1.0f, 0.0f, 0.0f), z));
+                // A near light sees the front of the groom larger.
+                const f32 spread = picked[i].pos[3] > 0.5f ? far_away / std::sqrt((std::max)(far_away * far_away - g.radius * g.radius, 0.1f * far_away * far_away)) : 1.0f;
+                c.opacity_x[i] = vec(x, 1.0f / (1.02f * spread * g.radius));
+                c.opacity_y[i] = vec(glm::cross(z, x), 0.0f);
+            }
+        }
+        c.fast = {g.info.opacity_map ? 1.0f : 0.0f, g.info.dual_scattering ? 1.0f : 0.0f, g.radius, 0.0f};
         job.slot = u64{impl->next_slot} * kUboSlotBytes;
         impl->next_slot = (impl->next_slot + 1u) % kUboSlots;
         ++impl->stats.grooms;
@@ -206,13 +223,23 @@ Result<bool> HairStrands::register_with_rdg(RenderGraph& graph, const PbrCameraD
             }
             c.csm_params[3] = s.prefilter_max_mip;
             if (auto r = ctx.device->upload_buffer(impl->ubo, {reinterpret_cast<const u8*>(&c), sizeof(c)}, job.slot); !r) return r;
-            cmd.set_compute_pipeline(impl->light_pipe);
+            const bool fast = g.info.opacity_map || g.info.dual_scattering || g.info.min_width_px > 0.0f;
+            cmd.set_compute_pipeline(g.info.opacity_map ? impl->opacity_pipe : impl->light_pipe);
             cmd.set_uniform_buffer(0, 0, impl->ubo, job.slot, kUboSlotBytes);
             cmd.set_storage_buffer(0, 3, g.density);
-            cmd.set_storage_buffer(0, 5, g.light);
-            const UVec3 groups = (g.info.volume_size + 3u) / 4u;
-            cmd.dispatch(groups.x, groups.y, groups.z, "hair_light");
-            cmd.set_compute_pipeline(impl->shade_pipe);
+            if (g.info.opacity_map) {
+                cmd.set_storage_buffer(0, 15, g.opacity);
+                if (c.vol_size[3] > 0u) cmd.dispatch(kOpacitySize / 8u, kOpacitySize / 8u, c.vol_size[3], "hair_opacity");
+            } else {
+                cmd.set_storage_buffer(0, 5, g.light);
+                const UVec3 groups = (g.info.volume_size + 3u) / 4u;
+                cmd.dispatch(groups.x, groups.y, groups.z, "hair_light");
+            }
+            cmd.set_compute_pipeline(fast ? impl->fast_shade_pipe : impl->shade_pipe);
+            if (fast) {
+                cmd.set_storage_buffer(0, 8, g.info.opacity_map ? g.opacity : g.light);
+                cmd.set_texture(0, 14, impl->scatter_lut);
+            }
             cmd.set_uniform_buffer(0, 0, impl->ubo, job.slot, kUboSlotBytes);
             cmd.set_storage_buffer(0, 1, g.points);
             cmd.set_storage_buffer(0, 2, g.strands);

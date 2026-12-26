@@ -44,6 +44,7 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 
 - 켜기: `SkinnedCharacter.skin` 또는 `character.drive {skin:"skin/j3_natural.skin.json"}`, 빈 문자열은 끔. 레시피의 `tone`에서 피부색, `eyes`에서 `iris`·`pupil`·`gaze_deg`, `scatter`에서 번짐 폭을 바꾼다. 확인은 `character.status`의 `skin_draws`.
 - 몸 치수가 바뀐 의복: `packs/garment/tools/garment_refit.py --measurements body.json`(`packs/garment/README.md`). 한계: `docs/experiments/phase_j3/IMPOSSIBLE.md`.
+- 표정 주름·속눈썹: 레시피 `skin/j3b_expressive.skin.json`(`wrinkles{strength}`, `lashes{enabled}`). `facial.set`으로 표정을 준 뒤 얼굴 카메라로 확인한다. 긴 머리 근접이 느리면 `hair/j3b_long_wavy_fast.hair.json`처럼 `performance`를 켠다(`min_width_px`가 크면 거칠어짐). 새 체형 의복은 `garment_refit.py --grade`, 메시가 다른 몸은 `--base-character`도. 수치·한계: `docs/experiments/phase_j3b/`.
 
 ## 얼굴·립싱크·컷신(F2-a)
 

@@ -37,6 +37,10 @@ struct HairStrandsMesh {
     std::span<const f32> density;
     std::span<const Vec4> visibility;
     f32 solid = 1.0e5f;
+    // Phase J-3b, all off = the J-1 passes.
+    f32 min_width_px = 0.0f;      ///< fibres thinner than this on screen are drawn fewer and wider
+    bool dual_scattering = false; ///< transmittance and back scattering from a table (hair_scatter_lut)
+    bool opacity_map = false;     ///< four opacity layers per light, no march per voxel
 };
 
 /// Sun shadow maps of the frame, as deferred lighting used them.
@@ -61,6 +65,12 @@ struct HairStrandsStats {
     u32 triangles = 0;      ///< accumulation draw
     u64 gpu_bytes = 0;      ///< groom buffers (without the transient targets)
 };
+
+/// Phase J-3b: what light keeps behind one fibre and what a mass of hair returns, by |sin(light, fibre plane)| (x)
+/// and sqrt(reflectance of a thick layer) (y), averaged from the lobes of hair_common.slang (dual scattering, Zinke
+/// et al. 2008). r = -ln(forward attenuation per fibre) / 4, g = back scattering relative to a perpendicular light / 2.
+inline constexpr u32 kHairLutSize = 32;
+[[nodiscard]] std::vector<u8> hair_scatter_lut(); ///< RGBA8, row by row
 
 class HairStrands {
 public:

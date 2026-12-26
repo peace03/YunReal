@@ -28,6 +28,7 @@ struct alignas(16) ConstantsGpu {
     F4 head{}, mouth{}, nose{}, chin{};
     std::array<F4, 2> eye{}, lid_upper{}, lid_lower{}, ball{};
     F4 iris{}, iris_inner{}, sclera{}, eye_look{}, gaze{};
+    F4 fold_left{}, fold_right{}, fold{};
 };
 static_assert(sizeof(ConstantsGpu) <= kSkinSlotBytes);
 
@@ -103,8 +104,9 @@ void SkinShading::destroy(rhi::IRhiDevice& device) {
 }
 
 Result<u32> SkinShading::add_surface(rhi::IRhiDevice& device, std::span<const Vec3> positions, std::span<const Vec3> normals,
-                                     std::span<const f32> thickness_m) {
-    if (positions.empty() || normals.size() != positions.size() || (!thickness_m.empty() && thickness_m.size() != positions.size())) {
+                                     std::span<const f32> thickness_m, std::span<const u32> folds) {
+    if (positions.empty() || normals.size() != positions.size() || (!thickness_m.empty() && thickness_m.size() != positions.size()) ||
+        (!folds.empty() && folds.size() != positions.size())) {
         return make_error(ErrorCode::InvalidArgument, "Skin surface arrays are empty or do not match.");
     }
     if (!impl_->ready) {
@@ -118,6 +120,7 @@ Result<u32> SkinShading::add_surface(rhi::IRhiDevice& device, std::span<const Ve
     for (usize i = 0; i < positions.size(); ++i) {
         data[2 * i] = vec(positions[i], thickness_m.empty() ? 1.0f : thickness_m[i]);
         data[2 * i + 1] = vec(normals[i], 0.0f);
+        if (!folds.empty()) std::memcpy(&data[2 * i + 1][3], &folds[i], sizeof(u32));
     }
     const u64 bytes = data.size() * sizeof(F4);
     auto b = device.create_buffer({.size_bytes = bytes, .storage_buffer = true, .debug_name = "skin_bind"});
@@ -146,7 +149,9 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
     const f32 aspect = static_cast<f32>((std::max)(camera.width, 1u)) / static_cast<f32>((std::max)(camera.height, 1u));
     const std::array<f32, 3> eye_at = camera.shading_eye();
     std::vector<Job> jobs;
+    std::vector<Impl::LashJob> lash_jobs;
     f32 width = 1.0f;
+    bool half = false;
     for (const SkinDraw& d : draws) {
         const auto it = impl->surfaces.find(d.surface);
         if (it == impl->surfaces.end() || !d.material || jobs.size() >= kMaxDraws) continue;
@@ -176,8 +181,9 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
         c.chin = vec(m.chin, 0.0f);
         for (usize i = 0; i < 2; ++i) {
             c.eye[i] = vec(m.eyes[i].centre, m.eyes[i].half_width);
-            c.lid_upper[i] = vec(m.eyes[i].upper, 0.0f);
-            c.lid_lower[i] = vec(m.eyes[i].lower, 0.0f);
+            const bool moved = d.face && d.face->lids;
+            c.lid_upper[i] = vec(moved ? d.face->upper[i] : m.eyes[i].upper, 0.0f);
+            c.lid_lower[i] = vec(moved ? d.face->lower[i] : m.eyes[i].lower, 0.0f);
             c.ball[i] = vec(m.eyes[i].ball, m.eyes[i].radius);
         }
         c.iris = vec(m.iris, m.iris_radius_m);
@@ -185,7 +191,43 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
         c.sclera = vec(m.sclera, m.veins);
         c.eye_look = {m.eye_roughness, m.lid_shadow, m.seed, 0.0f};
         c.gaze = {m.gaze_rad[0], m.gaze_rad[1], 0.0f, 0.0f};
-        if (!d.eye) width = m.scatter_width;
+        if (d.face) {
+            c.fold_left = d.face->fold_left;
+            c.fold_right = d.face->fold_right;
+            c.fold = {d.face->fold_strength, d.face->tension.is_valid() ? d.face->fold_tension : 0.0f, 0.0f, 0.0f};
+        }
+        if (d.lashes != 0 || (d.eye && m.lash_ao > 0.0f)) {
+            const f32 scale = glm::length(Vec3(model[0]));
+            const f32 depth = glm::dot(Vec3(model * Vec4(m.head, 1.0f)) - Vec3(camera.position[0], camera.position[1], camera.position[2]), fwd);
+            const f32 per_px = 2.0f / (proj11 * static_cast<f32>((std::max)(camera.height, 1u))); // metres at 1 m
+            const f32 px = per_px * (camera.orthographic() ? 1.0f : (std::max)(depth, 0.02f));
+            const auto lod = lash_lod(2.0f * (std::max)(m.eyes[0].half_width, m.eyes[1].half_width) * scale / px);
+            c.eye_look[3] = m.lash_ao * (1.0f - lod[2]);
+            if (d.lashes != 0 && depth > 0.0f) {
+                c.scatter[3] = m.lash_line * glm::mix(0.35f, 1.0f, lod[2]); // the strands replace the painted ones
+                const auto set = impl->lashes.find(d.lashes);
+                if (lod[2] < 1.0f && set != impl->lashes.end()) {
+                    Impl::LashJob lash{.lashes = d.lashes, .skin_slot = job.slot, .slot = impl->take_slot(), .vertices = d.vertex_buffer, .c = {}};
+                    Mat4 head;
+                    std::memcpy(&head, d.head.data(), sizeof(head));
+                    f32 lid = 0.02f;
+                    for (usize i = 0; i < 2; ++i) {
+                        lash.c.ball[i] = vec(Vec3(head * Vec4(m.eyes[i].ball, 1.0f)), 0.0f);
+                        if (m.eyes[i].half_width > 0.0f) lid = 2.3f * m.eyes[i].half_width;
+                    }
+                    lash.c.color = vec(m.lash_color, m.lash_width_m * scale);
+                    lash.c.params = {lod[0], lod[1], per_px, 0.0f};
+                    lash.c.card[3] = m.lash_width_m / lid;
+                    if (lod[0] > 0.0f) impl->stats.lash_strands += set->second.strands;
+                    if (lod[1] > 0.0f) impl->stats.lash_cards += set->second.cards / set->second.columns * 3u;
+                    lash_jobs.push_back(lash);
+                }
+            }
+        }
+        if (!d.eye) {
+            width = m.scatter_width;
+            half = half || (m.half_res_scatter && impl->half_resolve_pipe.is_valid());
+        }
         ++impl->stats.draws;
         impl->stats.triangles += d.index_count / 3u;
         impl->stats.gpu_bytes += it->second.bytes;
@@ -198,7 +240,8 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
     blur.kernel = skin_scatter_kernel();
     const f32 per_metre = 0.5f * proj11 * width * 0.001f; // uv height per millimetre of skin at 1 m (orthographic: anywhere)
     blur.params = {per_metre / aspect, 0.0f, static_cast<f32>(camera.frame_index & 63u), camera.orthographic() ? 1.0f : 0.0f};
-    blur.screen = {static_cast<f32>(camera.width), static_cast<f32>(camera.height), 0.0f, 0.0f};
+    const u32 half_w = (camera.width + 1u) / 2u, half_h = (camera.height + 1u) / 2u;
+    blur.screen = {static_cast<f32>(camera.width), static_cast<f32>(camera.height), static_cast<f32>(half_w), static_cast<f32>(half_h)};
     BlurGpu blur_v = blur;
     blur_v.params[0] = 0.0f;
     blur_v.params[1] = per_metre;
@@ -207,10 +250,14 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
     for (const RdgResourceDesc& r : {RdgResourceDesc{.name = "skin_diffuse", .format = "RGBA16_FLOAT"},
                                      RdgResourceDesc{.name = "skin_specular", .format = "R11G11B10_FLOAT"},
                                      RdgResourceDesc{.name = "skin_albedo", .format = "RGBA8_UNORM"},
-                                     RdgResourceDesc{.name = "skin_blurred", .format = "RGBA16_FLOAT"}}) {
+                                     RdgResourceDesc{.name = "skin_blurred", .format = "RGBA16_FLOAT"},
+                                     RdgResourceDesc{.name = "skin_half_across", .format = "RGBA16_FLOAT", .scale = 0.5f},
+                                     RdgResourceDesc{.name = "skin_half_down", .format = "RGBA16_FLOAT", .scale = 0.5f}}) {
+        if (!half && r.scale != 1.0f) continue;
+        if (half && r.name == "skin_blurred") continue;
         if (auto a = graph.add_resource(r); !a && a.error().code != ErrorCode::AlreadyExists) return std::unexpected(a.error());
     }
-    auto shade = [impl, jobs, shadow = std::move(shadow)](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
+    auto shade = [impl, jobs, shadow](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
         const HairSunShadow s = shadow();
         if (!s.ibl.irradiance_cubemap.is_valid() || !s.ibl.prefilter_cubemap.is_valid() || !s.ibl.brdf_lut.is_valid()) {
             return make_error(ErrorCode::InvalidArgument, "Skin shading needs a baked IBL.");
@@ -234,7 +281,9 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
                                .width = ctx.width, .height = ctx.height, .debug_name = "skin_surface"});
         for (const Job& job : jobs) {
             const SkinMaterial& m = *job.draw.material;
-            cmd.set_pipeline(job.draw.eye ? impl->eye_pipe : impl->skin_pipe);
+            const bool folds = !job.draw.eye && job.c.fold[0] > 0.0f && impl->folds_pipe.is_valid();
+            cmd.set_pipeline(job.draw.eye ? impl->eye_pipe : folds ? impl->folds_pipe : impl->skin_pipe);
+            if (folds) cmd.set_storage_buffer(0, 13, job.draw.face->tension.is_valid() ? job.draw.face->tension : impl->no_tension);
             cmd.set_uniform_buffer(0, 0, impl->ubo, job.slot, kSkinSlotBytes);
             cmd.set_storage_buffer(0, 1, impl->surfaces.at(job.draw.surface).bind);
             cmd.set_texture(0, 2, m.color_tex.is_valid() ? m.color_tex : impl->flat_color);
@@ -255,11 +304,36 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
         cmd.end_render_pass();
         return {};
     };
-    auto scatter = [impl, blur, blur_v, slot_h, slot_v](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
+    auto scatter = [impl, blur, blur_v, slot_h, slot_v, half, half_w, half_h](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
         for (const auto& [data, slot] : {std::pair{&blur, slot_h}, std::pair{&blur_v, slot_v}}) {
             if (auto r = ctx.device->upload_buffer(impl->ubo, {reinterpret_cast<const u8*>(data), sizeof(BlurGpu)}, slot); !r) return r;
         }
         const rhi::ClearColor zero{.rgba = {0.0f, 0.0f, 0.0f, 0.0f}}, keep{.should_clear = false};
+        if (half) {
+            const auto pass = [&](const char* target, rhi::PipelineHandle pipe, u64 slot, const char* from, u32 w, u32 h, rhi::ClearColor clear) {
+                cmd.begin_render_pass({.color_targets = {ctx.texture(target)}, .clear_colors = {clear}, .width = w, .height = h, .debug_name = clear.should_clear ? "skin_blur" : "skin_resolve"});
+                cmd.set_pipeline(pipe);
+                cmd.set_uniform_buffer(0, 0, impl->ubo, slot, kSkinSlotBytes);
+                cmd.set_texture(0, 2, ctx.texture(from));
+            };
+            pass("skin_half_across", impl->half_across_pipe, slot_h, "skin_diffuse", half_w, half_h, zero);
+            cmd.set_sampler(0, 10, impl->clamp);
+            cmd.draw({.vertex_count = 3u});
+            cmd.end_render_pass();
+            pass("skin_half_down", impl->half_down_pipe, slot_v, "skin_half_across", half_w, half_h, zero);
+            cmd.set_texture(0, 3, ctx.texture("skin_diffuse"));
+            cmd.set_sampler(0, 10, impl->clamp);
+            cmd.draw({.vertex_count = 3u});
+            cmd.end_render_pass();
+            pass("hdr_lit", impl->half_resolve_pipe, slot_v, "skin_diffuse", ctx.width, ctx.height, keep);
+            cmd.set_texture(0, 3, ctx.texture("skin_specular"));
+            cmd.set_texture(0, 4, ctx.texture("skin_albedo"));
+            cmd.set_texture(0, 5, ctx.texture("gbuffer_emissive"));
+            cmd.set_texture(0, 6, ctx.texture("skin_half_down"));
+            cmd.draw({.vertex_count = 3u});
+            cmd.end_render_pass();
+            return {};
+        }
         cmd.begin_render_pass({.color_targets = {ctx.texture("skin_blurred")}, .clear_colors = {zero}, .width = ctx.width, .height = ctx.height,
                                .debug_name = "skin_blur"});
         cmd.set_pipeline(impl->blur_pipe);
@@ -290,10 +364,22 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
     }
     if (auto r = insert_pass(graph, {.name = "skin_scatter", .type = RdgPassType::Graphics, .shader = "shaders/skin/skin_scatter.slang",
                                      .reads = {"skin_diffuse", "skin_specular", "skin_albedo", "gbuffer_emissive"},
-                                     .writes = {"skin_blurred", "hdr_lit"}},
+                                     .writes = half ? std::vector<std::string>{"skin_half_across", "skin_half_down", "hdr_lit"}
+                                                    : std::vector<std::string>{"skin_blurred", "hdr_lit"}},
                              std::move(scatter));
         !r) {
         return std::unexpected(r.error());
+    }
+    if (!lash_jobs.empty()) {
+        auto lashes = [impl, lash_jobs, shadow = std::move(shadow)](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) {
+            return impl->draw_lashes(cmd, ctx, shadow(), lash_jobs);
+        };
+        if (auto r = insert_pass(graph, {.name = "skin_lashes", .type = RdgPassType::Graphics, .shader = "shaders/skin/skin_lashes.slang",
+                                         .reads = {"shadow_cascades", "skin_diffuse"}, .writes = {"hdr_lit", "depth"}},
+                                 std::move(lashes));
+            !r) {
+            return std::unexpected(r.error());
+        }
     }
     return true;
 }

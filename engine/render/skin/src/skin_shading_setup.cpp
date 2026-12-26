@@ -78,39 +78,74 @@ std::array<std::array<f32, 4>, kSkinKernelTaps> skin_scatter_kernel() noexcept {
     return k;
 }
 
+Result<rhi::ShaderHandle> SkinShading::Impl::compile(rhi::IRhiDevice& device, const char* file, const char* entry, rhi::ShaderStage stage,
+                                                     const char* define) {
+    auto dir = shader_dir();
+    if (!dir) return std::unexpected(dir.error());
+    if (!compiler) {
+        auto made = asset::create_slang_compiler();
+        if (!made) return std::unexpected(made.error());
+        compiler = std::move(*made);
+    }
+    std::vector<std::string> defines{"YR_REVERSED_Z"};
+    if (define != nullptr) defines.emplace_back(define);
+    auto c = compiler->compile({.source_path = utf8(*dir / file),
+                                .entry_point = entry,
+                                .target = asset::ShaderTarget::SpirV,
+                                .include_dirs = {utf8(*dir)},
+                                .defines = std::move(defines),
+                                .debug_info = true});
+    if (!c) return std::unexpected(c.error());
+    auto s = device.create_shader({.stage = stage, .spirv = std::move(c->bytecode), .entry_point = "main",
+                                   .debug_name = std::string("skin_") + entry});
+    if (s) shaders.push_back(*s);
+    return s;
+}
+
+Result<void> SkinShading::Impl::surface_pipeline(rhi::IRhiDevice& device, rhi::ShaderHandle vs, rhi::ShaderHandle fs, bool folds, const char* name,
+                                                 rhi::PipelineHandle& out) {
+    using K = rhi::BindingKind;
+    using F = rhi::Format;
+    const auto attr = [](const char* semantic, F f, usize offset) {
+        return rhi::VertexAttribute{.semantic_name = semantic, .format = f, .offset_bytes = static_cast<u32>(offset), .buffer_slot = 0};
+    };
+    std::vector<rhi::ResourceBindingDesc> bindings{{.binding = 0, .kind = K::ConstantBuffer}, {.binding = 1, .kind = K::StorageBufferSrv}};
+    for (u32 b = 2; b <= 9u; ++b) bindings.push_back({.binding = b, .is_texture = true, .kind = K::TextureSrv});
+    for (u32 b = 10; b <= 12u; ++b) bindings.push_back({.binding = b, .kind = K::Sampler});
+    if (folds) bindings.push_back({.binding = 13, .kind = K::StorageBufferSrv});
+    auto p = device.create_graphics_pipeline({.vertex_shader = vs,
+                                              .fragment_shader = fs,
+                                              .vertex_attributes = {attr("POSITION", F::RGB32_FLOAT, offsetof(asset::Vertex, position)),
+                                                                    attr("NORMAL", F::RGB32_FLOAT, offsetof(asset::Vertex, normal))},
+                                              .bindings = bindings,
+                                              .vertex_stride_bytes = sizeof(asset::Vertex),
+                                              .color_formats = {F::RGBA16_FLOAT, F::R11G11B10_FLOAT, F::RGBA8_UNORM},
+                                              .depth_format = F::D32_FLOAT,
+                                              .depth_write = false,
+                                              .cull_back = false,
+                                              .debug_name = name,
+                                              .depth_compare = rhi::CompareOp::GreaterOrEqual});
+    if (!p) return std::unexpected(p.error());
+    out = *p;
+    return {};
+}
+
 Result<void> SkinShading::Impl::create(rhi::IRhiDevice& device) {
     auto u = device.create_buffer({.size_bytes = kSkinSlotBytes * kSlots, .uniform_buffer = true, .debug_name = "skin_ubo"});
     if (!u) return std::unexpected(u.error());
     ubo = *u;
-    auto dir = shader_dir();
-    if (!dir) return std::unexpected(dir.error());
-    auto compiler = asset::create_slang_compiler();
-    if (!compiler) return std::unexpected(compiler.error());
-    const auto compile = [&](const char* file, const char* entry, rhi::ShaderStage stage) -> Result<rhi::ShaderHandle> {
-        auto c = (*compiler)->compile({.source_path = utf8(*dir / file),
-                                       .entry_point = entry,
-                                       .target = asset::ShaderTarget::SpirV,
-                                       .include_dirs = {utf8(*dir)},
-                                       .defines = {"YR_REVERSED_Z"},
-                                       .debug_info = true});
-        if (!c) return std::unexpected(c.error());
-        auto s = device.create_shader({.stage = stage, .spirv = std::move(c->bytecode), .entry_point = "main",
-                                       .debug_name = std::string("skin_") + entry});
-        if (s) shaders.push_back(*s);
-        return s;
-    };
     using S = rhi::ShaderStage;
-    auto vs = compile("skin_surface.slang", "vs_surface", S::Vertex);
+    auto vs = compile(device, "skin_surface.slang", "vs_surface", S::Vertex);
     if (!vs) return std::unexpected(vs.error());
-    auto skin = compile("skin_surface.slang", "fs_skin", S::Fragment);
+    auto skin = compile(device, "skin_surface.slang", "fs_skin", S::Fragment);
     if (!skin) return std::unexpected(skin.error());
-    auto eye = compile("eye_surface.slang", "fs_eye", S::Fragment);
+    auto eye = compile(device, "eye_surface.slang", "fs_eye", S::Fragment);
     if (!eye) return std::unexpected(eye.error());
-    auto screen = compile("skin_scatter.slang", "vs_fullscreen", S::Vertex);
+    auto screen = compile(device, "skin_scatter.slang", "vs_fullscreen", S::Vertex);
     if (!screen) return std::unexpected(screen.error());
-    auto blur = compile("skin_scatter.slang", "fs_blur", S::Fragment);
+    auto blur = compile(device, "skin_scatter.slang", "fs_blur", S::Fragment);
     if (!blur) return std::unexpected(blur.error());
-    auto resolve = compile("skin_scatter.slang", "fs_resolve", S::Fragment);
+    auto resolve = compile(device, "skin_scatter.slang", "fs_resolve", S::Fragment);
     if (!resolve) return std::unexpected(resolve.error());
 
     using K = rhi::BindingKind;
@@ -119,31 +154,8 @@ Result<void> SkinShading::Impl::create(rhi::IRhiDevice& device) {
     const B cbv{.binding = 0, .kind = K::ConstantBuffer};
     const auto tex = [](u32 b) { return B{.binding = b, .is_texture = true, .kind = K::TextureSrv}; };
     const auto smp = [](u32 b) { return B{.binding = b, .kind = K::Sampler}; };
-    const auto attr = [](const char* name, F f, usize offset) {
-        return rhi::VertexAttribute{.semantic_name = name, .format = f, .offset_bytes = static_cast<u32>(offset), .buffer_slot = 0};
-    };
-    const auto surface = [&](rhi::ShaderHandle fs, const char* name, rhi::PipelineHandle& out) -> Result<void> {
-        std::vector<B> bindings{cbv, B{.binding = 1, .kind = K::StorageBufferSrv}};
-        for (u32 b = 2; b <= 9u; ++b) bindings.push_back(tex(b));
-        for (u32 b = 10; b <= 12u; ++b) bindings.push_back(smp(b));
-        auto p = device.create_graphics_pipeline({.vertex_shader = *vs,
-                                                  .fragment_shader = fs,
-                                                  .vertex_attributes = {attr("POSITION", F::RGB32_FLOAT, offsetof(asset::Vertex, position)),
-                                                                        attr("NORMAL", F::RGB32_FLOAT, offsetof(asset::Vertex, normal))},
-                                                  .bindings = bindings,
-                                                  .vertex_stride_bytes = sizeof(asset::Vertex),
-                                                  .color_formats = {F::RGBA16_FLOAT, F::R11G11B10_FLOAT, F::RGBA8_UNORM},
-                                                  .depth_format = F::D32_FLOAT,
-                                                  .depth_write = false,
-                                                  .cull_back = false,
-                                                  .debug_name = name,
-                                                  .depth_compare = rhi::CompareOp::GreaterOrEqual});
-        if (!p) return std::unexpected(p.error());
-        out = *p;
-        return {};
-    };
-    if (auto r = surface(*skin, "skin_surface", skin_pipe); !r) return r;
-    if (auto r = surface(*eye, "eye_surface", eye_pipe); !r) return r;
+    if (auto r = surface_pipeline(device, *vs, *skin, false, "skin_surface", skin_pipe); !r) return r;
+    if (auto r = surface_pipeline(device, *vs, *eye, false, "eye_surface", eye_pipe); !r) return r;
     const auto full = [&](rhi::ShaderHandle fs, std::vector<B> bindings, const char* name, rhi::PipelineHandle& out) -> Result<void> {
         auto p = device.create_graphics_pipeline({.vertex_shader = *screen, .fragment_shader = fs, .bindings = std::move(bindings),
                                                   .color_formats = {F::RGBA16_FLOAT}, .depth_test = false, .depth_write = false,
@@ -187,9 +199,12 @@ void SkinShading::Impl::release(rhi::IRhiDevice& device) {
     for (auto& [id, s] : surfaces) {
         if (s.bind.is_valid()) device.destroy_buffer(s.bind);
     }
-    if (ubo.is_valid()) device.destroy_buffer(ubo);
+    for (auto& [id, l] : lashes) device.destroy_buffer(l.buffer);
+    for (const auto b : {ubo, no_tension}) {
+        if (b.is_valid()) device.destroy_buffer(b);
+    }
     for (const auto s : shaders) device.destroy_shader(s);
-    for (const auto p : {skin_pipe, eye_pipe, blur_pipe, resolve_pipe}) {
+    for (const auto p : {skin_pipe, eye_pipe, blur_pipe, resolve_pipe, folds_pipe, half_across_pipe, half_down_pipe, half_resolve_pipe, strand_pipe, card_pipe}) {
         if (p.is_valid()) device.destroy_pipeline(p);
     }
     for (const auto s : {clamp, repeat, shadow_cmp}) {

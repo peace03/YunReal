@@ -14,6 +14,7 @@
 #include "yunreal/animation/soft_tissue.hpp"
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/facial/blendshapes.hpp"
+#include "yunreal/facial/expression.hpp"
 #include "yunreal/facial/face_shapes.hpp"
 #include "yunreal/facial/facial_player.hpp"
 #include "yunreal/render/character_skinning.hpp"
@@ -184,6 +185,11 @@ struct EngineRuntime::Impl::CharacterRuntime {
         u32 body = 0, eyes = 0;
         rhi::BufferHandle eye_vb, eye_ib;
         u32 eye_indices = 0;
+        // Phase J-3b.
+        animation::WrinkleRecipe wrinkles;
+        std::array<animation::EyeOpening, 2> openings; ///< half_width 0 = none
+        u32 lashes = 0;
+        facial::FaceStrain strain;                     ///< of the asset's morph, empty without wrinkles
     };
     std::unordered_map<std::string, std::weak_ptr<SkinSet>> skin_sets;
     struct SkinLook {
@@ -192,6 +198,11 @@ struct EngineRuntime::Impl::CharacterRuntime {
         Mat4 pose{1.0f};
         Mat4 prev_head{1.0f};
         bool has_prev = false;
+        // Phase J-3b: the expression of this frame (null = rest) and its strain per vertex.
+        std::shared_ptr<const render::SkinFaceFrame> face;
+        rhi::BufferHandle tension;
+        std::vector<Vec2> strain;
+        std::vector<u32> packed;
     };
     render::SkinShading skin_shading;
     std::vector<render::SkinDraw> skin_draws; ///< this frame
@@ -317,6 +328,8 @@ struct EngineRuntime::Impl::CharacterRuntime {
                              std::span<const Mat4> palette);
     Result<std::shared_ptr<SkinSet>> skin_set(const std::filesystem::path& scene_dir, const std::string& skin, Asset& a);
     void drop_skin(Instance& inst);
+    /// Phase J-3b: folds, lid margins and strain of this frame's expression (after update_facial).
+    Result<void> update_skin_face(Instance& inst, const Asset& a);
     void emit_skin(Instance& inst, const render::PbrDrawItem& body, const Mat4& model, const TextureLookup& texture,
                    std::vector<render::PbrDrawItem>& draws);
     /// Phase J-2b: corrected bind surface of this pose, queued after the palette.

@@ -36,6 +36,10 @@ cbuffer HairConstants {
     float4 look;                   // x roughness, y specular, z tip lighten, w width scale (LOD)
     float4 screen;                 // xy resolution, zw jitter (px)
     float4 planes;                 // x near (negative: orthographic camera), y far, z view depth the hair depths are stored against, w grooms
+    // Phase J-3b opacity maps, bind space: per light the axes across the light, w = map units per metre at the centre.
+    float4 opacity_x[4];
+    float4 opacity_y[4];
+    float4 fast;                   // x opacity map, y scatter table, z groom radius (m)
 };
 
 bool is_orthographic() { return planes.x < 0.0f; }

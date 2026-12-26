@@ -46,6 +46,67 @@ float4 scatter(FullscreenOutput i) {
     return float4(sum, centre.a);
 }
 
+// Phase J-3b, half size: pixel h holds the full-size texel 2h. The across pass blurs into it, the down pass leaves out
+// the light that stays at its own texel; fs_resolve_half adds that part from the full-size light, so fine detail
+// survives, and picks the half-size neighbours that lie on the same surface.
+static const int kC = int(kTaps / 2);
+
+float4 scatter_half(Texture2D<float4> source, float4 centre, float2 uv, float2 pixel) {
+    if (centre.a <= 0.0f) return centre;
+    float2 step_uv = params.xy / (params.w > 0.5f ? 1.0f : centre.a);
+    if (max(step_uv.x * screen.x, step_uv.y * screen.y) * 6.0f < 0.5f) return centre;
+    float noise = frac(52.9829189f * frac(dot(pixel + 5.588238f * params.z, float2(0.06711056f, 0.00583715f))));
+    float jitter = lerp(0.85f, 1.15f, noise);
+    float3 sum = kernel[kC].rgb * centre.rgb;
+    [unroll] for (int k = 0; k < int(kTaps); ++k) {
+        if (k == kC) continue;
+        float mm = kernel[k].w * jitter;
+        float4 s = source.SampleLevel(g_clamp, uv + step_uv * mm, 0.0f);
+        float gap = s.a <= 0.0f ? 1.0f : saturate((abs(s.a - centre.a) * 1000.0f - 0.5f * abs(mm)) / 4.0f);
+        sum += kernel[k].rgb * lerp(s.rgb, centre.rgb, gap);
+    }
+    return float4(sum, centre.a);
+}
+
+[shader("fragment")]
+float4 fs_half_across(FullscreenOutput i) : SV_Target0 {
+    int2 at = int2(i.position.xy) * 2;
+    return scatter_half(g_light, g_light.Load(int3(at, 0)), (float2(at) + 0.5f) / screen.xy, i.position.xy);
+}
+
+[shader("fragment")]
+float4 fs_half_down(FullscreenOutput i) : SV_Target0 { // g_light half size, g_specular the full-size light
+    int2 at = int2(i.position.xy);
+    float4 o = scatter_half(g_light, g_light.Load(int3(at, 0)), i.uv, i.position.xy);
+    o.rgb -= kernel[kC].rgb * kernel[kC].rgb * g_specular.Load(int3(at * 2, 0)).rgb;
+    return o;
+}
+
+[[vk::binding(6, 0)]] Texture2D<float4> g_half;
+
+[shader("fragment")]
+float4 fs_resolve_half(FullscreenOutput i) : SV_Target0 {
+    int2 p = int2(i.position.xy);
+    float4 albedo = g_albedo.Load(int3(p, 0));
+    if (albedo.a < 0.5f) discard;
+    float4 centre = g_light.Load(int3(p, 0));
+    float3 light = centre.rgb;
+    if (centre.a > 0.0f) {
+        int2 h = p / 2;
+        int2 odd = p & 1, last = int2(screen.zw) - 1;
+        float4 sum = 0.0f;
+        [unroll] for (int k = 0; k < 4; ++k) {
+            int2 o = int2(k & 1, k >> 1);
+            if (any(o > odd)) continue; // even pixels lie on a half-size one
+            float4 s = g_half.Load(int3(min(h + o, last), 0));
+            if (s.a > 0.0f) sum += float4(s.rgb, 1.0f) * exp(-abs(s.a - centre.a) * 400.0f);
+        }
+        float3 own = kernel[kC].rgb * kernel[kC].rgb;
+        light = own * centre.rgb + (sum.a > 1e-3f ? sum.rgb / sum.a : (1.0f - own) * centre.rgb);
+    }
+    return float4(max(light * albedo.rgb + g_specular.Load(int3(p, 0)).rgb + g_emissive.Load(int3(p, 0)).rgb, 0.0f), 1.0f);
+}
+
 [shader("fragment")]
 float4 fs_blur(FullscreenOutput i) : SV_Target0 { return scatter(i); }
 

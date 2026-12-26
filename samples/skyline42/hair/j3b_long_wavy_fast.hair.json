@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "name": "j3b_long_wavy_fast",
+  "seed": 7,
+  "scalp": {
+    "strands": 100000
+  },
+  "style": {
+    "parting": "center",
+    "sweep_back": 0.25,
+    "length_top_m": 0.46,
+    "length_side_m": 0.38,
+    "length_back_m": 0.42,
+    "length_random": 0.22,
+    "cut_height_m": 0.26,
+    "cut_random_m": 0.035,
+    "lift": 0.3,
+    "lift_length_m": 0.008,
+    "gravity": 0.85,
+    "bend_length_m": 0.03,
+    "thickness_m": 0.013
+  },
+  "clump": {
+    "size_m": 0.015,
+    "strength": 0.78,
+    "start": 0.12,
+    "random": 0.45
+  },
+  "curl": {
+    "shape": "wave",
+    "radius_m": 0.011,
+    "turns_per_m": 9,
+    "randomness": 0.35,
+    "spacing_random": 0.4,
+    "flatness": 0.55,
+    "start": 0.2,
+    "tip": 1.2,
+    "lock_at": 0.25
+  },
+  "frizz": {
+    "amplitude_m": 0.0016,
+    "waves_per_m": 22,
+    "flyaways": 0.03,
+    "flyaway_lift_m": 0.012
+  },
+  "look": {
+    "diameter_mm": 0.072,
+    "melanin": 0.74,
+    "redness": 0.32,
+    "melanin_random": 0.09,
+    "lock_random": 0.05,
+    "tip_lighten": 0.1,
+    "roughness": 0.3
+  },
+  "performance": {
+    "min_width_px": 0.8,
+    "dual_scattering": true,
+    "opacity_map": true
+  }
+}

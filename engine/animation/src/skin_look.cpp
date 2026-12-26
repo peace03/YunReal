@@ -55,6 +55,15 @@ Result<void> validate_skin_recipe(const SkinRecipe& r) {
     in("eyes.veins", r.eyes.veins, 0.0f, 1.0f);
     in("eyes.roughness", r.eyes.roughness, 0.02f, 0.5f);
     in("eyes.lid_shadow", r.eyes.lid_shadow, 0.0f, 1.0f);
+    in("wrinkles.strength", r.wrinkles.strength, 0.0f, 2.0f);
+    in("wrinkles.tension", r.wrinkles.tension, 0.0f, 1.0f);
+    in("lashes.count", static_cast<f32>(r.lashes.count), 30.0f, 60.0f);
+    in("lashes.length_mm", r.lashes.length_mm, 1.0f, 16.0f);
+    in("lashes.lower_length_mm", r.lashes.lower_length_mm, 1.0f, 12.0f);
+    in("lashes.curl_deg", r.lashes.curl_deg, 5.0f, 150.0f);
+    in("lashes.width_mm", r.lashes.width_mm, 0.03f, 0.3f);
+    colour("lashes.color", r.lashes.color);
+    in("lashes.contact_ao", r.lashes.contact_ao, 0.0f, 1.0f);
     for (const f32 g : r.eyes.gaze_deg) in("eyes.gaze_deg", g, -35.0f, 35.0f);
     if (!bad.empty()) return make_error(ErrorCode::InvalidArgument, "Skin recipe value out of range.", bad);
     return {};
@@ -108,17 +117,23 @@ void add_row(std::array<std::array<f64, N + 1>, N>& m, const std::array<f64, N>&
 Result<EyeOpening> fit_eye(std::span<const Vec3> positions, const SkinFaceInput& face, u32 side) {
     if (side > 1u || !(face.eye_half_width > 0.002f)) return make_error(ErrorCode::NotFound, "The face has no eye opening.");
     const Vec3 at = face.eye[side];
-    std::vector<Vec3> rim;
+    struct Rim {
+        Vec3 p;
+        u32 v;
+    };
+    std::vector<Rim> found;
     f32 front = -1e9f;
     for (const u32 v : face.rims) {
         if (v >= positions.size()) continue;
         const Vec3 p = positions[v];
         if (std::abs(p.x - at.x) > 1.6f * face.eye_half_width || std::abs(p.y - at.y) > 1.6f * face.eye_half_width) continue;
-        rim.push_back(p);
+        found.push_back({p, v});
         front = (std::max)(front, p.z);
     }
     // The socket's own back edge can be in the list: only the front of it is lid margin.
-    std::erase_if(rim, [&](const Vec3& p) { return p.z < front - 0.65f * face.eye_half_width; });
+    std::erase_if(found, [&](const Rim& r) { return r.p.z < front - 0.65f * face.eye_half_width; });
+    std::vector<Vec3> rim;
+    for (const Rim& r : found) rim.push_back(r.p);
     if (rim.size() < 8) return make_error(ErrorCode::NotFound, "Too few eyelid margin vertices.");
     EyeOpening e;
     f32 x0 = 1e9f, x1 = -1e9f, y = 0.0f;
@@ -136,6 +151,25 @@ Result<EyeOpening> fit_eye(std::span<const Vec3> positions, const SkinFaceInput&
     for (const Vec3& p : rim) {
         const f32 line = a.y + (b.y - a.y) * (p.x - x0) / (std::max)(x1 - x0, 1e-6f);
         (p.y >= line ? up : low).push_back(p);
+    }
+    // The same split as vertex chains; of vertices at one place along the lid the front one.
+    std::ranges::sort(found, {}, [](const Rim& r) { return r.p.x; });
+    std::vector<Vec3> up_at, low_at;
+    for (const Rim& r : found) {
+        const bool end = r.p == a || r.p == b;
+        const bool above = r.p.y >= a.y + (b.y - a.y) * (r.p.x - x0) / (std::max)(x1 - x0, 1e-6f);
+        const auto put = [&](std::vector<u32>& ids, std::vector<Vec3>& at) {
+            if (!at.empty() && r.p.x - at.back().x < 0.04f * e.half_width) {
+                if (r.p.z <= at.back().z) return;
+                ids.back() = r.v;
+                at.back() = r.p;
+                return;
+            }
+            ids.push_back(r.v);
+            at.push_back(r.p);
+        };
+        if (above || end) put(e.upper_rim, up_at);
+        if (!above || end) put(e.lower_rim, low_at);
     }
     if (!fit_margin(up, e.centre.x, e.upper) || !fit_margin(low, e.centre.x, e.lower)) {
         return make_error(ErrorCode::NotFound, "The eyelid margins cannot be fitted.");

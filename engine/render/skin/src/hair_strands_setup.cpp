@@ -56,27 +56,34 @@ template <typename T>
 
 } // namespace
 
+Result<rhi::ShaderHandle> HairStrands::Impl::compile(rhi::IRhiDevice& device, const char* file, const char* entry, rhi::ShaderStage stage,
+                                                     const char* define) {
+    auto dir = shader_dir();
+    if (!dir) return std::unexpected(dir.error());
+    if (!compiler) {
+        auto made = asset::create_slang_compiler();
+        if (!made) return std::unexpected(made.error());
+        compiler = std::move(*made);
+    }
+    std::vector<std::string> defines{"YR_REVERSED_Z"};
+    if (define != nullptr) defines.emplace_back(define);
+    auto c = compiler->compile({.source_path = utf8(*dir / file),
+                                .entry_point = entry,
+                                .target = asset::ShaderTarget::SpirV,
+                                .include_dirs = {utf8(*dir)},
+                                .defines = std::move(defines),
+                                .debug_info = true});
+    if (!c) return std::unexpected(c.error());
+    auto s = device.create_shader({.stage = stage, .spirv = std::move(c->bytecode), .entry_point = "main",
+                                   .debug_name = std::string("hair_") + entry});
+    if (s) shaders.push_back(*s);
+    return s;
+}
+
 Result<void> HairStrands::Impl::create(rhi::IRhiDevice& device) {
     auto u = device.create_buffer({.size_bytes = kUboSlotBytes * kUboSlots, .uniform_buffer = true, .debug_name = "hair_ubo"});
     if (!u) return std::unexpected(u.error());
     ubo = *u;
-    auto dir = shader_dir();
-    if (!dir) return std::unexpected(dir.error());
-    auto compiler = asset::create_slang_compiler();
-    if (!compiler) return std::unexpected(compiler.error());
-    const auto compile = [&](const char* file, const char* entry, rhi::ShaderStage stage) -> Result<rhi::ShaderHandle> {
-        auto c = (*compiler)->compile({.source_path = utf8(*dir / file),
-                                       .entry_point = entry,
-                                       .target = asset::ShaderTarget::SpirV,
-                                       .include_dirs = {utf8(*dir)},
-                                       .defines = {"YR_REVERSED_Z"},
-                                       .debug_info = true});
-        if (!c) return std::unexpected(c.error());
-        auto s = device.create_shader({.stage = stage, .spirv = std::move(c->bytecode), .entry_point = "main",
-                                       .debug_name = std::string("hair_") + entry});
-        if (s) shaders.push_back(*s);
-        return s;
-    };
     struct Entry {
         const char* file;
         const char* name;
@@ -96,7 +103,7 @@ Result<void> HairStrands::Impl::create(rhi::IRhiDevice& device) {
                             {"hair_draw.slang", "vs_front", S::Vertex, {}},
                             {"hair_draw.slang", "fs_occlusion", S::Fragment, {}}}};
     for (Entry& s : e) {
-        auto r = compile(s.file, s.name, s.stage);
+        auto r = compile(device, s.file, s.name, s.stage);
         if (!r) return std::unexpected(r.error());
         s.shader = *r;
     }
@@ -187,7 +194,7 @@ Result<void> HairStrands::Impl::create(rhi::IRhiDevice& device) {
 }
 
 void HairStrands::Impl::release_groom(rhi::IRhiDevice& device, Groom& g) {
-    for (auto* b : {&g.points, &g.strands, &g.density, &g.visibility, &g.light, &g.shade, &g.indices}) {
+    for (auto* b : {&g.points, &g.strands, &g.density, &g.visibility, &g.light, &g.shade, &g.indices, &g.opacity}) {
         if (b->is_valid()) device.destroy_buffer(*b);
         *b = {};
     }
@@ -198,7 +205,7 @@ void HairStrands::Impl::release(rhi::IRhiDevice& device) {
     grooms.clear();
     if (ubo.is_valid()) device.destroy_buffer(ubo);
     for (const auto s : shaders) device.destroy_shader(s);
-    for (const auto p : {light_pipe, shade_pipe}) {
+    for (const auto p : {light_pipe, shade_pipe, opacity_pipe, fast_shade_pipe}) {
         if (p.is_valid()) device.destroy_compute_pipeline(p);
     }
     for (const auto p : {solid_pipe, front_pipe, occlusion_pipe, accum_pipe, resolve_pipe, surface_pipe}) {
@@ -207,7 +214,9 @@ void HairStrands::Impl::release(rhi::IRhiDevice& device) {
     for (const auto s : {linear, shadow_cmp}) {
         if (s.is_valid()) device.destroy_sampler(s);
     }
-    if (no_shadow.is_valid()) device.destroy_texture(no_shadow);
+    for (const auto t : {no_shadow, scatter_lut}) {
+        if (t.is_valid()) device.destroy_texture(t);
+    }
     *this = {};
 }
 
@@ -225,6 +234,9 @@ Result<u32> HairStrands::add_groom(rhi::IRhiDevice& device, const HairStrandsMes
             impl_->release(device);
             return std::unexpected(r.error());
         }
+    }
+    if (mesh.dual_scattering || mesh.opacity_map || mesh.min_width_px > 0.0f) {
+        if (auto r = impl_->create_fast(device); !r) return std::unexpected(r.error());
     }
     Groom g;
     g.info = mesh;
@@ -299,6 +311,9 @@ Result<u32> HairStrands::add_groom(rhi::IRhiDevice& device, const HairStrandsMes
         if (auto r = make(g.visibility, visibility.size() * 4u, bytes_of(visibility), false, "hair_visibility"); !r) return r;
         if (auto r = make(g.light, voxels * 4u, {}, false, "hair_voxel_light"); !r) return r;
         if (auto r = make(g.shade, strands.size() * (mesh.points / 2u + 1u) * 4u, {}, false, "hair_shade"); !r) return r;
+        if (mesh.opacity_map) {
+            if (auto r = make(g.opacity, u64{kOpacitySize} * kOpacitySize * kMaxLights * 8u, {}, false, "hair_opacity"); !r) return r;
+        }
         return make(g.indices, indices.size() * 4u, bytes_of(indices), true, "hair_indices");
     };
     if (auto r = fill(); !r) {

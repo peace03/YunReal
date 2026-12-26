@@ -68,6 +68,73 @@ TEST_CASE("Skin: the eyeball touches the eyelid margin from behind", "[skin][j3]
     }
 }
 
+TEST_CASE("Lashes: rooted on the margins, 30 .. 60 an upper lid, lids follow the rim", "[skin][j3b]") {
+    const Vec3 ball(0.032f, 1.65f, 0.1f);
+    const std::vector<Vec3> rim = margin(ball, 0.0125f, 0.0105f, 0.0045f, 0.0035f);
+    std::vector<u32> ids(rim.size());
+    std::iota(ids.begin(), ids.end(), 0u);
+    const SkinFaceInput face{.eye = {ball + Vec3(0.0f, 0.0f, 0.0125f), Vec3(-0.032f, 1.65f, 0.1125f)}, .eye_half_width = 0.0105f, .rims = ids};
+    auto e = fit_eye(rim, face, 0);
+    REQUIRE(e.has_value());
+    for (const auto* chain : {&e->upper_rim, &e->lower_rim}) {
+        REQUIRE(chain->size() > 8);
+        for (usize i = 1; i < chain->size(); ++i) CHECK(rim[(*chain)[i]].x > rim[(*chain)[i - 1]].x);
+    }
+    LashRecipe recipe{.enabled = true, .count = 50};
+    const LashSet l = make_lashes(rim, std::span(&*e, 1), recipe);
+    REQUIRE(l.lids.size() == 2);
+    CHECK(l.strands.size() == 75);
+    CHECK(l.lids[0].count == 50);
+    for (const LashSet::Lid& lid : l.lids) {
+        for (u32 i = lid.first; i < lid.first + lid.count; ++i) {
+            const LashStrand& s = l.strands[i];
+            CHECK((s.t >= 0.0f && s.t <= 1.0f && s.a != s.b));
+            const Vec3 root = glm::mix(rim[s.a], rim[s.b], s.t);
+            CHECK((root.y > ball.y) == lid.upper);
+            CHECK(s.length_m > 0.001f);
+        }
+    }
+    CHECK(make_lashes(rim, std::span(&*e, 1), recipe).strands[7].length_m == l.strands[7].length_m); // same seed, same lashes
+
+    std::array<f32, 3> up{}, low{};
+    REQUIRE(morph_lids(*e, rim, [](u32) { return Vec3(0.0f); }, up, low));
+    CHECK(up == e->upper);
+    // A blink: the upper margin drops by 6 mm in the middle.
+    REQUIRE(morph_lids(*e, rim, [&](u32 v) { return rim[v].y > ball.y + 1e-5f ? Vec3(0.0f, -0.006f, 0.0f) : Vec3(0.0f); }, up, low));
+    CHECK(up[0] < e->upper[0] - 0.004f);
+    CHECK(low[0] == Catch::Approx(e->lower[0]).margin(1e-6));
+    CHECK_FALSE(morph_lids(EyeOpening{}, rim, [](u32) { return Vec3(0.0f); }, up, low));
+
+    CHECK_FALSE(parse_skin_recipe(R"({"lashes": {"count": 200}})").has_value());
+    CHECK_FALSE(parse_skin_recipe(R"({"wrinkles": {"strength": 9}})").has_value());
+    CHECK_FALSE(SkinRecipe{}.lashes.enabled); // off by default
+    CHECK(SkinRecipe{}.wrinkles.strength == 0.0f);
+}
+
+TEST_CASE("Lash detail: strands near, cards between, paint far", "[skin][j3b]") {
+    CHECK(render::SkinShading::lash_lod(200.0f) == std::array{1.0f, 0.0f, 0.0f});
+    CHECK(render::SkinShading::lash_lod(30.0f) == std::array{0.0f, 1.0f, 0.0f});
+    CHECK(render::SkinShading::lash_lod(5.0f) == std::array{0.0f, 0.0f, 1.0f});
+    for (f32 px = 1.0f; px < 100.0f; px += 1.0f) {
+        const auto w = render::SkinShading::lash_lod(px);
+        CHECK(w[0] + w[1] + w[2] == Catch::Approx(1.0f).margin(1e-5)); // no gap between the levels
+    }
+}
+
+TEST_CASE("Wrinkle mask: four separate regions on the front of the face", "[skin][j3b]") {
+    const SkinFaceInput f{.head_joint = {0, 1.5f, 0}, .head_height = 0.25f, .mouth_centre = {0, 1.56f, 0.1f}, .mouth_left = {0.025f, 1.56f, 0.09f},
+                          .mouth_right = {-0.025f, 1.56f, 0.09f}, .eye = {Vec3(0.032f, 1.63f, 0.08f), Vec3(-0.032f, 1.63f, 0.08f)}, .eye_half_width = 0.0125f,
+                          .nose_tip = {0, 1.59f, 0.12f}, .chin = {0, 1.52f, 0.1f}};
+    const std::vector<Vec3> p{{0, 1.67f, 0.1f}, {0, 1.645f, 0.1f}, {-0.058f, 1.63f, 0.06f}, {0.025f, 1.575f, 0.09f}, {0, 1.5f, 0.1f}, {0, 1.67f, -0.1f}};
+    std::vector<Vec3> n(p.size(), Vec3(0, 0, 1));
+    n.back().z = -1.0f;
+    const auto m = wrinkle_mask(p, n, f);
+    for (u32 k = 0; k < 4u; ++k) CHECK(((m[k] >> (8u * k)) & 255u) > 180u);
+    CHECK((m[0] >> 16u) == 0u);
+    CHECK(m[4] == 0u); // below the chin
+    CHECK(m[5] == 0u); // back of the head
+}
+
 TEST_CASE("Skin thickness: thin plate, thick body", "[skin][j3]") {
     for (const f32 thick : {0.004f, 0.2f}) {
         std::vector<Vec3> p, n;

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "j3b_expressive",
+  "maps": {
+    "color": "soft_porcelain_v1/color.jpg",
+    "gray": "soft_porcelain_v1/gray.jpg",
+    "normal": "soft_porcelain_v1/normal.jpg",
+    "tile_m": 0.09
+  },
+  "tone": {
+    "color": [
+      0.5,
+      0.285,
+      0.2
+    ]
+  },
+  "brows": {
+    "strength": 0.92,
+    "color": [
+      0.045,
+      0.027,
+      0.018
+    ],
+    "lash_line": 0.9
+  },
+  "eyes": {
+    "iris": [
+      0.075,
+      0.04,
+      0.02
+    ],
+    "iris_inner": [
+      0.15,
+      0.078,
+      0.03
+    ],
+    "pupil": 0.34
+  },
+  "scatter": {
+    "half_res": true
+  },
+  "wrinkles": {
+    "strength": 1.0
+  },
+  "lashes": {
+    "enabled": true
+  }
+}

@@ -95,6 +95,13 @@ struct HairLookRecipe {
     f32 specular = 1.0f;
 };
 
+/// Phase J-3b: cheaper drawing of the same groom. All off = the J-1 passes.
+struct HairPerformanceRecipe {
+    f32 min_width_px = 0.0f;        ///< 0 .. 2: fibres thinner than this on screen are drawn fewer (at least half) and wider (0 = all)
+    bool dual_scattering = false;   ///< tabulated transmittance per colour and angle instead of one curve
+    bool opacity_map = false;       ///< four-layer opacity shadow map per light instead of a march per voxel
+};
+
 struct HairRecipe {
     u32 version = 1;
     std::string name = "hair";
@@ -106,6 +113,7 @@ struct HairRecipe {
     HairCurlRecipe curl;
     HairFrizzRecipe frizz;
     HairLookRecipe look;
+    HairPerformanceRecipe performance;
 };
 
 /// Voxels around the groom (bind space): what the renderer's light and ambient terms march through.
@@ -152,6 +160,7 @@ struct HairGroom {
     std::vector<Vec3> positions;    ///< strands * points, root first
     std::vector<HairStrandInfo> strands;
     HairLookRecipe look;
+    HairPerformanceRecipe performance;
     HairVolume volume;
     Vec3 bounds_min{0.0f}, bounds_max{0.0f};
     HairQa qa;

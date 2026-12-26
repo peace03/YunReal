@@ -36,13 +36,18 @@ cbuffer SkinConstants {
     float4 iris;              // rgb, w radius (m)
     float4 iris_inner;        // rgb, w pupil share
     float4 sclera;            // rgb, w veins
-    float4 eye_look;          // x roughness, y lid shadow, z seed
+    float4 eye_look;          // x roughness, y lid shadow, z seed, w lash shade
     float4 gaze;              // x yaw, y pitch (rad)
+    // Phase J-3b.
+    float4 fold_left;         // +x half of the face: forehead, glabella, eye corner, nasolabial 0 .. 1
+    float4 fold_right;
+    float4 fold;              // x strength, y share steered by compression / stretch
 };
 
 struct SkinBind {
     float4 position_thickness;
-    float4 normal;
+    float3 normal;
+    uint folds; // rgba8 wrinkle regions
 };
 [[vk::binding(1, 0)]] StructuredBuffer<SkinBind> g_bind;
 [[vk::binding(2, 0)]] Texture2D<float4> g_color_map;
@@ -68,6 +73,10 @@ struct SurfaceOutput {
     float3 normal : NORMAL;
     float4 bind : TEXCOORD1;        // xyz bind position, w thickness (m)
     float3 bind_normal : TEXCOORD2;
+#ifdef SKIN_WRINKLES
+    float4 folds : TEXCOORD3;       // regions x weight
+    float2 tension : TEXCOORD4;     // compression, stretch
+#endif
 };
 struct SkinTargets {
     float4 diffuse : SV_Target0;    // rgb diffuse light x sqrt(albedo), a view depth (skin) or -view depth (eyes)

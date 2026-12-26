@@ -287,3 +287,19 @@ TEST_CASE("Hair strands: GPU passes draw the groom over the scene, nothing witho
     graph.release_gpu_resources(device);
     device.destroy_texture(*cube);
 }
+
+TEST_CASE("Hair performance options: off by default, checked, table keeps energy", "[hair][j3b]") {
+    const HairRecipe r;
+    CHECK(r.performance.min_width_px == 0.0f);
+    CHECK_FALSE(r.performance.dual_scattering);
+    CHECK_FALSE(r.performance.opacity_map);
+    CHECK(parse_hair_recipe(R"({"performance": {"min_width_px": 0.8, "dual_scattering": true, "opacity_map": true}})").has_value());
+    CHECK_FALSE(parse_hair_recipe(R"({"performance": {"min_width_px": 5}})").has_value());
+
+    const auto lut = render::hair_scatter_lut();
+    REQUIRE(lut.size() == usize{render::kHairLutSize} * render::kHairLutSize * 4u);
+    const auto at = [&](u32 x, u32 y, u32 c) { return lut[(usize{y} * render::kHairLutSize + x) * 4u + c]; };
+    for (u32 y = 1; y < render::kHairLutSize; ++y) CHECK(at(0, y, 0) <= at(0, y - 1u, 0)); // light hair lets more through
+    CHECK(at(0, render::kHairLutSize - 1u, 0) > 0);                                       // but never everything
+    CHECK(at(render::kHairLutSize - 1u, 16, 1) < at(0, 16, 1) / 2);                        // light along the fibre hardly returns
+}
