@@ -29,6 +29,37 @@ namespace yr::runtime {
 
 using namespace character_detail;
 
+namespace {
+
+/// Tangent frames along u of a mesh with UVs (Phase J-2b); empty without them.
+[[nodiscard]] std::vector<Vec4> uv_tangents(const animation::SkinnedMeshData& m) {
+    std::vector<Vec4> out;
+    if (m.uvs.empty()) return out;
+    std::vector<Vec3> along(m.positions.size(), Vec3(0.0f)), across(along);
+    for (usize t = 0; t + 2 < m.indices.size(); t += 3) {
+        const u32 i[3] = {m.indices[t], m.indices[t + 1], m.indices[t + 2]};
+        const Vec3 e1 = m.positions[i[1]] - m.positions[i[0]], e2 = m.positions[i[2]] - m.positions[i[0]];
+        const Vec2 u1 = m.uvs[i[1]] - m.uvs[i[0]], u2 = m.uvs[i[2]] - m.uvs[i[0]];
+        const f32 det = u1.x * u2.y - u2.x * u1.y;
+        if (std::abs(det) < 1e-14f) continue;
+        for (const u32 v : i) {
+            along[v] += (e1 * u2.y - e2 * u1.y) / det;
+            across[v] += (e2 * u1.x - e1 * u2.x) / det;
+        }
+    }
+    out.reserve(along.size());
+    for (usize v = 0; v < along.size(); ++v) {
+        const Vec3& n = m.normals[v];
+        Vec3 t = along[v] - n * glm::dot(n, along[v]);
+        const f32 l = glm::length(t);
+        t = l > 1e-12f ? t / l : Vec3(1.0f, 0.0f, 0.0f);
+        out.emplace_back(t, glm::dot(glm::cross(n, t), across[v]) < 0.0f ? -1.0f : 1.0f);
+    }
+    return out;
+}
+
+} // namespace
+
 Result<EngineRuntime::Impl::CharacterRuntime::Asset*> EngineRuntime::Impl::CharacterRuntime::asset(
 const std::filesystem::path& scene_dir, const std::string& rel) {
     const std::string key = key_of(scene_dir / from_utf8(rel));
@@ -81,8 +112,9 @@ const std::filesystem::path& scene_dir, const std::string& rel) {
                                             : std::array<u32, 2>{lods.parts[0][l].first_index, lods.parts[0][l].index_count};
         }
     }
-    auto mesh = skinning.add_mesh({.positions = m.positions, .normals = m.normals, .joints = m.joints,
-                                   .weights = m.weights, .indices = out.indices},
+    auto mesh = skinning.add_mesh({.positions = m.positions, .normals = m.normals, .tangents = uv_tangents(m), .uvs = m.uvs,
+                                   .joints = m.joints, .weights = m.weights, .indices = out.indices,
+                                   .keep_rest = (*a)->crig.desc().correctives.has_value()},
                                   (*a)->crig.joint_count());
     if (!mesh) return std::unexpected(failed_assets.emplace(key, mesh.error()).first->second);
     out.mesh_id = *mesh;
@@ -139,6 +171,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     const f64 load0 = cr.load_ms + cr.vat_bake_ms;
     const f32 dt = cr.last_sim_time < 0.0f ? 0.0f : std::clamp(sim_time_seconds - cr.last_sim_time, 0.0f, 10.0f);
     cr.soft_ms = 0.0;
+    cr.correctives_ms = 0.0;
     cr.facial_ms = 0.0;
     cr.garment_ms = 0.0;
     cr.hair_draws.clear();
@@ -353,6 +386,8 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         in.facing_yaw = inst.facing;
         in.solver = c.ik_solver == "fabrik" ? animation::FootIkSolver::Fabrik : animation::FootIkSolver::TwoBone;
         in.rigid_twist = c.twist == "rigid";
+        in.joint_limits = c.joint_limits;
+        in.self_collision = c.self_collision;
         if (!c.pose_clip.empty()) {
             const auto it = std::ranges::find_if(asset.rig.clips, [&](const auto& cl) { return cl.name == c.pose_clip; });
             in.pose_clip = it == asset.rig.clips.end() ? -1 : static_cast<i32>(it - asset.rig.clips.begin());
@@ -414,6 +449,13 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             if (auto r = cr.skinning.set_palette(inst.skin, active_palette); !r) {
                 cr.skip(e.id(), r.error()); // instance kept (seen), not drawn this frame
                 return;
+            }
+            if (c.pose_correctives > 0.0f && in.lod.interval == 1u) { // Phase J-2b, off by default; far characters stay plain
+                if (auto r = cr.update_correctives(inst, c.pose_correctives, **a, active_palette); !r) {
+                    cr.skip(e.id(), r.error()); // drawn uncorrected: a bad file must not hide the character
+                }
+            } else {
+                inst.correctives.reset();
             }
             forensic_record_character(e.id(), model, active_palette); // item 205 (keyframes only)
             if (inst.facial) { // Item 221, only after a facial.play / facial.set on this character

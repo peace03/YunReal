@@ -177,6 +177,13 @@ template <class T>
             if (r->size() != n) return make_error(ErrorCode::ParseError, "glTF NORMAL count differs.");
             nrm = std::move(*r);
         }
+        std::vector<Vec2> uv;
+        if (const auto it = prim.findAttribute("TEXCOORD_0"); it != prim.attributes.end()) {
+            auto r = read_accessor<Vec2>(a, it->accessorIndex, fastgltf::AccessorType::Vec2);
+            if (!r) return std::unexpected(r.error());
+            if (r->size() != n) return make_error(ErrorCode::ParseError, "glTF TEXCOORD_0 count differs.");
+            uv = std::move(*r);
+        }
         std::vector<u32> idx;
         if (prim.indicesAccessor) {
             auto r = read_accessor<u32>(a, *prim.indicesAccessor, fastgltf::AccessorType::Scalar);
@@ -187,6 +194,11 @@ template <class T>
             for (usize i = 0; i < n; ++i) idx[i] = static_cast<u32>(i);
         }
         const u32 base = static_cast<u32>(out.positions.size());
+        if (uv.empty() || out.uvs.size() != out.positions.size()) {
+            out.uvs.clear(); // only when every primitive has them
+        } else {
+            out.uvs.insert(out.uvs.end(), uv.begin(), uv.end());
+        }
         for (const u32 i : idx) {
             if (i >= n) return make_error(ErrorCode::ParseError, "glTF index out of range.");
             out.indices.push_back(base + i);

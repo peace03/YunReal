@@ -115,6 +115,7 @@ Result<u32> CharacterSkinning::add_mesh(const CharacterSkinMesh& mesh, u32 joint
         release();
         return std::unexpected(r.error());
     }
+    if (mesh.keep_rest) m.rest_cpu = std::move(rest);
     s.meshes.push_back(std::move(m));
     ++s.stats.meshes;
     return static_cast<u32>(s.meshes.size() - 1u);
@@ -188,6 +189,29 @@ Result<void> CharacterSkinning::set_palette(u32 instance_id, std::span<const Mat
     inst.pending.assign(palette.begin(), palette.end());
     inst.deformed.clear();
     inst.queued = true;
+    return {};
+}
+
+Result<void> CharacterSkinning::set_rest_surface(u32 instance_id, std::span<const Vec3> positions, std::span<const Vec3> normals) {
+    Impl& s = *impl_;
+    if (instance_id >= s.instances.size() || !s.instances[instance_id].alive || !s.instances[instance_id].queued) {
+        return make_error(ErrorCode::InvalidArgument, "set_rest_surface needs a palette queued this frame.");
+    }
+    Instance& inst = s.instances[instance_id];
+    const std::vector<RestVertexGpu>& rest = s.meshes[inst.mesh].rest_cpu;
+    if (rest.empty() || positions.size() != rest.size() || normals.size() != rest.size()) {
+        return make_error(ErrorCode::InvalidArgument, "set_rest_surface needs a keep_rest mesh and matching counts.");
+    }
+    inst.deformed = rest;
+    for (usize i = 0; i < rest.size(); ++i) {
+        const Vec3 &p = positions[i], &n = normals[i];
+        if (!std::isfinite(p.x + p.y + p.z + n.x + n.y + n.z)) {
+            inst.deformed.clear();
+            return make_error(ErrorCode::InvalidArgument, "Rest surface is not finite.");
+        }
+        inst.deformed[i].position = {p.x, p.y, p.z, 1.0f};
+        inst.deformed[i].normal = {n.x, n.y, n.z, 0.0f};
+    }
     return {};
 }
 

@@ -38,6 +38,7 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 - 몸 만들기: `pack:body`의 `mhr_body.py make --preset tall_slim` 또는 `--height`·`--build`·`--legs`·`--waist` 등 → `.source.json` + `.body_measurements.json`. MHR(Apache-2.0) 파생물은 커밋하지 않고, 배포할 때 라이선스 고지를 함께 넣는다. 사용법은 `packs/body/README.md`.
 - 엔진 캐릭터로: `character.condition`. 치수가 있는 소스는 `target_height_m`을 생략해야 제 키가 유지된다.
 - 다른 캐릭터의 클립: `character.condition {retarget:[{source_path, clips, joint_map}]}` → `rt_<클립>`. `report.retargeted`의 발목 오차(걷기 5 mm 이하가 정상)와 발 미끄러짐을 본다. 한계: `docs/experiments/phase_j2/IMPOSSIBLE.md`.
+- 큰 굽힘과 관통(Phase J-2b, 모두 기본 꺼짐): `mhr_body.py make --uv --correctives` → `character.condition {twists_per_bone:3}` → `character.drive {pose_correctives:1, joint_limits:true, self_collision:true}`. 자세 보정은 한 명에 CPU 약 0.6 ms라 가까운 주인공에만 쓴다. `self_collision`은 손 위치를 바꾸므로 물건을 잡는 클립에는 끈다. 한계: `docs/experiments/phase_j2b/IMPOSSIBLE.md`.
 
 ## 피부·눈, 의복 다시 맞추기(Phase J-3)
 

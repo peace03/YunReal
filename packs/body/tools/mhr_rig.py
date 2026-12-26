@@ -131,12 +131,14 @@ class MhrRig:
                 s[j] *= s[p]
         return t, _unit(q), s
 
-    def body(self, identity=None, params: dict | None = None):
-        """(vertices, joint positions) in cm. Pose correctives are not applied."""
-        rest = self.base_shape
-        if identity is not None:
-            identity = np.asarray(identity, float)
-            rest = rest + np.tensordot(identity, self.shape_vectors[:len(identity)], 1)
+    def rest(self, identity=None):
+        if identity is None:
+            return self.base_shape
+        identity = np.asarray(identity, float)
+        return self.base_shape + np.tensordot(identity, self.shape_vectors[:len(identity)], 1)
+
+    def skin_matrices(self, params: dict | None = None):
+        """Per joint: 3x3 matrix and translation from the rest shape to the pose, plus skeleton()'s t and q."""
         t, q, s = self.skeleton(params or {})
         ib = self.inverse_bind
         jt = t + s[:, None] * quat_rotate(q, ib[:, :3])
@@ -144,6 +146,12 @@ class MhrRig:
         js = s * ib[:, 7]
         # Rotation matrices: columns are the rotated axes.
         m = np.stack([quat_rotate(jq, np.broadcast_to(a, (len(jq), 3))) for a in np.eye(3)], -1) * js[:, None, None]
+        return m, jt, t, q
+
+    def body(self, identity=None, params: dict | None = None, offsets=None):
+        """(vertices, joint positions) in cm. Pose correctives only when their rest-shape `offsets` are given."""
+        rest = self.rest(identity) if offsets is None else self.rest(identity) + offsets
+        m, jt, t, _ = self.skin_matrices(params)
         idx, w = self.skin_indices, self.skin_weights
         out = np.zeros_like(rest)
         for k in range(idx.shape[1]):

@@ -10,6 +10,7 @@
 #include "yunreal/animation/garment.hpp"
 #include "yunreal/animation/hair_groom.hpp"
 #include "yunreal/animation/skin_look.hpp"
+#include "yunreal/animation/pose_correctives.hpp"
 #include "yunreal/animation/soft_tissue.hpp"
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/facial/blendshapes.hpp"
@@ -93,6 +94,19 @@ struct EngineRuntime::Impl::CharacterRuntime {
         facial::NodeBasis face_basis;     ///< Item 225: morph displacement of the "face" soft region nodes
         bool face_built = false;
         std::string face_error;
+        // Phase J-2b: pose correctives, read on the first request (load_ms).
+        std::shared_ptr<const animation::PoseCorrectives> correctives;
+        std::shared_ptr<const animation::CorrectedSurface> surface;
+        bool correctives_read = false;
+        std::string correctives_error;
+    };
+    struct Correctives { ///< Phase J-2b, one instance
+        std::vector<Mat4> palette; ///< pose of the arrays below
+        f32 weight = -1.0f;
+        std::vector<Vec3> offsets, positions, normals;
+        animation::CorrectiveScratch scratch;
+        animation::CorrectiveStats stats;
+        f64 update_ms = 0.0;
     };
     /// Item 221 (runtime_facial.cpp): facial player of one instance, created by facial.play / facial.set
     /// (characters never touched by them have none). The morph is the facial stage of
@@ -213,6 +227,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::unique_ptr<Garments> garments;            ///< Phase I-1b, null unless the component lists garments
         std::unique_ptr<Hair> hair;                    ///< Phase J-1, null unless the component names a recipe
         std::unique_ptr<SkinLook> skin_look;           ///< Phase J-3, null unless the component names a recipe
+        std::unique_ptr<Correctives> correctives;      ///< Phase J-2b, null unless pose_correctives > 0
         std::unique_ptr<Facial> facial;                ///< Item 221, null unless a facial tool used it
         std::unique_ptr<anim::AnimGraphInstance> anim_graph; ///< Phase G3-a, null unless anim_graph.attach used it
         Vec3 root_motion_accum{0.0f};
@@ -222,6 +237,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
     f64 soft_ms = 0.0;      ///< Item 204: CPU ms of every soft tissue step, last frame
     bool soft_bench = false; ///< fixed 1/60 s steps, no sleeping (MCP cost bench)
     f64 garment_ms = 0.0;    ///< Phase I-1b: CPU ms of every garment step + display mesh, last frame
+    f64 correctives_ms = 0.0; ///< Phase J-2b: CPU ms of every pose corrective update, last frame
     f64 facial_ms = 0.0;     ///< Item 221: CPU ms of every facial update (player + morph + LBS), last frame
     struct Crowd {
         std::string key;
@@ -303,6 +319,8 @@ struct EngineRuntime::Impl::CharacterRuntime {
     void drop_skin(Instance& inst);
     void emit_skin(Instance& inst, const render::PbrDrawItem& body, const Mat4& model, const TextureLookup& texture,
                    std::vector<render::PbrDrawItem>& draws);
+    /// Phase J-2b: corrected bind surface of this pose, queued after the palette.
+    Result<void> update_correctives(Instance& inst, f32 weight, Asset& a, std::span<const Mat4> palette);
     /// Item 221: builds the face shapes of the asset once (failure remembered in face_error).
     void build_face(Asset& a);
     /// Item 221: facial player step + morph offsets of one skinned instance this frame.

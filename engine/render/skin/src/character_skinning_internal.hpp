@@ -125,6 +125,7 @@ private:
 struct Mesh {
     rhi::BufferHandle rest, indices;
     std::vector<asset::Vertex> initial; // rest pose in vertex-buffer layout (instance init)
+    std::vector<RestVertexGpu> rest_cpu; // Phase J-2b, only with CharacterSkinMesh::keep_rest
     u32 vertex_count = 0;
     u32 index_count = 0;
     u32 joint_count = 0;

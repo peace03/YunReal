@@ -36,6 +36,18 @@ Result<void> validate_character_source(const CharacterSource& src, const Charact
     if (src.license.spdx == "self-generated" && (src.license.author.empty() || src.license.basis.empty())) {
         return make_error(ErrorCode::InvalidArgument, "self-generated sources need license.author and license.basis.");
     }
+    if (o.twists_per_bone < 1 || o.twists_per_bone > 3) return make_error(ErrorCode::InvalidArgument, "twists_per_bone must be 1..3.");
+    if (src.uvs.empty() != src.uv_triangles.empty() || (!src.uvs.empty() && src.uv_triangles.size() != src.triangles.size())) {
+        return make_error(ErrorCode::InvalidArgument, "uvs need one uv_triangles entry per triangle.");
+    }
+    for (const auto& uv : src.uvs) {
+        if (!std::isfinite(uv[0]) || !std::isfinite(uv[1])) return make_error(ErrorCode::InvalidArgument, "uvs must be finite.");
+    }
+    for (const auto& t : src.uv_triangles) {
+        if (t[0] >= src.uvs.size() || t[1] >= src.uvs.size() || t[2] >= src.uvs.size()) {
+            return make_error(ErrorCode::InvalidArgument, "uv_triangles index out of range.");
+        }
+    }
     if (o.max_influences == 0 || o.max_influences > 4) return make_error(ErrorCode::InvalidArgument, "max_influences must be 1..4.");
     // Item 207: every number that feeds a cast, a division or the bind must be finite and in range.
     if (!(std::isfinite(src.unit_scale) && src.unit_scale > 0.0f)) {

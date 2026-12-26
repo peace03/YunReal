@@ -48,6 +48,9 @@ Result<void> validate_skinned_character(const ecs::SkinnedCharacter& c) {
         return make_error(ErrorCode::InvalidArgument,
                           "SkinnedCharacter turn_rate_deg / pause_s / reach_contact_s / pose_time_s out of range.");
     }
+    if (!finite_in(c.pose_correctives, 0.0f, 1.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "SkinnedCharacter.pose_correctives must be in [0, 1].");
+    }
     return {};
 }
 

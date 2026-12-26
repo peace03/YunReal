@@ -3551,6 +3551,7 @@ by any of these companies.
 - 저작권 고지(소스 머리말 그대로): `Copyright (c) Meta Platforms, Inc. and affiliates.`
 - 코드: `mhr/_torch_rig.py`·`mhr/_rig_schema.py`의 뼈대 계산과 스키닝을 PyTorch에서 NumPy로 고쳐 `packs/body/tools/mhr_rig.py`에 옮겼습니다. 바꾼 점은 그 파일 머리말에 적었습니다.
 - 모델 데이터: v1.2.2 릴리스의 `mhr-assets-v1-common.zip`, `mhr-assets-v1-lod1.zip`, `mhr-assets-v1-lod3.zip`. `yunreal setup --packs body`가 로컬 모델 캐시에만 받으며 저장소에는 없습니다. **데이터 묶음마다 `LICENSE.txt`가 들어 있고, 저장소 `LICENSE`와 SHA-256이 같습니다**(`cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`, 2026-12-26 확인). 로그인·약관 동의 없이 받습니다.
+- Phase J-2b: 자세 보정 네트워크(`mhr/mhr.py`의 pose correctives)의 계산을 NumPy로 고쳐 `packs/body/tools/mhr_correctives.py`에 옮겼습니다. 가중치는 저장소에 없고, `--correctives`가 만드는 `.correctives.bin`은 모델 데이터의 파생물입니다. `packs/body/data/mhr_lod1_uv.txt`는 MHR LOD 1의 면 구성에 맞춰 YunReal이 새로 만든 UV 배치이며 정점 위치는 들어 있지 않습니다.
 - 업스트림에 NOTICE 파일은 없습니다(2026-12-26 확인). 그래서 4(d)항으로 옮길 고지는 없고, 위 저작권 고지와 아래 전문을 유지합니다.
 - `mhr_body.py`가 만든 `.source.json`과 그것으로 만든 캐릭터(`.glb`)는 이 모델 데이터의 파생물입니다. 게임에 넣어 배포할 때 이 절(저작권 고지, 라이선스 전문, 변경 사실)을 함께 넣으십시오. Conditioner가 쓰는 `<이름>.provenance.json`에 출처·라이선스·변경 내용이 남습니다.
 - 받거나 쓰지 않은 것: SMPL / SMPL-X 모델과 `tools/mhr_smpl_conversion`(SMPL은 별도 비상업 라이선스), PyMomentum, SAM 3D Body.

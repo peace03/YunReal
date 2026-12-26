@@ -25,6 +25,8 @@
 #include "yunreal/animation/clip_retarget.hpp"
 #include "yunreal/animation/gltf_rig_export.hpp"
 #include "yunreal/animation/hair_groom.hpp"
+#include "yunreal/animation/joint_limits.hpp"
+#include "yunreal/animation/pose_correctives.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
@@ -85,6 +87,12 @@ struct CharacterSource {
     std::vector<std::array<u32, 3>> triangles;
     std::vector<CharacterSourceJoint> joints;              ///< parents precede children
     std::vector<std::vector<std::array<f32, 2>>> influences; ///< per vertex [joint, weight]
+    /// Phase J-2b, optional. uv_triangles index uvs per triangle corner (glTF convention, v down); vertices on
+    /// a seam are repeated in the output mesh. pose_correctives: .correctives.bin file next to the source, in
+    /// source units and vertex / joint order.
+    std::vector<std::array<f32, 2>> uvs;
+    std::vector<std::array<u32, 3>> uv_triangles;
+    std::string pose_correctives;
 };
 
 /// Phase J-2: clips of another humanoid GLB / glTF, added as `<prefix><clip name>`.
@@ -105,6 +113,9 @@ struct CharacterConditionOptions {
     u32 max_influences = 4;
     f32 min_weight = 0.005f;       ///< smaller influences are dropped before renormalizing
     bool twist_joints = true;
+    /// Phase J-2b: 1 = one twist joint per bone with the ratios below; 2 or 3 = the whole roll spread linearly
+    /// over that many joints per upper arm, forearm and thigh (the ratios are then not used).
+    u32 twists_per_bone = 1;
     f32 forearm_twist_ratio = 0.5f;
     f32 upperarm_twist_ratio = -0.5f;
     f32 thigh_twist_ratio = -0.5f;
@@ -126,6 +137,8 @@ struct ExtremePoseResult {
     f64 forearm_loss_lbs = 0.0;    ///< worst limb volume loss, twist joints rigid (plain LBS)
     f64 forearm_loss_twist = 0.0;  ///< same pose with the deform layer
     f64 forearm_loss_dqs = 0.0;    ///< same pose, dual quaternion skinning (comparison)
+    f64 upperarm_loss_dqs = 0.0;
+    f64 thigh_loss_dqs = 0.0;
     f64 upperarm_loss_twist = 0.0;
     f64 thigh_loss_twist = 0.0;
     u32 inverted_triangles = 0;    ///< with the deform layer
@@ -164,6 +177,8 @@ struct CharacterConditionReport {
     std::string glb_path;
     std::string character_path;
     std::string provenance_path;
+    std::string correctives_path; ///< Phase J-2b, empty without pose correctives
+    u32 uv_seam_vertices = 0;     ///< Phase J-2b: vertices added at UV seams
     std::string report_path;
     std::vector<std::string> warnings;
 };
@@ -172,6 +187,7 @@ struct ConditionedCharacter {
     GltfRigExport rig;
     CharacterDesc desc;
     CharacterConditionReport report;
+    std::optional<PoseCorrectives> correctives; ///< Phase J-2b, in the vertex order of rig.mesh
 };
 
 [[nodiscard]] Result<CharacterSource> parse_character_source(const std::string& json);
@@ -182,7 +198,8 @@ struct ConditionedCharacter {
 
 /// In-memory conditioning (no files): steps 1-6 above.
 [[nodiscard]] Result<ConditionedCharacter> condition_character_source(const CharacterSource& source,
-                                                                      const CharacterConditionOptions& options);
+                                                                      const CharacterConditionOptions& options,
+                                                                      const PoseCorrectives* correctives = nullptr);
 
 /// Reads options.source_path, conditions it and writes the outputs into options.output_dir.
 [[nodiscard]] Result<CharacterConditionReport> condition_character(const CharacterConditionOptions& options);
@@ -190,7 +207,9 @@ struct ConditionedCharacter {
 [[nodiscard]] std::string to_json(const CharacterConditionReport& report);
 
 /// Extreme-pose metrics of one palette pair (rigid twist vs deform layer) — exposed for tests.
+/// Phase J-2b: correctives deform the bind mesh before skinning, limits clamp the pose first.
 [[nodiscard]] Result<ExtremePoseResult> measure_extreme_pose(const CharacterRig& rig, const SkinnedMeshData& mesh,
-                                                            const ClipDesc& pose_clip);
+                                                            const ClipDesc& pose_clip, const PoseCorrectives* correctives = nullptr,
+                                                            std::span<const JointLimit> limits = {});
 
 } // namespace yr::animation

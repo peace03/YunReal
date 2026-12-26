@@ -1,6 +1,7 @@
 #include "yunreal/animation/character_conditioner.hpp"
 
 #include "character_clips_internal.hpp"
+#include "character_surface_internal.hpp"
 #include "yunreal/animation/rig_qa.hpp"
 
 #include <glaze/glaze.hpp>
@@ -138,10 +139,18 @@ Result<CharacterSource> parse_character_source(const std::string& json) {
     return s;
 }
 
-Result<ConditionedCharacter> condition_character_source(const CharacterSource& src, const CharacterConditionOptions& o) {
+Result<ConditionedCharacter> condition_character_source(const CharacterSource& src, const CharacterConditionOptions& o,
+                                                        const PoseCorrectives* correctives) {
     const usize nv = src.positions.size();
     const usize nj = src.joints.size();
     if (auto r = validate_character_source(src, o); !r) return std::unexpected(r.error());
+    if (correctives) {
+        if (auto r = validate_pose_correctives(*correctives, static_cast<u32>(nj)); !r) return std::unexpected(r.error());
+        if (correctives->vertex_count != nv || src.up != "y") {
+            return make_error(ErrorCode::InvalidArgument, "Pose correctives need the source's vertex count and a Y-up source.");
+        }
+    }
+    std::vector<character_detail::ArmTurn> turns;
     ConditionedCharacter out;
     CharacterConditionReport& rep = out.report;
     rep.name = o.name.empty() ? src.name : o.name;
@@ -233,6 +242,7 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
             const Quat q = glm::angleAxis(delta, glm::normalize(axis));
             const auto mask = subtree(joints, up);
             const Vec3 pivot = head[up];
+            if (correctives) turns.push_back({.q = q, .joints = mask, .blend = std::vector<f32>(nv, 0.0f)});
             for (usize i = 0; i < nv; ++i) {
                 f32 m = 0.0f;
                 for (const auto& [j, wt] : w[i]) m += mask[j] ? wt : 0.0f;
@@ -241,6 +251,7 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
                 if (m <= 0.0f || total <= 0.0f) continue;
                 const Vec3 moved = pivot + q * (pos[i] - pivot);
                 pos[i] = glm::mix(pos[i], moved, m / total);
+                if (correctives) turns.back().blend[i] = m / total;
             }
             for (usize j = 0; j < nj; ++j) {
                 if (!mask[j]) continue;
@@ -268,6 +279,14 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
             if (bone < 0 || child < 0) continue;
             const Vec3 a = head[static_cast<usize>(bone)];
             const Vec3 b = head[static_cast<usize>(child)];
+            if (o.twists_per_bone > 1) { // Phase J-2b
+                const std::string_view name = t.name;
+                const std::string stem(name.substr(0, name.size() - 4)), side(name.substr(name.size() - 2));
+                character_detail::add_spread_twist({.stem = stem.c_str(), .side = side.c_str(), .driver = t.distal ? t.driver : t.bone,
+                                                    .proximal = !t.distal, .bone = static_cast<u32>(bone), .a = a, .b = b},
+                                                   o.twists_per_bone, pos, skel, head, desc.twists, w);
+                continue;
+            }
             const u32 tj = static_cast<u32>(skel.size());
             skel.push_back({.name = t.name, .parent = bone, .translation = (b - a) * t.at});
             head.push_back(a + (b - a) * t.at);
@@ -418,6 +437,19 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
             rep.warnings.push_back("rig_qa: " + rq.error().message);
         }
     }
+
+    // 8. Phase J-2b: pose correctives in the conditioned bind pose, then UV seams (last: the QA sees the shared mesh).
+    if (correctives) {
+        out.correctives = *correctives;
+        character_detail::rebind_correctives(*out.correctives, src.unit_scale * rep.scale, turns);
+        desc.correctives = rep.name + ".correctives.bin";
+    }
+    if (!src.uvs.empty()) {
+        const std::vector<u32> copies = character_detail::split_uv_seams(out.rig.mesh, src.uvs, src.uv_triangles);
+        rep.uv_seam_vertices = static_cast<u32>(copies.size());
+        rep.vertices = static_cast<u32>(out.rig.mesh.positions.size());
+        if (out.correctives) append_vertex_copies(*out.correctives, copies);
+    }
     return out;
 }
 
@@ -432,7 +464,16 @@ Result<CharacterConditionReport> condition_character(const CharacterConditionOpt
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     auto src = parse_character_source(text);
     if (!src) return std::unexpected(src.error());
-    auto cc = condition_character_source(*src, o);
+    std::optional<PoseCorrectives> correctives;
+    if (!src->pose_correctives.empty()) { // a plain file name in the source's folder
+        const fs::path file = from_utf8(src->pose_correctives);
+        if (file != file.filename()) return make_error(ErrorCode::InvalidArgument, "pose_correctives must be a file name.", src->pose_correctives);
+        const auto u = (src_path.parent_path() / file).u8string();
+        auto c = read_pose_correctives(std::string(reinterpret_cast<const char*>(u.data()), u.size()));
+        if (!c) return std::unexpected(c.error());
+        correctives = std::move(*c);
+    }
+    auto cc = condition_character_source(*src, o, correctives ? &*correctives : nullptr);
     if (!cc) return std::unexpected(cc.error());
     CharacterConditionReport& rep = cc->report;
     const fs::path dir = from_utf8(o.output_dir);
@@ -454,6 +495,10 @@ Result<CharacterConditionReport> condition_character(const CharacterConditionOpt
     if (!cj) return std::unexpected(cj.error());
     const fs::path char_path = dir / from_utf8(rep.name + ".character.json");
     if (auto r = write_text(char_path, *cj); !r) return std::unexpected(r.error());
+    if (cc->correctives) {
+        rep.correctives_path = utf8(dir / from_utf8(*cc->desc.correctives));
+        if (auto r = write_pose_correctives(rep.correctives_path, *cc->correctives); !r) return std::unexpected(r.error());
+    }
     if (o.hair) {
         auto hj = write_hair_recipe(*o.hair);
         if (!hj) return std::unexpected(hj.error());

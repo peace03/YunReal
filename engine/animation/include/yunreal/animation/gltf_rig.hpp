@@ -21,6 +21,7 @@ struct SkinnedMeshData {
     std::vector<std::array<u32, 4>> joints;
     std::vector<Vec4> weights; ///< divided by their sum; NaN, negative or all-zero rejects the file
     std::vector<u32> indices;
+    std::vector<Vec2> uvs;     ///< TEXCOORD_0, empty when a primitive has none (Phase J-2b)
 };
 
 /// glTF skin + its animations, converted to the ozz-facing descriptors of this module.

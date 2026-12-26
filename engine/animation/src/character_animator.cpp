@@ -1,6 +1,7 @@
 #include "yunreal/animation/character_animator.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -207,6 +208,41 @@ void CharacterAnimator::rotate_model(u32 joint, const Quat& delta) {
     asset_->crig.local_to_model(local_, model_);
 }
 
+void CharacterAnimator::limit_joints(const AnimatorInput& in) {
+    stats_.limited_joints = 0;
+    if (!in.joint_limits) return;
+    if (limits_.empty()) limits_ = default_joint_limits(asset_->crig);
+    stats_.limited_joints = apply_joint_limits(asset_->crig, limits_, local_);
+    if (stats_.limited_joints > 0) asset_->crig.local_to_model(local_, model_);
+}
+
+void CharacterAnimator::push_arms(const AnimatorInput& in, f32 dt) {
+    if (!in.self_collision) {
+        push_.started = false;
+        return;
+    }
+    if (!self_collision_) self_collision_ = std::make_unique<SelfCollision>(SelfCollision::fit(asset_->crig, asset_->rig.meshes.front()));
+    if (!self_collision_->active()) return;
+    const auto t0 = std::chrono::steady_clock::now();
+    stats_.self_collision = {};
+    asset_->crig.palette(model_, palette_);
+    for (u32 i = 0; i < self_collision_->arms().size() && i < 2; ++i) {
+        asset_->crig.palette(model_, palette_); // the second arm meets the first where it ended up
+        const Quat want = self_collision_->solve(i, palette_, stats_.self_collision.depth_m[i]);
+        Quat& turn = push_.turn[i];
+        // A held pose (dt = 0) or the first frame takes the solution as it is.
+        const f32 rate = std::abs(want.w) < std::abs(turn.w) ? kSelfCollisionAttack : kSelfCollisionRelease;
+        turn = push_.started && dt > 0.0f ? glm::slerp(turn, want, 1.0f - std::exp(-rate * dt)) : want;
+        const f32 angle = 2.0f * std::acos(std::clamp(std::abs(turn.w), 0.0f, 1.0f));
+        stats_.self_collision.turn_deg[i] = glm::degrees(angle);
+        if (angle < 1e-4f) continue;
+        stats_.self_collision.residual_m[i] = self_collision_->depth(i, palette_, turn);
+        rotate_model(self_collision_->arms()[i].shoulder, turn);
+    }
+    push_.started = true;
+    stats_.self_collision_ms = std::chrono::duration<f32, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
+
 void CharacterAnimator::solve_feet(const AnimatorInput& in, const Mat4& root_world, const GroundProbe& probe, f32 dt) {
     const CharacterRig& rig = asset_->crig;
     const auto feet = rig.feet();
@@ -293,6 +329,8 @@ void CharacterAnimator::update(f32 dt, const AnimatorInput& in, const Mat4& root
             local_[rig.root()].translation.z = 0.0f;
             rig.local_to_model(local_, model_);
         }
+        limit_joints(in);
+        push_arms(in, dt);
         if (in.rigid_twist) {
             rig.apply_rigid_twist(model_);
         } else {
@@ -303,6 +341,7 @@ void CharacterAnimator::update(f32 dt, const AnimatorInput& in, const Mat4& root
         return;
     }
     sample_state(dt, in); // also builds model_ (scalar local_to_model or ozz LocalToModelJob)
+    limit_joints(in);
     stats_.lean_yaw = 0.0f;
     if (in.lod.warping && state_ == LocoState::Walk) {
         const OrientationWarp ow = orientation_warp(wrap_pi(in.travel_yaw - in.facing_yaw),
@@ -316,6 +355,7 @@ void CharacterAnimator::update(f32 dt, const AnimatorInput& in, const Mat4& root
     if (in.lod.foot_ik || (state_ == LocoState::Walk && stats_.stride_scale != 1.0f)) {
         solve_feet(in, root_world, probe, dt);
     }
+    push_arms(in, dt);
     if (in.rigid_twist || !in.lod.twist) {
         rig.apply_rigid_twist(model_);
     } else {

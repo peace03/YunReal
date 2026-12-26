@@ -6,8 +6,10 @@
 // deform-layer twist joints, and the skinning palette. No engine dependency beyond the probe.
 
 #include "yunreal/animation/character_rig.hpp"
+#include "yunreal/animation/joint_limits.hpp"
 #include "yunreal/animation/locomotion.hpp"
 #include "yunreal/animation/ozz_pose.hpp"
+#include "yunreal/animation/self_collision.hpp"
 
 #include <filesystem>
 #include <functional>
@@ -51,6 +53,8 @@ struct AnimatorInput {
     /// Item 212: upper-body reach layer weight 0..1 over the current state (needs attach_ozz; the
     /// scalar path ignores it). The reach clip runs from the start while the weight is above 0.
     f32 upper_reach = 0.0f;
+    bool joint_limits = false;   ///< Phase J-2b: clamp the pose to anatomical ranges (before IK)
+    bool self_collision = false; ///< Phase J-2b: push penetrating arms out of the body (after IK)
 };
 
 /// Ground probe in world space: down from `from` at most `max_dist`. Returns hit point and normal.
@@ -68,6 +72,9 @@ struct AnimatorStats {
     f32 pelvis_drop_m = 0.0f;
     f32 ik_error_m = 0.0f;     ///< worst foot IK end error of the last update
     f32 lean_yaw = 0.0f;       ///< orientation warping pelvis yaw (rad)
+    u32 limited_joints = 0;    ///< Phase J-2b: joints clamped in the last update
+    SelfCollisionStats self_collision;
+    f32 self_collision_ms = 0.0f;
 };
 
 class CharacterAnimator {
@@ -90,6 +97,8 @@ public:
 private:
     void sample_state(f32 dt, const AnimatorInput& in);
     [[nodiscard]] bool sample_ozz(i32 clip, f32 dt, const AnimatorInput& in);
+    void limit_joints(const AnimatorInput& in);
+    void push_arms(const AnimatorInput& in, f32 dt);
     void rotate_model(u32 joint, const Quat& delta_model);
     void solve_feet(const AnimatorInput& in, const Mat4& root_world, const GroundProbe& probe, f32 dt);
 
@@ -107,6 +116,9 @@ private:
     std::unique_ptr<OzzPoseEvaluator> ozz_;
     OzzMask upper_mask_, lower_mask_;
     f32 upper_time_ = 0.0f;
+    std::vector<JointLimit> limits_;                ///< Phase J-2b, built on first use
+    std::unique_ptr<SelfCollision> self_collision_; ///< Phase J-2b, fitted on first use
+    SelfCollisionState push_;
 };
 
 } // namespace yr::animation

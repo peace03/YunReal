@@ -13,8 +13,8 @@
      "note": "Scalp flow and head clearance only. GitHub reports the license as NOASSERTION because sections 4(d), 6, 7 and 9 are reworded."},
     {"id": "facebookresearch/MHR", "version": "v1.2.2", "commit": "137525d1f27011afe65e475b9b3071518d43f954", "copyright": "Copyright (c) Meta Platforms, Inc. and affiliates.",
      "license": {"spdx": "Apache-2.0", "version": "2.0, LICENSE at v1.2.2 (standard text)", "url": "https://github.com/facebookresearch/MHR/blob/v1.2.2/LICENSE", "verified": "2026-12-26", "obligations": ["keep the copyright notice and license text (THIRD_PARTY_LICENSES.md)", "state changes in adapted files"]},
-     "notice": false, "ml_weights": false, "used_in": ["packs/body/tools/mhr_rig.py"],
-     "note": "Rig evaluation ported from PyTorch to NumPy. Upstream has no NOTICE file. The model data is pack:body. The SMPL conversion tool was not taken."},
+     "notice": false, "ml_weights": false, "used_in": ["packs/body/tools/mhr_rig.py", "packs/body/tools/mhr_correctives.py"],
+     "note": "Rig and pose corrective evaluation ported from PyTorch to NumPy; the engine evaluates the baked correctives. packs/body/data/mhr_lod1_uv.txt is our own UV layout for the MHR LOD 1 topology (no positions). Upstream has no NOTICE file. The model data is pack:body. The SMPL conversion tool was not taken."},
     {
       "id": "azakhary/humanoit",
       "version": "Soft Porcelain v1",

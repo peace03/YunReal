@@ -23,6 +23,7 @@ struct CharacterSkinMesh {
     std::vector<std::array<u32, 4>> joints;
     std::vector<Vec4> weights;
     std::vector<u32> indices;
+    bool keep_rest = false; ///< Phase J-2b: keeps a CPU copy of the rest vertices for set_rest_surface
 };
 
 /// What the renderer needs for one skinned character instance this frame.
@@ -97,6 +98,9 @@ public:
     /// Queues one palette (model * inverse bind per deform joint) for the next record().
     /// Instances with no queued palette keep last frame's vertices (URO skipped frame).
     [[nodiscard]] Result<void> set_palette(u32 instance_id, std::span<const Mat4> palette);
+    /// Phase J-2b: this frame's corrected bind surface (pose correctives), after set_palette: it takes the rest
+    /// mesh's place in the same dispatch, weights and tangents stay. Needs CharacterSkinMesh::keep_rest.
+    [[nodiscard]] Result<void> set_rest_surface(u32 instance_id, std::span<const Vec3> positions, std::span<const Vec3> normals);
     /// Phase I-1b: queues one frame of CPU-deformed vertices (a sewn garment) instead of a palette: they take
     /// the rest mesh's place in the same dispatch, so motion vectors, G-Buffer, CSM and BLAS refit work as
     /// for a skinned mesh. Counts must equal the mesh's vertex count; its uvs stay.

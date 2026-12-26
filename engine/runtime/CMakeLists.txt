@@ -4,6 +4,7 @@ add_library(yr_runtime STATIC
     src/runtime_anim_graph.cpp
     src/runtime_audio.cpp
     src/runtime_character.cpp
+    src/runtime_character_correctives.cpp
     src/runtime_character_crowd.cpp
     src/runtime_character_garment.cpp
     src/runtime_character_hair.cpp

@@ -71,6 +71,14 @@ struct Character {
     f64 garment_ms = 0.0;     ///< solver step + display mesh of the last update
     u32 garment_resets = 0;   ///< restarts from the drape (first frame, teleport, long step)
     std::optional<HairInfo> hair;
+    u32 corrective_units = 0;            ///< Phase J-2b: active pose corrective units (0 = off)
+    f32 corrective_max_offset_m = 0.0f;
+    f64 correctives_ms = 0.0;
+    u32 limited_joints = 0;              ///< joints clamped by joint_limits in the last update
+    std::array<f32, 2> arm_depth_m{};    ///< self_collision, left / right arm: penetration before the push,
+    std::array<f32, 2> arm_residual_m{}; ///< left after it,
+    std::array<f32, 2> arm_turn_deg{};   ///< and the shoulder turn
+    f32 self_collision_ms = 0.0f;
 };
 
 struct Status {
@@ -98,6 +106,7 @@ struct Status {
     u64 skin_gpu_bytes = 0;   ///< their bind data (without maps and transient targets)
     u64 hair_gpu_bytes = 0;   ///< groom buffers of the drawn characters
     f64 garment_ms = 0.0;     ///< Phase I-1b: CPU ms of every garment step + display mesh, last frame
+    f64 correctives_ms = 0.0; ///< Phase J-2b: CPU ms of every pose corrective update, last frame
     f64 soft_ms = 0.0;        ///< Item 204: CPU ms of every soft tissue solver step, last frame
     u32 soft_dispatches = 0;  ///< GPU embedding dispatches of the last record
     u64 soft_vertices = 0;
@@ -122,6 +131,9 @@ struct DriveParams {
     std::optional<std::string> garments;
     std::optional<std::string> hair;
     std::optional<std::string> skin;
+    std::optional<f32> pose_correctives;
+    std::optional<bool> joint_limits;
+    std::optional<bool> self_collision;
     std::optional<bool> soft_bench;     ///< all characters
 };
 
@@ -168,6 +180,7 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
         st.skin_draws = cr.skin_draws.empty() ? 0u : ks.draws;
         st.skin_gpu_bytes = cr.skin_draws.empty() ? 0u : ks.gpu_bytes;
         st.soft_ms = cr.soft_ms;
+        st.correctives_ms = cr.correctives_ms;
         st.soft_dispatches = ss.soft_dispatches_last_record;
         st.soft_vertices = ss.soft_vertices_last_record;
         st.soft_bench = cr.soft_bench;
@@ -188,6 +201,16 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
                                .pelvis_drop_m = s.pelvis_drop_m,
                                .ik_error_m = s.ik_error_m,
                                .soft_active = inst.soft_active});
+            if (inst.correctives) {
+                st.list.back().corrective_units = inst.correctives->stats.active_units;
+                st.list.back().corrective_max_offset_m = inst.correctives->stats.max_offset_m;
+                st.list.back().correctives_ms = inst.correctives->update_ms;
+            }
+            st.list.back().limited_joints = s.limited_joints;
+            st.list.back().arm_depth_m = s.self_collision.depth_m;
+            st.list.back().arm_residual_m = s.self_collision.residual_m;
+            st.list.back().arm_turn_deg = s.self_collision.turn_deg;
+            st.list.back().self_collision_ms = s.self_collision_ms;
             if (inst.garments) {
                 const auto& g = *inst.garments;
                 for (usize k = 0; k < g.layers.size(); ++k) {
@@ -248,6 +271,9 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
     if (p.speed_mps && !std::isfinite(*p.speed_mps)) {
         return make_error(ErrorCode::InvalidArgument, "speed_mps must be finite.");
     }
+    if (p.pose_correctives && !std::isfinite(*p.pose_correctives)) {
+        return make_error(ErrorCode::InvalidArgument, "pose_correctives must be finite.");
+    }
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (p.path) {
         if (auto r = animation::validate_character_path(*p.path); !r) return std::unexpected(r.error());
@@ -284,6 +310,9 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
         if (p.garments) c.garments = *p.garments;
         if (p.hair) c.hair = *p.hair;
         if (p.skin) c.skin = *p.skin;
+        if (p.pose_correctives) c.pose_correctives = std::clamp(*p.pose_correctives, 0.0f, 1.0f);
+        if (p.joint_limits) c.joint_limits = *p.joint_limits;
+        if (p.self_collision) c.self_collision = *p.self_collision;
         if (p.soft_activation) c.soft_activation = std::clamp(*p.soft_activation, 0.0f, 1.0f);
         if (p.soft_substeps) c.soft_substeps = std::clamp(*p.soft_substeps, 1u, 16u);
         ++changed;

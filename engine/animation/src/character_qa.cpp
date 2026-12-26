@@ -35,22 +35,36 @@ constexpr f64 kStretchLimit = 2.5;
 
 } // namespace
 
-Result<ExtremePoseResult> measure_extreme_pose(const CharacterRig& rig, const SkinnedMeshData& mesh, const ClipDesc& clip) {
+Result<ExtremePoseResult> measure_extreme_pose(const CharacterRig& rig, const SkinnedMeshData& mesh, const ClipDesc& clip,
+                                               const PoseCorrectives* correctives, std::span<const JointLimit> limits) {
     const u32 nj = rig.joint_count();
     const usize nv = mesh.positions.size();
     std::vector<JointPose> local(nj);
     std::vector<Mat4> model_rigid(nj), model_twist(nj), pal(nj);
     rig.sample(clip, 0.0f, local);
+    apply_joint_limits(rig, limits, local);
     rig.local_to_model(local, model_rigid);
     model_twist = model_rigid;
     rig.apply_rigid_twist(model_rigid);
     rig.apply_twist(model_twist);
     std::vector<Vec3> p_lbs, p_twist, p_dqs;
+    SkinnedMeshData corrected;
+    const SkinnedMeshData* skin = &mesh;
+    if (correctives) {
+        if (correctives->vertex_count != nv) return make_error(ErrorCode::InvalidArgument, "Pose correctives do not match the mesh.");
+        std::vector<Vec3> offsets(nv);
+        CorrectiveScratch scratch;
+        rig.palette(model_twist, pal);
+        evaluate_pose_correctives(*correctives, pal, offsets, scratch);
+        corrected = mesh;
+        for (usize v = 0; v < nv; ++v) corrected.positions[v] += offsets[v];
+        skin = &corrected;
+    }
     rig.palette(model_rigid, pal);
-    if (auto r = skin_vertices_lbs(pal, mesh, p_lbs); !r) return std::unexpected(r.error());
-    if (auto r = skin_vertices_dqs(pal, mesh, p_dqs); !r) return std::unexpected(r.error());
+    if (auto r = skin_vertices_lbs(pal, *skin, p_lbs); !r) return std::unexpected(r.error());
+    if (auto r = skin_vertices_dqs(pal, *skin, p_dqs); !r) return std::unexpected(r.error());
     rig.palette(model_twist, pal);
-    if (auto r = skin_vertices_lbs(pal, mesh, p_twist); !r) return std::unexpected(r.error());
+    if (auto r = skin_vertices_lbs(pal, *skin, p_twist); !r) return std::unexpected(r.error());
 
     std::vector<f32> area(nv, 0.0f);
     for (usize t = 0; t + 2 < mesh.indices.size(); t += 3) {
@@ -83,6 +97,8 @@ Result<ExtremePoseResult> measure_extreme_pose(const CharacterRig& rig, const Sk
         res.forearm_loss_lbs = (std::max)(res.forearm_loss_lbs, limb_loss(lo.c_str(), ha.c_str(), p_lbs, model_rigid));
         res.forearm_loss_twist = (std::max)(res.forearm_loss_twist, limb_loss(lo.c_str(), ha.c_str(), p_twist, model_twist));
         res.forearm_loss_dqs = (std::max)(res.forearm_loss_dqs, limb_loss(lo.c_str(), ha.c_str(), p_dqs, model_rigid));
+        res.upperarm_loss_dqs = (std::max)(res.upperarm_loss_dqs, limb_loss(up.c_str(), lo.c_str(), p_dqs, model_rigid));
+        res.thigh_loss_dqs = (std::max)(res.thigh_loss_dqs, limb_loss(th.c_str(), ca.c_str(), p_dqs, model_rigid));
         res.upperarm_loss_twist = (std::max)(res.upperarm_loss_twist, limb_loss(up.c_str(), lo.c_str(), p_twist, model_twist));
         res.thigh_loss_twist = (std::max)(res.thigh_loss_twist, limb_loss(th.c_str(), ca.c_str(), p_twist, model_twist));
     }

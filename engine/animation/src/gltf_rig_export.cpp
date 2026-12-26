@@ -111,7 +111,7 @@ struct BufferBuilder {
     const auto& m = r.mesh;
     const usize v = m.positions.size();
     if (v == 0 || v > kMaxRigVertices || m.joints.size() != v || m.weights.size() != v ||
-        (!m.normals.empty() && m.normals.size() != v)) {
+        (!m.normals.empty() && m.normals.size() != v) || (!m.uvs.empty() && m.uvs.size() != v)) {
         return make_error(ErrorCode::InvalidArgument, "glTF export mesh: 1..2^20 vertices with matching attributes.");
     }
     if (m.indices.empty() || m.indices.size() % 3 != 0 || m.indices.size() / 3 > kMaxRigTriangles) {
@@ -206,6 +206,10 @@ Result<std::string> encode_gltf_rig(const GltfRigExport& r, bool binary) {
     const u32 a_wgt = buf.add(std::span<const Vec4>(m.weights), 4, kFloat, "VEC4", 34962);
     const u32 a_idx = buf.add(std::span<const u32>(m.indices), 1, kU32, "SCALAR", 34963);
     const u32 a_ibm = buf.add(std::span<const Mat4>(ibm), 16, kFloat, "MAT4", 0);
+    std::string uv_attribute;
+    if (!m.uvs.empty()) {
+        uv_attribute = std::format(",\"TEXCOORD_0\":{}", buf.add(std::span<const Vec2>(m.uvs), 2, kFloat, "VEC2", 34962));
+    }
 
     std::string animations;
     for (usize ci = 0; ci < r.clips.size(); ++ci) {
@@ -268,11 +272,11 @@ Result<std::string> encode_gltf_rig(const GltfRigExport& r, bool binary) {
     std::string json = std::format(
         "{{\"asset\":{{\"version\":\"2.0\",\"generator\":{}}},\"scene\":0,\"scenes\":[{{\"nodes\":[{}{}]}}],"
         "\"nodes\":[{}],\"meshes\":[{{\"name\":{},\"primitives\":[{{\"attributes\":{{\"POSITION\":{},\"NORMAL\":{},"
-        "\"JOINTS_0\":{},\"WEIGHTS_0\":{}}},\"indices\":{},\"material\":0}}]}}],"
+        "\"JOINTS_0\":{},\"WEIGHTS_0\":{}{}}},\"indices\":{},\"material\":0}}]}}],"
         "\"materials\":[{{\"name\":{},\"pbrMetallicRoughness\":{{\"baseColorFactor\":[{},{},{},{}],\"metallicFactor\":0,"
         "\"roughnessFactor\":0.7}}}}],\"skins\":[{{\"name\":{},\"joints\":[{}],\"inverseBindMatrices\":{}}}],"
         "{}\"buffers\":[{}],\"bufferViews\":[{}],\"accessors\":[{}]}}",
-        json_string(r.generator), roots, n, nodes, mesh_name, a_pos, a_nrm, a_jnt, a_wgt, a_idx, json_string(r.name + "_skin"),
+        json_string(r.generator), roots, n, nodes, mesh_name, a_pos, a_nrm, a_jnt, a_wgt, uv_attribute, a_idx, json_string(r.name + "_skin"),
         num(r.base_color[0]), num(r.base_color[1]), num(r.base_color[2]), num(r.base_color[3]), json_string(r.name), joint_list,
         a_ibm, animations.empty() ? std::string() : "\"animations\":[" + animations + "],", buffer, buf.views, buf.accessors);
     if (!binary) return json + "\n";

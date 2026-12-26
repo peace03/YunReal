@@ -23,6 +23,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from body_measure import KEYS, Tape  # noqa: E402
+import mhr_correctives  # noqa: E402
+import mhr_uv  # noqa: E402
 from mhr_rig import LODS, NUM_BODY_IDENTITY, NUM_IDENTITY, MhrRig, default_model_dir  # noqa: E402
 
 UPSTREAM = "https://github.com/facebookresearch/MHR/tree/v1.2.2"
@@ -133,6 +135,16 @@ def convert(rig: MhrRig, vertices, joints):
     return out, influences
 
 
+def reference_shapes(folder: str, rig: MhrRig, lod: int):
+    """Corrective shapes of LOD 1, carried to this LOD's vertices by barycentric coordinates."""
+    shapes = mhr_correctives.load_shapes(folder, mhr_correctives.REFERENCE_LOD)
+    if lod == mhr_correctives.REFERENCE_LOD:
+        return shapes
+    ref = MhrRig.load(folder, mhr_correctives.REFERENCE_LOD)
+    face, bary, _ = mhr_correctives.closest_points(rig.base_shape, ref.base_shape, ref.faces)
+    return mhr_correctives.transfer(shapes, face, bary, ref.faces, len(rig.base_shape))
+
+
 def sha256(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -184,6 +196,16 @@ def make(args) -> int:
         "positions": np.round(vertices, 5).tolist(), "triangles": rig.faces.tolist(), "joints": joint_docs, "influences": influences,
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    if args.uv:  # glTF: v down
+        uv, uv_triangles, _ = mhr_uv.layout(folder, args.lod)
+        doc["uvs"] = np.round(np.stack([uv[:, 0], 1.0 - uv[:, 1]], 1), 6).tolist()
+        doc["uv_triangles"] = uv_triangles.tolist()
+    if args.correctives:
+        shapes = reference_shapes(folder, rig, args.lod)
+        baked = mhr_correctives.bake(rig, JOINTS, scales, mhr_correctives.load_network(folder), shapes)
+        doc["pose_correctives"] = os.path.basename(args.out) + ".correctives.bin"
+        doc["modifications"] = doc["modifications"].replace("pose correctives and", "pose correctives baked for the engine joints,")
+        mhr_correctives.write(args.out + ".correctives.bin", baked)
     with open(args.out + ".source.json", "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, separators=(",", ":"))
     with open(args.out + ".body_measurements.json", "w", encoding="utf-8", newline="\n") as f:
@@ -211,6 +233,8 @@ def main() -> int:
     for k in KEYS:
         m.add_argument(f"--{k.replace('_', '-')}", type=float, help="metres")
     m.add_argument("--lod", type=int, choices=LODS, default=1)
+    m.add_argument("--uv", action="store_true", help="add the shared UV layout (one atlas for every body and LOD)")
+    m.add_argument("--correctives", action="store_true", help="also write <out>.correctives.bin (pose-dependent shapes)")
     m.add_argument("--models", default="", help="folder with the release zips (default: the model cache)")
     m.add_argument("--tolerance-cm", type=float, default=1.0)
     m.set_defaults(func=make)

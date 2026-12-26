@@ -70,6 +70,7 @@ struct CharacterDesc {
     f32 height_m = 0.0f;
     f32 ankle_height_m = 0.0f;                ///< ankle joint height in the bind pose
     std::optional<std::string> hair;          ///< Phase J-1: .hair.json in the same folder (absent = none)
+    std::optional<std::string> correctives;   ///< Phase J-2b: .correctives.bin in the same folder (absent = none)
 };
 
 [[nodiscard]] Result<CharacterDesc> parse_character_desc(std::string_view json);
