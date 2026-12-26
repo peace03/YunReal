@@ -118,7 +118,8 @@ void EngineRuntime::Impl::update_narrative() {
     nr.last_sim_time = sim_time_seconds;
     // Render-side clock: simulated time when it advances, else one 60 Hz frame (MCP renders without
     // stepping still let camera blends settle).
-    const f32 frame_dt = sim_dt > 0.0f ? std::min(sim_dt, 0.25f) : 1.0f / 60.0f;
+    // A windowed host passes its real frame time instead (frames between two steps are shorter than 1/60 s).
+    const f32 frame_dt = camera_clock.host ? camera_clock.game_dt : sim_dt > 0.0f ? std::min(sim_dt, 0.25f) : 1.0f / 60.0f;
 
     // 1. Graph of the first enabled director.
     flecs::entity director;

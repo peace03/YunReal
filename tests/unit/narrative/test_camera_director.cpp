@@ -310,3 +310,36 @@ TEST_CASE("Player look orbits, clamps, recenters and is refused by dialogue and 
     CHECK(std::abs(p.yaw_deg - 45.0f) < 0.5f);
     CHECK(p.pitch_deg == cfg.explore_pitch_deg);
 }
+
+TEST_CASE("Inertialized shot changes keep the camera's motion, cross-fades stop it", "[narrative][camera][phase_k]") {
+    const auto worst_speed_jump = [](bool inertialize) {
+        DirectorConfig c;
+        c.inertialize = inertialize;
+        c.explore_arm = 2.0f;
+        DirectorState st;
+        const CollisionQuery none{.cast = [](const Vec3&, const Vec3&, f32, f32) { return std::optional<f32>{}; },
+                                  .overlap = [](const Vec3&, f32) { return false; }};
+        const f32 dt = 1.0f / 120.0f;
+        std::vector<Vec3> p;
+        const auto run = [&](int frames) {
+            for (int i = 0; i < frames; ++i) {
+                DirectorInputs in;
+                in.dt = dt;
+                in.target_feet = {static_cast<f32>(p.size()) * dt * 4.0f, 0.0f, 0.0f}; // 4 m/s
+                p.push_back(director_update(st, c, in, none).position);
+            }
+        };
+        run(240);
+        (void)director_push(st, ShotKind::Cutscene, 30, {.position = {10.0f, 3.0f, 5.0f}, .yaw_deg = 40.0f});
+        run(120);
+        f32 worst = 0.0f;
+        for (usize i = 238; i < 246; ++i) worst = std::max(worst, glm::length((p[i + 1] - p[i]) - (p[i] - p[i - 1])) / dt);
+        CHECK(glm::length(p.back() - Vec3(10.0f, 3.0f, 5.0f)) < 1.0e-3f);
+        return worst;
+    };
+    const f32 smooth = worst_speed_jump(true);
+    const f32 fade = worst_speed_jump(false);
+    INFO("largest velocity step m/s: inertialize " << smooth << ", blend " << fade);
+    CHECK(smooth < 1.0f);
+    CHECK(fade > 3.0f);
+}

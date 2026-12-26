@@ -1,6 +1,7 @@
 #pragma once
 
 #include "yunreal/core/types.hpp"
+#include "yunreal/ecs/camera_rig.hpp"
 #include "yunreal/ecs/surface_fx.hpp"
 
 #include <array>
@@ -1265,6 +1266,26 @@ struct CameraDirector {
     f32 probe_radius = 0.2f;                 ///< 0 = ray cast (comparison)
     f32 blend_s = 0.6f;
     bool collide = true;
+    // Phase K. The defaults keep the behaviour above.
+    /// blend (smooth cross-fade) | inertialize (keeps the camera's velocity and acceleration)
+    std::string transition = "blend";
+    /// Explore framing: follow (behind the target) | side (fixed direction) | dolly (on `dolly_points`)
+    std::string framing = "follow";
+    f32 framing_fov_deg = 50.0f;             ///< side and dolly
+    f32 side_yaw_deg = 0.0f;                 ///< side: the camera looks along this yaw
+    f32 side_distance_m = 9.0f;
+    std::vector<std::array<f32, 3>> dolly_points; ///< world space, 2 or more
+    bool dolly_closed = false;
+    f32 dolly_damping = 4.0f;                ///< speed the dolly follows with (1/s, 0 = rigid)
+    std::array<f32, 2> dead_zone{0.0f, 0.0f}; ///< half size, share of the half image: ignored motion
+    std::array<f32, 2> soft_zone{0.0f, 0.0f}; ///< the target never leaves it; [0, 0] = zones off
+    f32 zone_damping = 6.0f;
+    f32 lookahead_s = 0.0f;                  ///< aim where the target will be; 0 = off
+    f32 lookahead_max_m = 2.0f;
+    f32 ignore_thin_m = 0.0f;                ///< poles and stalks thinner than this do not push the arm
+    u32 collide_mask = 0xFFFFFFFFu;          ///< Collider.layer bits that push the arm
+    f32 fade_start_m = 0.0f;                 ///< the target dithers out closer than this; 0 = off
+    f32 fade_end_m = 0.3f;                   ///< ... and is gone here
 };
 
 /// Item 208: authored cutscene shot (this entity's Transform and fov); active pushes a request on

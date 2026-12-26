@@ -3,6 +3,7 @@
 #include "yunreal/ai_bridge/frame_report.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/camera/post_offset.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
@@ -478,6 +479,16 @@ public:
     /// false forces motion blur off whatever the scene's PostProcessVolume says
     /// (accessibility.motion_blur). Default true.
     void set_motion_blur_allowed(bool allowed) noexcept;
+
+    /// Phase K: time the next render_frame() covers, scaled by time_scale (0 = paused) and unscaled. A
+    /// windowed host calls this before every frame: camera transitions, shake and smoothing then run at
+    /// the same speed at any refresh rate. Never called (MCP, headless): the simulated time is used.
+    void set_camera_frame_time(f32 game_dt, f32 real_dt) noexcept;
+    /// Trauma and directional kick on the live camera's picture (hits, recoil, explosions, landings).
+    void add_camera_impulse(const camera::Impulse& impulse);
+    /// The player's motion comfort settings. The defaults change nothing.
+    void set_camera_comfort(const camera::Comfort& comfort) noexcept;
+    [[nodiscard]] camera::Comfort camera_comfort() const noexcept;
 
     /// Player graphics preset, applied on top of the scene's authored values from the next frame
     /// (nothing is rebuilt). High (default) = as authored.

@@ -96,3 +96,14 @@ TEST_CASE("Collider.layer from the ECS reaches query filtering", "[physics][quer
     CHECK(w.raycast(Vec3(0.0f), Vec3(0, 0, -1), 10.0f, {.layer_mask = 8u})->user_data == a.id());
     CHECK_FALSE(w.raycast(Vec3(0.0f), Vec3(0, 0, -1), 10.0f, {.layer_mask = 1u}).has_value());
 }
+
+TEST_CASE("ignore_thin_m lets poles through but not walls", "[physics][query][camera]") {
+    PhysicsWorld w;
+    REQUIRE(w.initialize().has_value());
+    add(w, Vec3(0.0f, 0.0f, -2.0f), Vec3(0.05f, 2.0f, 0.05f), 1);  // 10 cm pole
+    add(w, Vec3(0.0f, 0.0f, -4.0f), Vec3(2.0f, 2.0f, 0.05f), 2);   // thin but wide wall
+    const Vec3 d(0.0f, 0.0f, -1.0f);
+    CHECK(w.raycast(Vec3(0.0f), d, 10.0f)->user_data == 1);
+    CHECK(w.raycast(Vec3(0.0f), d, 10.0f, {.ignore_thin_m = 0.15f})->user_data == 2);
+    CHECK(w.raycast(Vec3(0.0f), d, 10.0f, {.ignore_thin_m = 0.05f})->user_data == 1);
+}

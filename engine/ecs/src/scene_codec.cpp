@@ -193,6 +193,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.camera_shot.has_value()) {
         e.set<CameraShot>(*sc.camera_shot);
     }
+    if (sc.camera_rig.has_value()) {
+        e.set<CameraRig>(*sc.camera_rig);
+    }
     if (sc.greybox_telemetry.has_value()) {
         e.set<GreyboxTelemetry>(*sc.greybox_telemetry);
     }
@@ -434,6 +437,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<CameraShot>()) {
         sc.camera_shot = e.get<CameraShot>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<CameraRig>()) {
+        sc.camera_rig = e.get<CameraRig>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<GreyboxTelemetry>()) {

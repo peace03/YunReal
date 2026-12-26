@@ -28,7 +28,7 @@ void PlatformInputContextPort::register_default_flow_contexts(platform::InputAct
     };
 
     for (std::string_view ctx : {"ui_title", "ui_saveload", "ui_loading", "ui_pause",
-                                 "ui_settings", "ui_ending", "ui_focus_lost"}) {
+                                 "ui_settings", "ui_camera", "ui_ending", "ui_focus_lost"}) {
         input.define(ctx, ui_nav_actions);
     }
 

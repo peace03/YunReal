@@ -97,6 +97,9 @@ public:
     void set_hand_icon(HandIcon icon) noexcept { hand_icon_ = icon; }
     [[nodiscard]] HandIcon hand_icon() const noexcept { return hand_icon_; }
 
+    /// Phase K comfort setting: a fixed dot at the centre whenever no interaction reticle is there.
+    void set_center_dot(bool on) noexcept { center_dot_ = on; }
+
     /// Draws everything over `target` (existing contents preserved). No-op when there is nothing
     /// to draw or the overlay is not initialized. `scale` maps hudText framebuffer pixels to the
     /// target (screenshots at another resolution keep that layout); ctx.ui trees are laid out
@@ -119,7 +122,7 @@ public:
 
 private:
     [[nodiscard]] bool has_content() const noexcept {
-        return !items_.empty() || !trees_.empty() || !toasts_.empty() || hand_icon_ != HandIcon::None;
+        return !items_.empty() || !trees_.empty() || !toasts_.empty() || hand_icon_ != HandIcon::None || center_dot_;
     }
     void request_glyphs(u32 width, u32 height, f32 scale);
 
@@ -129,6 +132,7 @@ private:
     HudOptions options_;
     HandIcon hand_icon_ = HandIcon::None;
     bool script_hidden_ = false;
+    bool center_dot_ = false;
     HudFrameContext frame_;
     runtime::CameraView camera_;
     UiImageCache images_;

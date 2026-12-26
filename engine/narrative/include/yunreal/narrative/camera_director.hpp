@@ -12,6 +12,7 @@
 // Comparison: CameraFsm, a state machine + blend tree (crossfade between the live poses of the
 // previous and the new state; an interruption restarts the crossfade from the previous
 // destination state, and the latest request always wins).
+#include "yunreal/camera/inertialization.hpp"
 #include "yunreal/core/types.hpp"
 
 #include <functional>
@@ -61,6 +62,9 @@ struct DirectorConfig {
     f32 look_pitch_min_deg = -60.0f;
     f32 look_pitch_max_deg = 45.0f;
     f32 blend_s = 0.6f;
+    /// Phase K: a change of shot carries the camera's velocity and acceleration over (quintic offset that
+    /// decays in blend_s) instead of cross-fading from the frozen last pose.
+    bool inertialize = false;
     f32 pop_step_m = 0.25f;               ///< per-frame position change counted as a pop
     f32 pop_step_deg = 12.0f;             ///< per-frame angle change counted as a pop
 };
@@ -73,6 +77,8 @@ struct DirectorInputs {
     bool has_focus = false;
     Vec3 focus{0.0f};                     ///< scan focus point
     f32 dt = 1.0f / 60.0f;
+    /// Phase K: replaces the explore pose (side view, dolly). Not on the spring arm: the rail is authored.
+    std::optional<CameraPose> explore_pose;
 };
 
 struct CollisionQuery {
@@ -126,6 +132,11 @@ struct DirectorState {
     f32 pitch_offset = 0.0f;              ///< smoothed pitch minus the authored shot pitch
     bool look_moved = false;              ///< input since the last update (such steps are not pops)
     bool cut_this_frame = false;
+    bool explore_override = false;        ///< explore_pose was set in the last frame
+    f64 clock = 0.0;                      ///< time of the histories below (inertialize only)
+    camera::PoseHistory shown;
+    camera::History<DirectorInputs> inputs;
+    camera::Inertializer inertia;
     DirectorStats stats{};
 };
 

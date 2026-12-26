@@ -267,6 +267,7 @@ void present_frame(rhi::IRhiDevice& device,
                           : !info.grabbed.empty()  ? Icon::Grab
                           : !info.hovered.empty()  ? Icon::Open
                                                    : Icon::Dot);
+        hud.set_center_dot(frontend == nullptr && runtime.camera_comfort().reticle); // the frontend HUD has its own
     }
     const auto draw_ui = [&]() -> Result<void> {
         if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
@@ -611,6 +612,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         }
         // The overlay depth-tests its lines against the frame's depth: the sizes must match.
         runtime.set_render_scaling_allowed(!edit_overlay.is_enabled());
+        runtime.set_camera_frame_time(frame_dt * time_scale, frame_dt); // Phase K
         if (auto r = runtime.render_frame(); !r) {
             yr::log_error("Render frame failed: " + r.error().message);
             break;

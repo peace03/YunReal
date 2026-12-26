@@ -433,7 +433,27 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
     send_pad(input, flow, "a"); // invert Y on
     send_pad(input, flow, "dpdown");
     send_pad(input, flow, "a"); // ko -> en
-    send_pad(input, flow, "dpdown"); // btn_settings_apply (right side under btn_set_locale)
+    // Phase K: the comfort screen edits the same draft and comes back to it.
+    send_pad(input, flow, "dpdown");
+    CHECK(ui->focused_element_id() == "btn_settings_camera");
+    send_pad(input, flow, "a");
+    CHECK(flow.top_screen() == ScreenId::CameraComfort);
+    CHECK(run_localization_overflow_qa(*ui, "camera_comfort", all_locales).passed);
+    REQUIRE(ui->focused_element_id() == "sld_shake");
+    send_pad(input, flow, "a"); // nothing to confirm on a slider
+    send_key(input, flow, "left");
+    send_key(input, flow, "left"); // 100 -> 90 %
+    CHECK(ui->focused_element_id() == "sld_shake");
+    send_key(input, flow, "down");
+    CHECK(ui->focused_element_id() == "sld_head_bob");
+    CHECK(flow.handle_action("camera.slide", "head_bob:=0")); // dragged to the left end
+    CHECK_FALSE(flow.handle_action("camera.slide", "no_such:=0"));
+    CHECK(flow.handle_action("camera.slide", "fov:+3")); // default -> 50 -> 55 -> 60
+    CHECK(flow.handle_action("camera.toggle_horizon_lock"));
+    CHECK(flow.settings().comfort == camera::Comfort{}); // nothing applied yet
+    CHECK(flow.handle_action("flow.back"));
+    CHECK(flow.top_screen() == ScreenId::Settings);
+    CHECK(ui->focus_element("settings", "btn_settings_apply"));
     CHECK(ui->focused_element_id() == "btn_settings_apply");
     send_pad(input, flow, "a"); // Apply & pop back to Pause!
 
@@ -447,6 +467,11 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
     CHECK(flow.settings().gamepad_sensitivity == 1.0f);
     CHECK(flow.settings().invert_y);
     CHECK(store->get_setting("input.invert_y") == "true");
+    CHECK(std::abs(flow.settings().comfort.shake - 0.9f) < 1.0e-5f);
+    CHECK(flow.settings().comfort.head_bob == 0.0f);
+    CHECK(flow.settings().comfort.fov_deg == 60.0f);
+    CHECK(flow.settings().comfort.horizon_lock);
+    CHECK(store->get_setting("camera.horizon_lock") == "true");
 
     // Pause -> Ending via keyboard navigation (Down x3 -> btn_pause_ending, Enter)
     send_key(input, flow, "down"); // saveload

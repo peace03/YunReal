@@ -52,7 +52,8 @@ constexpr std::array kTools{"character.drive",  "character.status", "forensics.s
                             "trigger.status",   "trigger.teleport",
                             "surface_fx.set",   "screen_fx.set", // Phase I-4
                             "screen_fx.shockwave", "screen_fx.transition",
-                            "render.set_style_preset", "render.get_style_preset", "camera.set_projection"};
+                            "render.set_style_preset", "render.get_style_preset", "camera.set_projection",
+                            "camera.rig",       "camera.impulse",   "camera.optics"}; // Phase K
 
 [[nodiscard]] Result<std::string> call_tool(runtime::EngineRuntime& runtime, std::string_view tool,
                                             std::string_view params, const PlaySession::Frontend& frontend) {

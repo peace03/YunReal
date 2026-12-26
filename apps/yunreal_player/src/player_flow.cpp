@@ -106,6 +106,7 @@ struct FlowSession::Impl {
         in.mouse_sensitivity = s.mouse_sensitivity;
         in.gamepad_sensitivity = s.gamepad_sensitivity;
         in.invert_y = s.invert_y;
+        host.runtime.set_camera_comfort(s.comfort);
     }
 
     [[nodiscard]] Result<void> begin_session(const flow::SessionRequest& request) {

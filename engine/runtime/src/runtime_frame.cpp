@@ -228,6 +228,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     ecs::Camera cam_cfg{};
     ecs::CameraOffset cam_offset{};
     bool found_camera = false;
+    flecs::entity cam_entity;
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::Camera& cam) {
         if (capture_camera != 0 ? e.id() == capture_camera : (!found_camera || cam.primary)) {
             cam_tr = tr;
@@ -235,6 +236,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             const ecs::CameraOffset* off = e.try_get<ecs::CameraOffset>();
             cam_offset = off != nullptr ? *off : ecs::CameraOffset{};
             found_camera = true;
+            cam_entity = e;
         }
     });
 
@@ -323,6 +325,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         postfx_settings.vignette_intensity = vol.vignette_intensity;
         postfx_settings.chromatic_aberration = vol.chromatic_aberration;
     });
+    // Phase K: shake, lens and comfort on this frame's copies (no-op without a rig, impulse or setting).
+    update_camera_rig(cam_entity, cam_tr, cam_cfg, cam_offset, postfx_settings, static_cast<f32>(width) / static_cast<f32>(height));
     if (frame_weather) ecs::apply_weather(postfx_settings.volume, *frame_weather);
     weather_frame_info.fog_density = postfx_settings.volume.fog_density;
     if (!motion_blur_allowed) {
@@ -528,7 +532,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // scenes without streaming record exactly the draws they did before.
         const bool streamed = config.cull_streamed_draws && e.has<ecs::StreamedCell>();
         SurfaceFxDraw fx; // Phase I-4: empty without an enabled SurfaceFx
-        if (e.has<ecs::SurfaceFx>()) {
+        if (e.has<ecs::SurfaceFx>() || e.has<ecs::CameraFade>()) {
             fx = surface_fx_for(e, entity_world, model_bounds(*model), cam_pos, fx_wait);
             mat.fx = fx.surface;
         }

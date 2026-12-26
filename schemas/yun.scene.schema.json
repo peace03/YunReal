@@ -1278,7 +1278,24 @@
             "pivot_height": { "type": "number", "minimum": 0.0, "maximum": 5.0, "default": 1.55 },
             "probe_radius": { "type": "number", "minimum": 0.0, "maximum": 2.0, "default": 0.2 },
             "blend_s": { "type": "number", "minimum": 0.0, "maximum": 10.0, "default": 0.6 },
-            "collide": { "type": "boolean", "default": true }
+            "collide": { "type": "boolean", "default": true },
+            "transition": { "type": "string", "enum": ["blend", "inertialize"], "default": "blend" },
+            "framing": { "type": "string", "enum": ["follow", "side", "dolly"], "default": "follow" },
+            "framing_fov_deg": { "type": "number", "minimum": 5.0, "maximum": 150.0, "default": 50.0 },
+            "side_yaw_deg": { "type": "number", "minimum": -3600.0, "maximum": 3600.0, "default": 0.0 },
+            "side_distance_m": { "type": "number", "minimum": 0.2, "maximum": 500.0, "default": 9.0 },
+            "dolly_points": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }, "maxItems": 256 },
+            "dolly_closed": { "type": "boolean", "default": false },
+            "dolly_damping": { "type": "number", "minimum": 0.0, "maximum": 60.0, "default": 4.0 },
+            "dead_zone": { "type": "array", "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }, "minItems": 2, "maxItems": 2 },
+            "soft_zone": { "type": "array", "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }, "minItems": 2, "maxItems": 2 },
+            "zone_damping": { "type": "number", "minimum": 0.0, "maximum": 60.0, "default": 6.0 },
+            "lookahead_s": { "type": "number", "minimum": 0.0, "maximum": 3.0, "default": 0.0 },
+            "lookahead_max_m": { "type": "number", "minimum": 0.0, "maximum": 50.0, "default": 2.0 },
+            "ignore_thin_m": { "type": "number", "minimum": 0.0, "maximum": 5.0, "default": 0.0 },
+            "collide_mask": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 4294967295 },
+            "fade_start_m": { "type": "number", "minimum": 0.0, "maximum": 10.0, "default": 0.0 },
+            "fade_end_m": { "type": "number", "minimum": 0.0, "maximum": 10.0, "default": 0.3 }
           }
         },
         "CameraShot": {
@@ -1290,6 +1307,44 @@
             "priority": { "type": "integer", "default": 30 },
             "fov_deg": { "type": "number", "minimum": 5.0, "maximum": 150.0, "default": 50.0 },
             "look_at": { "type": "string" }
+          }
+        },
+        "CameraRig": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Phase K: carried-camera texture, shake, dynamic field of view and physical lens of a camera entity (picture only, the Transform is not changed).",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "clock": { "type": "string", "enum": ["game", "real"], "default": "game" },
+            "move": { "type": "string", "enum": ["locked", "handheld", "steadicam", "crane"], "default": "locked" },
+            "move_strength": { "type": "number", "minimum": 0.0, "maximum": 4.0, "default": 1.0 },
+            "dutch_deg": { "type": "number", "minimum": -45.0, "maximum": 45.0, "default": 0.0 },
+            "head_bob": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+            "walker": { "type": "string" },
+            "vibration_deg": { "type": "number", "minimum": 0.0, "maximum": 5.0, "default": 0.0 },
+            "vibration_hz": { "type": "number", "minimum": 0.1, "maximum": 60.0, "default": 18.0 },
+            "dash_fov_deg": { "type": "number", "minimum": 0.0, "maximum": 40.0, "default": 0.0 },
+            "dash_speed_mps": { "type": "number", "minimum": 0.1, "maximum": 200.0, "default": 6.0 },
+            "aim": { "type": "boolean", "default": false },
+            "aim_fov_deg": { "type": "number", "minimum": -60.0, "maximum": 0.0, "default": -18.0 },
+            "shake_decay": { "type": "number", "minimum": 0.05, "maximum": 20.0, "default": 1.2 },
+            "shake_hz": { "type": "number", "minimum": 0.1, "maximum": 60.0, "default": 14.0 },
+            "shake_rotation_deg": { "type": "array", "items": { "type": "number", "minimum": 0.0, "maximum": 30.0 }, "minItems": 3, "maxItems": 3 },
+            "shake_position_m": { "type": "array", "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }, "minItems": 3, "maxItems": 3 },
+            "lens": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "focal_mm": { "type": "number", "minimum": 8.0, "maximum": 800.0, "default": 35.0 },
+                "f_stop": { "type": "number", "minimum": 0.7, "maximum": 64.0, "default": 2.8 },
+                "focus_m": { "type": "number", "minimum": 0.05, "maximum": 10000.0, "default": 3.0 },
+                "focus_entity": { "type": "string" },
+                "focus_pull_s": { "type": "number", "minimum": 0.0, "maximum": 30.0, "default": 0.6 },
+                "shutter_angle_deg": { "type": "number", "minimum": 0.0, "maximum": 360.0, "default": 180.0 },
+                "depth_of_field": { "type": "boolean", "default": true }
+              }
+            }
           }
         },
         "GreyboxTelemetry": {

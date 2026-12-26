@@ -2,6 +2,8 @@
 // Item 208 (Phase D1-d): runtime state of the narrative / camera director / telemetry glue.
 #include "runtime_internal.hpp"
 
+#include "yunreal/camera/dolly.hpp"
+#include "yunreal/camera/framing.hpp"
 #include "yunreal/narrative/camera_director.hpp"
 #include "yunreal/narrative/hint_blackboard.hpp"
 #include "yunreal/narrative/narrative_graph.hpp"
@@ -39,6 +41,17 @@ struct EngineRuntime::Impl::NarrativeRuntime {
         std::string mode = "stack";
         std::string name;                   ///< entity name: survives scene.patch (entities re-created)
         u64 seen = 0;
+        // Phase K framing (runtime_camera_framing.cpp).
+        camera::Lookahead lookahead;
+        camera::ZoneFollow zone;
+        std::vector<std::array<f32, 3>> dolly_points; ///< source of `dolly`
+        camera::DollyTrack dolly;
+        f32 dolly_s = -1.0f;                ///< arc length of the camera; < 0 = not placed yet
+        std::string framing = "follow";
+        /// Look-ahead, dead / soft zones, side view and dolly: moves in.target_feet or sets in.explore_pose.
+        void frame_target(const ecs::CameraDirector& cd, const narrative::DirectorConfig& cfg,
+                          const narrative::CollisionQuery& cq, const ecs::Camera& lens, f32 aspect,
+                          narrative::DirectorInputs& in);
     };
     std::unordered_map<u64, Camera> cameras;
 

@@ -10,6 +10,7 @@ target_include_directories(yr_flow PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(yr_flow
     PUBLIC
         yr::core
+        yr::camera
         yr::platform
         yr::ecs
         yr::audio

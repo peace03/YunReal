@@ -339,6 +339,18 @@ Result<void> EngineRuntime::Impl::register_fx_pass(render::RenderGraph& graph) {
 SurfaceFxDraw EngineRuntime::Impl::surface_fx_for(flecs::entity e, const Mat4& entity_world, const std::array<f32, 6>& local_box,
                                                   const Vec3& camera, bool wait) {
     const ecs::SurfaceFx* s = e.try_get<ecs::SurfaceFx>();
+    const ecs::CameraFade* fade = e.try_get<ecs::CameraFade>();
+    // Phase K: a character too close to the camera is dithered out. Its own effect, if any, goes first.
+    if (fade != nullptr && fade->amount > 0.0f && (s == nullptr || !(s->dissolve.enabled || s->fluid.enabled || s->see_through.enabled))) {
+        auto surface = std::make_shared<render::PbrSurfaceFx>();
+        auto& c = surface->constants;
+        c.mask = {fade->amount >= 1.0f ? 2.0f : fade->amount, 1.0e-4f, 5.0f, 2.0f}; // kind 5: screen-space dither
+        c.edge = {0.0f, 0.0f, 0.0f, 1.0f};
+        surface->cuts_shadow = false; // the shadow stays: the player still sees where the character stands
+        SurfaceFxDraw out;
+        out.surface = std::move(surface);
+        return out;
+    }
     if (s == nullptr || !(s->dissolve.enabled || s->fluid.enabled || s->see_through.enabled)) return {};
     if (auto r = ecs::validate_surface_fx(*s); !r) {
         if (ensure_fx().warned.insert(std::string(e.name().c_str()) + r.error().message).second) {

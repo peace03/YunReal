@@ -15,6 +15,10 @@ FxSample fx_evaluate(GbufferVertexOutput input) {
     if (fx_fluid_mode.x > 0.5f) {
         s.fluid = fx_fluid_at(g_material_sampler, input.uv0, input.world_pos, normalize(input.world_normal));
     }
+    if (fx_mask.z > 4.5f) { // Phase K near-camera fade: interleaved gradient noise over the pixels
+        s.mask = frac(52.9829189f * frac(dot(floor(input.position.xy), float2(0.06711056f, 0.00583715f))));
+        return s;
+    }
     s.mask = fx_edge.w > 0.5f ? fx_mask_value(input.uv0, input.world_pos, s.fluid) : 1e3f;
     return s;
 }

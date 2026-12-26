@@ -12,5 +12,6 @@ target_link_libraries(yr_sequencer
         yr::core
         yr_compiler_options
     PRIVATE
+        yr::camera
         glaze::glaze
 )

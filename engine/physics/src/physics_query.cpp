@@ -33,6 +33,12 @@ public:
         if (f_.ignore_user_data != 0 && body.GetUserData() == f_.ignore_user_data) {
             return false;
         }
+        if (f_.ignore_thin_m > 0.0f) {
+            const JPH::Vec3 s = body.GetShape()->GetLocalBounds().GetSize();
+            const f32 lo = std::min({s.GetX(), s.GetY(), s.GetZ()});
+            const f32 hi = std::max({s.GetX(), s.GetY(), s.GetZ()});
+            if (s.GetX() + s.GetY() + s.GetZ() - lo - hi < f_.ignore_thin_m) return false;
+        }
         const auto it = id_to_slot_.find(body.GetID().GetIndexAndSequenceNumber());
         return it != id_to_slot_.end() && (bodies_[it->second].layer & f_.layer_mask) != 0u;
     }

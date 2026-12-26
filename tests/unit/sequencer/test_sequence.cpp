@@ -128,3 +128,27 @@ TEST_CASE("evaluate() does not depend on how t was reached", "[sequencer][sequen
     // Different times differ.
     REQUIRE(forward[100] != forward[101]);
 }
+
+TEST_CASE("Phase K shots carry a lens, focus pull and roll", "[sequencer][sequence][camera]") {
+    const auto parsed = load_sequence(R"({"duration_s":4,"blend_out":"inertialize","camera":[
+        {"name":"pull","start_s":0,"end_s":4,"move":"steadicam","shutter_angle_deg":180,"keys":[
+          {"t":0,"position":[0,1,5],"focal_mm":35,"f_stop":2,"focus_m":1.5,"ease":"linear"},
+          {"t":4,"position":[0,1,3],"focal_mm":85,"f_stop":2,"focus_m":6,"roll_deg":6}]}]})");
+    if (!parsed) FAIL(describe(parsed.error()));
+    const auto at = [&](f64 t) { return resolve_camera(*parsed, evaluate(*parsed, t), {}, {}, 16.0f / 9.0f); };
+    REQUIRE(at(0.0).fov_deg == Approx(32.27f).margin(0.05f)); // 35 mm on 36 x 20.25
+    REQUIRE(at(4.0).fov_deg < at(0.0).fov_deg);
+    REQUIRE((at(2.0).focus_m > 1.5f && at(2.0).focus_m < 6.0f));
+    REQUIRE(at(2.0).roll_deg == Approx(3.0f));
+    REQUIRE(state_hash(evaluate(*parsed, 1.0)) != state_hash(evaluate(*parsed, 2.0)));
+
+    const auto bad = parse_sequence(R"({"duration_s":4,"blend_out":"snap","camera":[{"start_s":0,"end_s":4,"move":"drone",
+        "keys":[{"t":0,"focal_mm":35},{"t":2}]}]})");
+    REQUIRE(bad.has_value());
+    std::vector<std::string> paths;
+    for (const Issue& i : validate(*bad)) paths.push_back(i.path);
+    for (const char* want : {"blend_out", "camera[0].move", "camera[0].keys"}) {
+        INFO(want);
+        REQUIRE(std::ranges::find(paths, want) != paths.end());
+    }
+}

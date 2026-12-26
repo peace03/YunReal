@@ -253,6 +253,27 @@ StringTable make_default_frontend_strings() {
     add("settings.apply", "적용 및 돌아가기", "Apply & Back", "適用して戻る", "Übernehmen & Zurück");
     add("settings.back", "취소", "Cancel", "キャンセル", "Abbrechen");
 
+    // Camera comfort screen (Phase K)
+    add("settings.camera", "카메라·멀미 방지", "Camera Comfort", "カメラ・酔い対策", "Kamerakomfort");
+    add("camera.header", "카메라·멀미 방지", "Camera Comfort", "カメラ・酔い対策", "Kamerakomfort");
+    add("camera.shake", "카메라 흔들림", "Camera Shake", "カメラの揺れ", "Kamerawackeln");
+    add("camera.head_bob", "걷기 흔들림", "Head Bob", "歩行の揺れ", "Kopfbewegung");
+    add("camera.fov", "시야각 (세로)", "Field of View (vertical)", "視野角（縦）", "Sichtfeld (vertikal)");
+    add("camera.fov_scene", "기본", "Default", "標準", "Standard");
+    add("camera.fov_kick", "대시 시야각 상한", "Dash FOV Limit", "ダッシュ視野角上限", "Sprint-Sichtfeld max.");
+    add("camera.vignette", "고속 이동 비네팅", "Speed Vignette", "高速移動ビネット", "Tempo-Vignette");
+    add("camera.horizon_lock", "수평선 고정", "Horizon Lock", "水平線の固定", "Horizont fixieren");
+    add("camera.reticle", "중앙 고정 점", "Center Dot", "中央の固定点", "Mittelpunkt");
+    add("camera.tip", "멀미가 나면 흔들림을 0%로 낮추고 수평선 고정과 중앙 고정 점을 켜세요.",
+        "Feeling sick? Set both shakes to 0% and turn on the horizon lock and center dot.",
+        "酔いやすい場合は揺れを 0% にし、水平線の固定と中央の固定点をオンにしてください。",
+        "Bei Übelkeit: Wackeln auf 0 %, Horizont fixieren und Mittelpunkt an.");
+    add("camera.apply_hint", "환경 설정에서 '적용 및 돌아가기'를 누르면 저장됩니다.",
+        "Saved when you choose Apply & Back in Settings.", "設定画面の「適用して戻る」で保存されます。",
+        "Gespeichert mit „Übernehmen & Zurück“ in den Einstellungen.");
+    add("camera.reset", "기본값으로", "Reset to Default", "初期値に戻す", "Zurücksetzen");
+    add("camera.back", "환경 설정으로", "Back to Settings", "設定へ戻る", "Zu Einstellungen");
+
     // Ending screen
     add("ending.header", "임무 완료 // 엔딩", "Mission Complete // Ending",
         "任務完了 // エンディング", "Mission abgeschlossen // Ende");

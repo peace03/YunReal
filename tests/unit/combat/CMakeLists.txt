@@ -1,5 +1,6 @@
 # Phase I-2: yr_combat (YR_ENABLE_COMBAT only). Links yr::heap_tracking to prove step() never allocates.
-add_executable(yr_combat_tests test_combat_sweep.cpp test_combat_gas.cpp test_combat_pipeline.cpp)
+add_executable(yr_combat_tests test_combat_sweep.cpp test_combat_gas.cpp test_combat_pipeline.cpp
+    test_combat_camera.cpp)
 target_link_libraries(yr_combat_tests
     PRIVATE
         yr::combat

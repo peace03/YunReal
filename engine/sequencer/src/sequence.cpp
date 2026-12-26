@@ -1,6 +1,8 @@
 // Item 239 (Phase G2-c): evaluation of a sequence at a time (see sequence.hpp). Pure functions only.
 #include "yunreal/sequencer/sequence.hpp"
 
+#include "yunreal/camera/lens.hpp"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -22,6 +24,15 @@ namespace {
 
 /// a -> b along the short way round.
 [[nodiscard]] f32 lerp_angle(f32 a, f32 b, f32 w) { return a + std::remainder(b - a, 360.0f) * w; }
+
+/// Focus moves evenly in dioptres, like a lens barrel. 0 = no focus.
+[[nodiscard]] f32 lerp_focus(f32 a, f32 b, f32 w) {
+    if (!(a > 0.0f) || !(b > 0.0f)) return w < 0.5f ? a : b;
+    return 1.0f / (1.0f / a + (1.0f / b - 1.0f / a) * w);
+}
+
+/// 0 = no depth of field: the change happens in the middle.
+[[nodiscard]] f32 lerp_set(f32 a, f32 b, f32 w) { return a > 0.0f && b > 0.0f ? a + (b - a) * w : w < 0.5f ? a : b; }
 
 struct Segment {
     usize a = 0;
@@ -61,7 +72,11 @@ template <typename Keys>
             .pose = {.position = position_at(shot.keys, seg, shot.path == "spline"),
                      .yaw_deg = lerp_angle(a.yaw_deg, b.yaw_deg, seg.w),
                      .pitch_deg = a.pitch_deg + (b.pitch_deg - a.pitch_deg) * seg.w,
-                     .fov_deg = a.fov_deg + (b.fov_deg - a.fov_deg) * seg.w}};
+                     .fov_deg = a.fov_deg + (b.fov_deg - a.fov_deg) * seg.w,
+                     .roll_deg = lerp_angle(a.roll_deg, b.roll_deg, seg.w),
+                     .focal_mm = lerp_set(a.focal_mm, b.focal_mm, seg.w),
+                     .f_stop = lerp_set(a.f_stop, b.f_stop, seg.w),
+                     .focus_m = lerp_focus(a.focus_m, b.focus_m, seg.w)}};
 }
 
 [[nodiscard]] CameraState eval_camera(const Sequence& s, f64 t) {
@@ -140,7 +155,13 @@ class Hasher {
 public:
     void add(f64 v) { bits(std::bit_cast<u64>(v == 0.0 ? 0.0 : v)); }
     void add(const Vec3& v) { add(v.x); add(v.y); add(v.z); }
-    void add(const CameraPose& p) { add(p.position); add(p.yaw_deg); add(p.pitch_deg); add(p.fov_deg); }
+    void add(const CameraPose& p) {
+        add(p.position); add(p.yaw_deg); add(p.pitch_deg); add(p.fov_deg);
+        // Only when used: the hashes of sequences without lens keys stay what they were.
+        for (const f32 v : {p.roll_deg, p.focal_mm, p.f_stop, p.focus_m}) {
+            if (v != 0.0f) add(v);
+        }
+    }
     void add(const std::string& s) {
         bits(s.size());
         for (const char c : s) byte(static_cast<u8>(c));
@@ -263,14 +284,19 @@ CameraPose blend_pose(const CameraPose& a, const CameraPose& b, f32 w) noexcept 
     return {.position = a.position + (b.position - a.position) * w,
             .yaw_deg = lerp_angle(a.yaw_deg, b.yaw_deg, w),
             .pitch_deg = a.pitch_deg + (b.pitch_deg - a.pitch_deg) * w,
-            .fov_deg = a.fov_deg + (b.fov_deg - a.fov_deg) * w};
+            .fov_deg = a.fov_deg + (b.fov_deg - a.fov_deg) * w,
+            .roll_deg = lerp_angle(a.roll_deg, b.roll_deg, w),
+            .focal_mm = 0.0f,
+            .f_stop = lerp_set(a.f_stop, b.f_stop, w),
+            .focus_m = lerp_focus(a.focus_m, b.focus_m, w)};
 }
 
 CameraPose resolve_camera(const Sequence& seq, const SequenceState& s, const CameraPose& base,
-                          const PositionLookup& lookup) {
+                          const PositionLookup& lookup, f32 aspect) {
     if (!s.camera.active) return base;
     const auto aim = [&](const ShotState& st) {
         CameraPose pose = st.pose;
+        if (pose.focal_mm > 0.0f) pose.fov_deg = camera::vertical_fov_deg(pose.focal_mm, aspect);
         const CameraShot& shot = seq.camera[st.index];
         if (shot.look_at.empty()) return pose;
         std::optional<Vec3> at;

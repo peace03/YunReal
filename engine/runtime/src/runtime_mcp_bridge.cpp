@@ -568,6 +568,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     register_flow_ui_tools(*mcp_registry, runtime);
     register_fx_tools(*mcp_registry, runtime); // Phase I-4
     register_style_tools(*mcp_registry);
+    register_camera_rig_tools(*mcp_registry); // Phase K
 }
 
 } // namespace yr::runtime

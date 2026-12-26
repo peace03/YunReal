@@ -29,6 +29,11 @@ struct CameraKey {
     f32 yaw_deg = 0.0f;                    ///< forward = (-sin yaw, 0, -cos yaw); ignored with look_at
     f32 pitch_deg = 0.0f;                  ///< + looks up; ignored with look_at
     f32 fov_deg = 45.0f;
+    // Phase K. 0 = not used; a lens value is given on every key of a shot or on none.
+    f32 focal_mm = 0.0f;                   ///< full-frame lens, replaces fov_deg
+    f32 f_stop = 0.0f;                     ///< depth of field on
+    f32 focus_m = 0.0f;                    ///< with f_stop; focus pull = two keys with different distances
+    f32 roll_deg = 0.0f;                   ///< dutch angle
     std::string ease = "smooth";
 };
 
@@ -40,6 +45,10 @@ struct CameraShot {
     std::string look_at;                   ///< entity to aim at ("" = the key angles)
     Vec3Array look_offset{0.0f, 0.0f, 0.0f};
     std::string path = "linear";           ///< "linear" | "spline" (Catmull-Rom through the keys)
+    std::string focus_entity;              ///< follow focus instead of the keys' focus_m
+    f32 shutter_angle_deg = -1.0f;         ///< motion blur: 180 = film, 0 = off, < 0 = the scene's own
+    std::string move;                      ///< locked | handheld | steadicam | crane ("" = the camera's rig)
+    f32 move_strength = 1.0f;
     std::vector<CameraKey> keys;
 };
 
@@ -129,6 +138,7 @@ struct Sequence {
     bool skippable = true;
     bool block_input = true;               ///< gameplay and camera input off while it plays
     f32 blend_out_s = 0.6f;                ///< back to the gameplay camera after a natural end
+    std::string blend_out = "smooth";      ///< "smooth" (cross-fade) | "inertialize" (keeps the camera's motion)
     std::vector<CameraShot> camera;
     std::vector<AnimationClip> animation;
     std::vector<TransformTrack> transforms;
@@ -157,6 +167,10 @@ struct CameraPose {
     f32 yaw_deg = 0.0f;
     f32 pitch_deg = 0.0f;
     f32 fov_deg = 45.0f;
+    f32 roll_deg = 0.0f;
+    f32 focal_mm = 0.0f;                   ///< > 0 until resolve_camera() turned it into fov_deg
+    f32 f_stop = 0.0f;                     ///< 0 = no depth of field
+    f32 focus_m = 0.0f;
 };
 
 struct ShotState {
@@ -227,9 +241,10 @@ struct SequenceState {
 /// World position of an entity that the sequence does not move (nullopt = unknown entity).
 using PositionLookup = std::function<std::optional<Vec3>(const std::string& entity)>;
 /// Final camera pose: aims look_at shots (positions of sequenced entities come from `s`, others from
-/// `lookup`) and applies the blend. `base` is the gameplay camera captured at the start.
+/// `lookup`) and applies the blend. `base` is the gameplay camera captured at the start; `aspect`
+/// (width / height) turns a focal length into the field of view.
 [[nodiscard]] CameraPose resolve_camera(const Sequence& seq, const SequenceState& s, const CameraPose& base,
-                                        const PositionLookup& lookup);
+                                        const PositionLookup& lookup, f32 aspect = 16.0f / 9.0f);
 /// Weight w from a to b; yaw takes the short way round.
 [[nodiscard]] CameraPose blend_pose(const CameraPose& a, const CameraPose& b, f32 w) noexcept;
 

@@ -51,7 +51,7 @@ python -P scripts/perf_gate.py --self-test                                    # 
 
 ## 3. 핵심 엔지니어링 제약 사항
 
-- **단방향 의존성 규칙 (Layer 4 -> Layer 0)**: 하위 레이어는 상위 레이어의 헤더를 포함하거나 링크 타깃으로 참조해서는 안 됩니다 (`yr_core`: Layer 0; `yr_platform`, `yr_rhi`, `yr_ecs`: Layer 1; `yr_asset`, `yr_render`, `yr_physics`, `yr_physics_interact`, `yr_animation`, `yr_audio`, `yr_audio_gen`, `yr_world_stream`, `yr_sequencer`: Layer 2; `yr_scene`, `yr_script`: Layer 3; `yr_ai_bridge`, `yr_runtime`, `apps/*`: Layer 4).
+- **단방향 의존성 규칙 (Layer 4 -> Layer 0)**: 하위 레이어는 상위 레이어의 헤더를 포함하거나 링크 타깃으로 참조해서는 안 됩니다 (`yr_core`: Layer 0; `yr_platform`, `yr_rhi`, `yr_ecs`, `yr_camera`: Layer 1; `yr_asset`, `yr_render`, `yr_physics`, `yr_physics_interact`, `yr_animation`, `yr_audio`, `yr_audio_gen`, `yr_world_stream`, `yr_sequencer`: Layer 2; `yr_scene`, `yr_script`: Layer 3; `yr_ai_bridge`, `yr_runtime`, `apps/*`: Layer 4).
 - **C++23 코딩 표준 준수**:
   - MSVC `/W4 /WX` 및 `/utf-8` 옵션에서 경고 없이(Zero Warnings) 깔끔하게 컴파일되어야 합니다.
   - 실패 가능한 `yr_*` 엔진 API는 YunReal 경계를 넘어 예외를 던지지 않고 `yr::Result<T>` (`std::expected<T, yr::Error>`)를 반환합니다.

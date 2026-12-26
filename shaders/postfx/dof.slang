@@ -161,7 +161,9 @@ void cs_dof_gather(uint3 gid : SV_DispatchThreadID) {
     float near_alpha = saturate(near_w * 2.0f / float(kTaps));
     float3 near_color = near_w > 0.0f ? near_sum / near_w : 0.0f;
     out_rgba[gid.xy] = float4(far_color, 1.0f);
-    out_near[gid.xy] = float4(near_color, near_alpha);
+    // Premultiplied: the composite filters this layer, and straight alpha next to an empty tile
+    // would pull the colour towards black (a dark line along the 8x8 tile edges).
+    out_near[gid.xy] = float4(near_color * near_alpha, near_alpha);
 }
 
 [shader("compute")]
@@ -181,7 +183,7 @@ void cs_dof_composite(uint3 gid : SV_DispatchThreadID) {
     }
     float4 near_layer = near_tex.SampleLevel(linear_clamp, uv, 0.0f);
     if (near_layer.a > 0.0f) {
-        color = lerp(color, near_layer.rgb, saturate(near_layer.a));
+        color = color * (1.0f - saturate(near_layer.a)) + near_layer.rgb;
     }
     out_rgba[gid.xy] = float4(sanitize_hdr(color), 1.0f);
 }

@@ -7,6 +7,8 @@
 
 #include "demo_scene.hpp"
 
+#include "yunreal/combat/camera_feedback.hpp"
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -234,6 +236,19 @@ int main(int argc, char** argv) {
     run(s);
     if (s.rt != nullptr) {
         const auto frame = rt.render_frame();
+        // Phase K: the fight's events shake the picture, the camera entity stays where it is.
+        const Vec3 eye(rt.camera_view().position[0], rt.camera_view().position[1], rt.camera_view().position[2]);
+        u32 impulses = 0;
+        for (u64 i = 0; i < s.world->event_count(); ++i) {
+            if (const auto impulse = camera_impulse(s.world->event(i), 0, eye, 0.0f)) {
+                rt.add_camera_impulse(*impulse);
+                ++impulses;
+            }
+        }
+        rt.set_camera_frame_time(1.0f / 60.0f, 1.0f / 60.0f);
+        const bool shaken = rt.render_frame().has_value() && rt.render_frame().has_value() &&
+                            std::abs(rt.camera_view().roll_deg) > 1.0e-4f;
+        s.check(impulses > 0u && shaken, "camera feedback: " + std::to_string(impulses) + " events shake the camera");
         s.check(frame.has_value() && frame->validation_errors == 0, "Vulkan validation errors: 0");
         rt.shutdown();
         std::filesystem::remove_all(work, ec);

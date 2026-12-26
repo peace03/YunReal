@@ -35,6 +35,15 @@
    "maximum": 10,
    "default": 0.6
   },
+  "blend_out": {
+   "type": "string",
+   "enum": [
+    "smooth",
+    "inertialize"
+   ],
+   "default": "smooth",
+   "description": "inertialize keeps the shot's own motion while returning to the gameplay camera"
+  },
   "camera": {
    "type": "array",
    "items": {
@@ -76,6 +85,33 @@
       ],
       "default": "linear"
      },
+     "focus_entity": {
+      "type": "string",
+      "description": "Follow focus instead of the keys' focus_m"
+     },
+     "shutter_angle_deg": {
+      "type": "number",
+      "maximum": 360,
+      "default": -1,
+      "description": "Motion blur: 180 = film, 0 = off, negative = the scene's own"
+     },
+     "move": {
+      "type": "string",
+      "enum": [
+       "",
+       "locked",
+       "handheld",
+       "steadicam",
+       "crane"
+      ],
+      "default": ""
+     },
+     "move_strength": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 4,
+      "default": 1
+     },
      "keys": {
       "type": "array",
       "items": {
@@ -105,6 +141,34 @@
          "minimum": 5,
          "maximum": 150,
          "default": 45
+        },
+        "focal_mm": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 800,
+         "default": 0,
+         "description": "Full-frame lens (8-800 mm), replaces fov_deg; on every key of the shot or on none"
+        },
+        "f_stop": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 64,
+         "default": 0,
+         "description": "0.7-64: depth of field on; on every key of the shot or on none"
+        },
+        "focus_m": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 10000,
+         "default": 0,
+         "description": "Focus distance with f_stop; two keys with different distances = focus pull"
+        },
+        "roll_deg": {
+         "type": "number",
+         "minimum": -180,
+         "maximum": 180,
+         "default": 0,
+         "description": "Dutch angle, 2-8 reads as unease"
         },
         "ease": {
          "$ref": "#/$defs/ease"

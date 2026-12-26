@@ -32,7 +32,11 @@ namespace {
 
 [[nodiscard]] sequencer::CameraPose pose_of(const ecs::Transform& tr, f32 fov) {
     return {.position = {tr.position[0], tr.position[1], tr.position[2]}, .yaw_deg = tr.rotation_euler_deg[1],
-            .pitch_deg = tr.rotation_euler_deg[0], .fov_deg = fov};
+            .pitch_deg = tr.rotation_euler_deg[0], .fov_deg = fov, .roll_deg = tr.rotation_euler_deg[2]};
+}
+
+[[nodiscard]] camera::Pose to_pose(const sequencer::CameraPose& p) {
+    return {.position = p.position, .yaw_deg = p.yaw_deg, .pitch_deg = p.pitch_deg, .roll_deg = p.roll_deg, .fov_deg = p.fov_deg};
 }
 
 struct LightRef {
@@ -58,7 +62,8 @@ sequencer::CameraPose EngineRuntime::Impl::sequence_gameplay_pose() {
     return e.is_valid() ? pose_of(e.get<ecs::Transform>(), e.get<ecs::Camera>().fov_deg) : sequencer::CameraPose{};
 }
 
-void EngineRuntime::Impl::write_sequence_camera(const sequencer::CameraPose& pose, f32 weight) {
+void EngineRuntime::Impl::write_sequence_camera(const sequencer::CameraPose& pose, f32 weight,
+                                                const camera::Inertializer* inertia) {
     SequencerRuntime::CameraHold& h = sequencer_rt->camera;
     const flecs::entity e = scene_camera(world);
     if (!e.is_valid()) return;
@@ -71,12 +76,21 @@ void EngineRuntime::Impl::write_sequence_camera(const sequencer::CameraPose& pos
         h.live_fov = cam.fov_deg;
         h.held = true;
     }
-    const sequencer::CameraPose p = weight >= 1.0f ? pose : sequencer::blend_pose(pose_of(h.live, h.live_fov), pose, weight);
+    const sequencer::CameraPose live = pose_of(h.live, h.live_fov);
+    sequencer::CameraPose p = weight >= 1.0f ? pose : sequencer::blend_pose(live, pose, weight);
+    if (inertia != nullptr) {
+        const camera::Pose q = inertia->apply(to_pose(live));
+        p = {.position = q.position, .yaw_deg = q.yaw_deg, .pitch_deg = q.pitch_deg, .fov_deg = q.fov_deg, .roll_deg = q.roll_deg};
+    }
     tr.position = {p.position.x, p.position.y, p.position.z};
-    tr.rotation_euler_deg = {p.pitch_deg, p.yaw_deg, 0.0f};
+    tr.rotation_euler_deg = {p.pitch_deg, p.yaw_deg, p.roll_deg};
     cam.fov_deg = std::clamp(p.fov_deg, 5.0f, 150.0f);
     h.written = tr;
     h.written_fov = cam.fov_deg;
+    if (sequencer_rt->installed) {
+        sequencer_rt->shown.push(sequencer_rt->camera_clock, to_pose(p));
+        sequencer_rt->live_history.push(sequencer_rt->camera_clock, to_pose(live));
+    }
 }
 
 void EngineRuntime::Impl::release_sequence_camera() {
@@ -99,6 +113,10 @@ void EngineRuntime::Impl::sequence_end_blend_out() {
 
 void EngineRuntime::Impl::apply_sequence_blend_out() {
     SequencerRuntime& rt = *sequencer_rt;
+    if (rt.inertia.duration() > 0.0f) {
+        write_sequence_camera(rt.pose, 1.0f, &rt.inertia);
+        return;
+    }
     const f32 u = std::clamp(rt.blend_out_t / rt.blend_out_s, 0.0f, 1.0f);
     write_sequence_camera(rt.pose, 1.0f - u * u * (3.0f - 2.0f * u));
 }
@@ -107,8 +125,34 @@ void EngineRuntime::Impl::tick_sequence_blend_out(f32 dt) {
     SequencerRuntime& rt = *sequencer_rt;
     if (rt.blend_out_s <= 0.0f) return;
     rt.blend_out_t += dt;
-    if (rt.blend_out_t >= rt.blend_out_s) sequence_end_blend_out();
+    rt.inertia.advance(dt);
+    if (rt.blend_out_t >= rt.blend_out_s || (rt.inertia.duration() > 0.0f && !rt.inertia.active())) sequence_end_blend_out();
     else apply_sequence_blend_out();
+}
+
+EngineRuntime::Impl::SequenceOptics EngineRuntime::Impl::sequence_optics() const {
+    SequenceOptics o;
+    if (!sequencer_rt || sequencer_rt->suspended > 0) return o;
+    const SequencerRuntime& rt = *sequencer_rt;
+    const bool playing = rt.installed && rt.state.camera.active;
+    if (!playing && rt.blend_out_s <= 0.0f) return o;
+    o.any = true;
+    o.focus_m = rt.pose.focus_m > 0.0f ? rt.pose.focus_m : 10.0f;
+    if (!playing) {
+        const f32 u = std::clamp(rt.blend_out_t / rt.blend_out_s, 0.0f, 1.0f);
+        o.gameplay = u * u * (3.0f - 2.0f * u);
+        // The cutscene's blur closes down instead of switching off.
+        if (rt.pose.f_stop > 0.0f) o.f_stop = rt.pose.f_stop / std::max(1.0f - o.gameplay, 0.01f);
+        return o;
+    }
+    const sequencer::CameraShot& shot = rt.player.sequence().camera[rt.state.camera.shot.index];
+    o.gameplay = 0.0f;
+    o.f_stop = rt.pose.f_stop;
+    o.shutter_angle_deg = shot.shutter_angle_deg;
+    o.focus_entity = shot.focus_entity;
+    o.move = shot.move.empty() ? "locked" : shot.move;
+    o.move_strength = shot.move_strength;
+    return o;
 }
 
 // ---- transforms, lights, faces ---------------------------------------------------------------------
@@ -150,7 +194,7 @@ void EngineRuntime::Impl::apply_sequence_state() {
         const flecs::entity e = find_entity(world, name);
         if (!e.is_valid()) return std::nullopt;
         return Vec3(ecs::world_matrix(e)[3]);
-    });
+    }, config.height > 0u ? static_cast<f32>(config.width) / static_cast<f32>(config.height) : 16.0f / 9.0f);
     if (rt.state.camera.active) write_sequence_camera(rt.pose, 1.0f);
     else release_sequence_camera();
 

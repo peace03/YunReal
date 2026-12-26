@@ -1,4 +1,4 @@
-// Item 235 (Phase G1-b): RmlUi 6.3 RML + RCSS templates for all 7 game flow screens.
+// Item 235 (Phase G1-b): RmlUi 6.3 RML + RCSS templates for all 8 game flow screens.
 // Uses RmlUi 6.3 custom properties var(--name), CSS transitions, data-model="flow"
 // bindings, {{@key}} localization tokens, and zero-overflow responsive geometry across ko/en/ja/de.
 
@@ -193,6 +193,49 @@ button:focus .face {
 .setting-row button {
     width: 320dp;
 }
+.slider {
+    drag: drag;
+}
+.slider .face {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-300);
+}
+.slider-track {
+    box-sizing: border-box;
+    flex: 1;
+    height: var(--space-300);
+    padding: var(--space-050);
+    background-color: var(--bg-card);
+    border: var(--space-050) var(--border-subtle);
+    border-radius: var(--space-100);
+}
+.slider-fill {
+    height: var(--space-100);
+    background-color: var(--accent);
+    border-radius: var(--space-050);
+}
+button:focus .slider-fill {
+    background-color: #ffffff;
+}
+.slider-value {
+    width: 96dp;
+    text-align: right;
+}
+.hud-reticle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin-left: -4dp;
+    margin-top: -4dp;
+    box-sizing: border-box;
+    width: var(--space-200);
+    height: var(--space-200);
+    background-color: #ffffff;
+    border: var(--space-050) rgba(0, 0, 0, 160);
+    border-radius: var(--space-100);
+}
 .progress-track {
     box-sizing: border-box;
     height: var(--space-600);
@@ -306,6 +349,7 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
         case ScreenId::Gameplay:
             return wrap_rml(R"rml(
 <div class="hud-root">
+  <div id="hud_reticle" class="hud-reticle" data-class-hud-hidden="reticle_hidden"></div>
   <div class="hud-top" data-class-hud-hidden="host_gameplay">
     <div id="hud_objective" class="hud-title">{{@hud.objective}}</div>
     <div id="hud_meta" class="hud-sub">{{hud_status}} | {{@hud.controls}}</div>
@@ -388,8 +432,60 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
         <div id="settings_adapter" class="status-line">{{adapter_label}}</div>
       </div>
       <div class="menu-list">
+        <button id="btn_settings_camera" data-nav="1" data-action="settings.camera"><div class="face">{{@settings.camera}}</div></button>
         <button id="btn_settings_apply" data-nav="1" data-action="settings.apply"><div class="face">{{@settings.apply}}</div></button>
         <button id="btn_settings_back" data-nav="1" data-action="settings.cancel"><div class="face">{{@settings.back}}</div></button>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+)rml");
+
+        case ScreenId::CameraComfort:
+            return wrap_rml(R"rml(
+<div class="backdrop-light">
+  <div class="card card-settings">
+    <div id="camera_header" class="title">{{@camera.header}}</div>
+    <div class="split">
+    <div class="settings-list menu-list">
+    <div class="setting-row">
+      <div class="setting-label">{{@camera.shake}}</div>
+      <button id="sld_shake" class="slider" data-nav="1" data-slider="1" data-action="camera.slide" data-arg="shake"><div class="face"><div class="slider-track"><div class="slider-fill" data-style-width="shake_width"></div></div><div class="slider-value">{{shake_label}}</div></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@camera.head_bob}}</div>
+      <button id="sld_head_bob" class="slider" data-nav="1" data-slider="1" data-action="camera.slide" data-arg="head_bob"><div class="face"><div class="slider-track"><div class="slider-fill" data-style-width="head_bob_width"></div></div><div class="slider-value">{{head_bob_label}}</div></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@camera.fov}}</div>
+      <button id="sld_fov" class="slider" data-nav="1" data-slider="1" data-action="camera.slide" data-arg="fov"><div class="face"><div class="slider-track"><div class="slider-fill" data-style-width="fov_width"></div></div><div class="slider-value">{{fov_label}}</div></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@camera.fov_kick}}</div>
+      <button id="sld_fov_kick" class="slider" data-nav="1" data-slider="1" data-action="camera.slide" data-arg="fov_kick"><div class="face"><div class="slider-track"><div class="slider-fill" data-style-width="fov_kick_width"></div></div><div class="slider-value">{{fov_kick_label}}</div></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@camera.vignette}}</div>
+      <button id="sld_vignette" class="slider" data-nav="1" data-slider="1" data-action="camera.slide" data-arg="vignette"><div class="face"><div class="slider-track"><div class="slider-fill" data-style-width="vignette_width"></div></div><div class="slider-value">{{vignette_label}}</div></div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@camera.horizon_lock}}</div>
+      <button id="btn_horizon_lock" data-nav="1" data-action="camera.toggle_horizon_lock"><div class="face">{{horizon_lock_label}}</div></button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@camera.reticle}}</div>
+      <button id="btn_reticle" data-nav="1" data-action="camera.toggle_reticle"><div class="face">{{reticle_label}}</div></button>
+    </div>
+    </div>
+    <div class="settings-side">
+      <div>
+        <div id="camera_tip" class="status-line">{{@camera.tip}}</div>
+        <div id="camera_apply_hint" class="hint">{{@camera.apply_hint}}</div>
+      </div>
+      <div class="menu-list">
+        <button id="btn_camera_reset" data-nav="1" data-action="camera.reset"><div class="face">{{@camera.reset}}</div></button>
+        <button id="btn_camera_back" data-nav="1" data-action="flow.back"><div class="face">{{@camera.back}}</div></button>
       </div>
     </div>
     </div>

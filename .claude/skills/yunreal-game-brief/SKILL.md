@@ -21,7 +21,7 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
    4. 분위기(시간대·날씨·빛) — 기본: 실내 중립 조명 / 실외 오후 맑음
    5. 색 팔레트 단어 2~3개(steel·rust·teal·sand·moss·stone·wood·ivory·crimson·amber·navy·concrete·brass, 한국어 가능) — 기본: 장소별
    6. 첫 슬라이스 크기(구역 2~4개) — 기본 3
-   7. 그림체와 시점: photoreal(실사) / cel_shading(만화) / retro_3d(옛 콘솔) / pixel_art(도트) / sketch(연필) / watercolor(수채화) / 1bit(흑백 2색) / wireframe(선), 필요하면 "쿼터뷰(isometric)" — 기본: photoreal, 원근 시점. 답은 브리프에 적고, 슬라이스가 생긴 뒤 `render.set_style_preset`·`camera.set_projection`으로 적용해 `scene.save`한다
+   7. 그림체와 시점: photoreal(실사) / cel_shading(만화) / retro_3d(옛 콘솔) / pixel_art(도트) / sketch(연필) / watercolor(수채화) / 1bit(흑백 2색) / wireframe(선), 필요하면 "쿼터뷰(isometric)" — 기본: photoreal, 원근 시점. 답은 브리프에 적고, 슬라이스가 생긴 뒤 `render.set_style_preset`·`camera.set_projection`으로 적용해 `scene.save`한다. 카메라가 답에 드러나면(1인칭·어깨너머·횡스크롤·레일) 브리프 `Camera` 줄에 적는다
 2. **1페이지 브리프 작성**: [`game-brief.template.md`](game-brief.template.md)를 복사해 채운다. 규칙:
    - `## In your words`에는 사용자의 말과 답을 **그대로** 옮긴다(요약·수정 금지). 이후 변경은 이 절과 대조한다.
    - 사용자가 주지 않은 값은 채우되 끝에 `*(guessed)*`, "알아서 해"에 대한 답은 `*(provisional)*`를 붙인다. 표시 없는 값 = 사용자가 말한 값.
@@ -35,6 +35,15 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
    - `--seed-defect`는 목표 물체 콜라이더 제거 + 마지막 시야선 가림 상자를 넣어 루프가 이 슬라이스에서 실제로 고치는지 따로 보인다(저장하지 않음).
    - 결과: `<out>/report.json`(단계별 초, 처음·최종 점수, 실패 항목, 보정, 걷기 거리).
 4. **보고**: 점수(처음 → 최종), 걸린 시간, 캡처 2장, 추정한 값 목록을 보여 주고 "브리프에서 바꿀 것"을 하나만 묻는다. 답을 `In your words` 아래 `After play:` 줄로 붙이고, Build hints를 고쳐 3단계를 다시 돈다.
+
+## 카메라 결정(브리프의 `Camera` 줄)
+
+묻지 않고 추정해 `*(guessed)*`로 적되, 아래 네 가지를 한 줄에 담는다. 문법의 근거와 수치는 `yunreal-scene`의 "카메라 연출".
+
+- **구도**: 1인칭 / 어깨너머(`follow`) / 횡스크롤(`side` + 데드존) / 레일(`dolly`). 주인공은 3분할 선에, 진행 방향 리드룸은 등 뒤의 약 2배, 헤드룸은 5~10%.
+- **렌즈**: 탐험 24~35 mm, 대화 50~85 mm. 한 구역에서 렌즈를 바꾸면 이유를 적는다.
+- **대화 축**: 인물을 배치할 때 두 사람을 잇는 선의 어느 쪽에서 찍을지 정한다(180도 법칙). 문·창·목표물은 카메라 쪽 반대편에 둔다. 대사가 있으면 숏 전환은 J컷·L컷을 기본으로 한다.
+- **흔들림 상한**: 타격 trauma 0.2(가벼움)~0.6(큼). 멀미 방지 설정(흔들림 0%, 수평선 고정, 중앙 점)에서도 정보가 빠지지 않아야 한다. 흔들림만으로 알리는 사건이 있으면 소리나 화면 표시를 함께 둔다.
 
 ## 범위와 한계
 

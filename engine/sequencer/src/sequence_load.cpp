@@ -34,6 +34,7 @@ struct SequenceJson {
     bool skippable = true;
     bool block_input = true;
     f32 blend_out_s = 0.6f;
+    std::string blend_out = "smooth";
     std::vector<CameraShot> camera;
     std::vector<AnimationClip> animation;
     std::vector<TransformTrack> transforms;
@@ -100,6 +101,7 @@ std::vector<Issue> validate(const Sequence& s) {
     }
     const f32 dur = s.duration_s;
     c.range(s.blend_out_s, 0.0f, 10.0f, "blend_out_s");
+    c.one_of(s.blend_out, {"smooth", "inertialize"}, "blend_out");
     for (usize i = 0; i < s.camera.size(); ++i) {
         const CameraShot& shot = s.camera[i];
         const std::string p = std::format("camera[{}]", i);
@@ -107,6 +109,18 @@ std::vector<Issue> validate(const Sequence& s) {
         c.range(shot.blend_in_s, 0.0f, std::max(shot.end_s - shot.start_s, 0.0f), p + ".blend_in_s");
         c.one_of(shot.path, {"linear", "spline"}, p + ".path");
         c.vec(shot.look_offset, p + ".look_offset");
+        c.one_of(shot.move, {"", "locked", "handheld", "steadicam", "crane"}, p + ".move");
+        c.range(shot.move_strength, 0.0f, 4.0f, p + ".move_strength");
+        c.expect(std::isfinite(shot.shutter_angle_deg) && shot.shutter_angle_deg <= 360.0f, p + ".shutter_angle_deg", "must be at most 360");
+        const auto all_or_none = [&](f32 CameraKey::*field, f32 lo, f32 hi, const char* name) {
+            const auto used = std::ranges::count_if(shot.keys, [&](const CameraKey& k) { return k.*field != 0.0f; });
+            if (used == 0) return;
+            c.expect(used == std::ssize(shot.keys), p + ".keys", std::string(name) + " must be on every key of the shot or on none");
+            for (usize k = 0; k < shot.keys.size(); ++k) c.range(shot.keys[k].*field, lo, hi, std::format("{}.keys[{}].{}", p, k, name));
+        };
+        all_or_none(&CameraKey::focal_mm, 8.0f, 800.0f, "focal_mm");
+        all_or_none(&CameraKey::f_stop, 0.7f, 64.0f, "f_stop");
+        all_or_none(&CameraKey::focus_m, 0.05f, 1.0e4f, "focus_m");
         c.key_times(shot.keys, std::max(shot.end_s - shot.start_s, 0.0f) + 1.0e-3f, p + ".keys");
         for (usize k = 0; k < shot.keys.size(); ++k) {
             const std::string kp = std::format("{}.keys[{}]", p, k);
@@ -114,6 +128,7 @@ std::vector<Issue> validate(const Sequence& s) {
             c.range(shot.keys[k].yaw_deg, -3600.0f, 3600.0f, kp + ".yaw_deg");
             c.range(shot.keys[k].pitch_deg, -90.0f, 90.0f, kp + ".pitch_deg");
             c.range(shot.keys[k].fov_deg, 5.0f, 150.0f, kp + ".fov_deg");
+            c.range(shot.keys[k].roll_deg, -180.0f, 180.0f, kp + ".roll_deg");
             c.ease(shot.keys[k].ease, kp + ".ease");
         }
         for (usize j = 0; j < i; ++j) {
@@ -207,7 +222,8 @@ Result<Sequence> parse_sequence(std::string_view json) {
         return make_error(ErrorCode::ParseError, "sequence JSON parse failed", glz::format_error(ec, text));
     }
     Sequence s{.version = j.version, .name = std::move(j.name), .duration_s = j.duration_s, .skippable = j.skippable,
-               .block_input = j.block_input, .blend_out_s = j.blend_out_s, .camera = std::move(j.camera),
+               .block_input = j.block_input, .blend_out_s = j.blend_out_s,
+               .blend_out = std::move(j.blend_out), .camera = std::move(j.camera),
                .animation = std::move(j.animation), .transforms = std::move(j.transforms),
                .dialogue = std::move(j.dialogue), .audio = std::move(j.audio), .lights = std::move(j.lights),
                .events = {}};

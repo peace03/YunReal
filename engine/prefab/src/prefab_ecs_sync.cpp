@@ -70,6 +70,7 @@ void apply_scene_components(flecs::entity e, const ecs::SceneComponents& sc) {
     if (sc.narrative_clue) e.set<ecs::NarrativeClue>(*sc.narrative_clue);
     if (sc.camera_director) e.set<ecs::CameraDirector>(*sc.camera_director);
     if (sc.camera_shot) e.set<ecs::CameraShot>(*sc.camera_shot);
+    if (sc.camera_rig) e.set<ecs::CameraRig>(*sc.camera_rig);
     if (sc.greybox_telemetry) e.set<ecs::GreyboxTelemetry>(*sc.greybox_telemetry);
     if (sc.trigger_volume) e.set<ecs::TriggerVolume>(*sc.trigger_volume);
     if (sc.trigger_actor) e.set<ecs::TriggerActor>(*sc.trigger_actor);
@@ -134,6 +135,7 @@ void apply_scene_components(flecs::entity e, const ecs::SceneComponents& sc) {
     if (const auto* c = e.try_get<ecs::NarrativeClue>()) sc.narrative_clue = *c;
     if (const auto* c = e.try_get<ecs::CameraDirector>()) sc.camera_director = *c;
     if (const auto* c = e.try_get<ecs::CameraShot>()) sc.camera_shot = *c;
+    if (const auto* c = e.try_get<ecs::CameraRig>()) sc.camera_rig = *c;
     if (const auto* c = e.try_get<ecs::GreyboxTelemetry>()) sc.greybox_telemetry = *c;
     if (const auto* c = e.try_get<ecs::TriggerVolume>()) sc.trigger_volume = *c;
     if (const auto* c = e.try_get<ecs::TriggerActor>()) sc.trigger_actor = *c;

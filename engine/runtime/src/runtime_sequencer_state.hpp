@@ -94,6 +94,9 @@ struct EngineRuntime::Impl::SequencerRuntime {
     sequencer::CameraPose pose;             ///< last cutscene camera
     f32 blend_out_s = 0.0f;                 ///< > 0: back to the gameplay camera
     f32 blend_out_t = 0.0f;
+    camera::Inertializer inertia;           ///< blend_out = "inertialize"
+    f64 camera_clock = 0.0;                 ///< played time, clock of the histories
+    camera::PoseHistory shown, live_history;
     u64 frame_shot = 0;                     ///< camera of the last rendered frame (0 = gameplay)
     f64 frame_t = 0.0;
     u32 suspended = 0;

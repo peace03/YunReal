@@ -233,6 +233,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             mat.emissive_factor = c.emissive;
             if (!c.material.empty()) detail::apply_material_file(active_scene_dir, c.material, mat);
             const auto model_arr = to_arr(m);
+            const usize first_garment = draws.size();
             if (inst.garments) {
                 cr.emit_garments(inst, active_scene_dir, model_arr, inst.has_prev ? inst.prev_model : model_arr, c.ray_traced, draws, rt);
             }
@@ -253,10 +254,14 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 d.deform.shadow_range = lod;
             }
             // Phase I-4: bounds of a standing person; other proportions only shift the sweep's ends.
-            const SurfaceFxDraw fx = !e.has<ecs::SurfaceFx>()
+            const auto* fade = e.try_get<ecs::CameraFade>(); // Phase K: too close to the camera
+            const SurfaceFxDraw fx = !e.has<ecs::SurfaceFx>() && fade == nullptr
                                          ? SurfaceFxDraw{}
                                          : surface_fx_for(e, m, {-0.55f, 0.0f, -0.4f, 0.55f, 1.9f, 0.4f}, view.camera, fx_wait);
             d.material.fx = fx.surface;
+            if (fade != nullptr) {
+                for (usize i = first_garment; i < draws.size(); ++i) draws[i].material.fx = fx.surface;
+            }
             for (const auto& extra : {fx.cloak, fx.see_through}) {
                 if (!extra) continue;
                 render::PbrDrawItem overlay = d;
@@ -270,7 +275,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 cr.emit_skin(inst, d, m, [this](const std::filesystem::path& p, bool srgb) { return get_or_upload_texture(p, srgb); }, draws);
             }
             if (!fx.hidden) draws.push_back(std::move(d));
-            if (inst.hair && !fx.hidden) cr.emit_hair(inst, m, draws);
+            if (inst.hair && !fx.hidden && (fade == nullptr || fade->amount < 0.5f)) cr.emit_hair(inst, m, draws);
             inst.prev_model = model_arr;
             inst.has_prev = true;
             if (rt && c.ray_traced && cr.rt_mode != "off" && !fx.hidden) {

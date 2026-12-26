@@ -262,6 +262,23 @@ int yr_get_style_preset(lua_State* L) { return call_tool(L, "render.get_style_pr
 /// yr.render.set_projection("isometric", {target = "Hero", ortho_height_m = 10}?)
 int yr_set_projection(lua_State* L) { return call_named(L, "camera.set_projection", "mode"); }
 
+/// fn(options?) as a tool call with the table as its parameters.
+int call_options(lua_State* L, std::string_view tool) {
+    std::string params = "{}";
+    if (!lua_isnoneornil(L, 1)) {
+        glz::generic json;
+        if (!lua_istable(L, 1) || !to_json(L, 1, json)) luaL_error(L, "options must be a table of plain data");
+        if (!json.is_object()) json = glz::generic::object_t{}; // an empty table
+        if (glz::write_json(json, params)) luaL_error(L, "options must be a table of plain data");
+    }
+    return call_tool(L, tool, params);
+}
+
+/// yr.camera.rig({move = "handheld", dutch_deg = 4}?), .impulse({trauma = 0.5}), .optics({focal_mm = 85}?)
+int yr_camera_rig(lua_State* L) { return call_options(L, "camera.rig"); }
+int yr_camera_impulse(lua_State* L) { return call_options(L, "camera.impulse"); }
+int yr_camera_optics(lua_State* L) { return call_options(L, "camera.optics"); }
+
 /// yr.hud(id, text?, x, y, size?, r?, g?, b?); nil text removes the line.
 int yr_hud(lua_State* L) {
     ScriptHudCommand cmd;
@@ -297,6 +314,13 @@ constexpr luaL_Reg kYrRender[] = {
     {"set_style_preset", yr_set_style_preset},
     {"get_style_preset", yr_get_style_preset},
     {"set_projection", yr_set_projection},
+    {nullptr, nullptr},
+};
+
+constexpr luaL_Reg kYrCamera[] = {
+    {"rig", yr_camera_rig},
+    {"impulse", yr_camera_impulse},
+    {"optics", yr_camera_optics},
     {nullptr, nullptr},
 };
 
@@ -351,6 +375,13 @@ Result<std::unique_ptr<LuauSystem>> LuauSystem::create(const LuauDesc& desc, Lua
     }
     lua_setreadonly(L, -1, 1);
     lua_setfield(L, -2, "render");
+    lua_newtable(L); // yr.camera
+    for (const luaL_Reg* r = kYrCamera; r->name != nullptr; ++r) {
+        lua_pushcfunction(L, r->func, r->name);
+        lua_setfield(L, -2, r->name);
+    }
+    lua_setreadonly(L, -1, 1);
+    lua_setfield(L, -2, "camera");
     lua_setreadonly(L, -1, 1);
     s.yr_ref = lua_ref(L, -1);
     lua_pop(L, 1);

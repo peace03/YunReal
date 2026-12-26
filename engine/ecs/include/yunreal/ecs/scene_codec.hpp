@@ -81,6 +81,7 @@ struct SceneComponents {
     std::optional<NarrativeClue> narrative_clue;
     std::optional<CameraDirector> camera_director;
     std::optional<CameraShot> camera_shot;
+    std::optional<CameraRig> camera_rig; // Phase K
     std::optional<GreyboxTelemetry> greybox_telemetry;
     std::optional<TriggerVolume> trigger_volume; // item 239
     std::optional<TriggerActor> trigger_actor;
@@ -205,6 +206,7 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "NarrativeClue", &T::narrative_clue,
         "CameraDirector", &T::camera_director,
         "CameraShot", &T::camera_shot,
+        "CameraRig", &T::camera_rig,
         "GreyboxTelemetry", &T::greybox_telemetry,
         "TriggerVolume", &T::trigger_volume,
         "TriggerActor", &T::trigger_actor);

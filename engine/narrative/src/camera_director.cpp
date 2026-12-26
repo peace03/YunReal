@@ -43,12 +43,25 @@ Vec3 pivot_of(const DirectorConfig& c, const DirectorInputs& in) noexcept {
     return in.target_feet + Vec3(0.0f, c.pivot_height, 0.0f);
 }
 
-bool character_shot(ShotKind k) noexcept { return k != ShotKind::Cutscene; }
+/// Shots on the spring arm. A cutscene and an authored explore rail stand where they are told to.
+bool on_arm(ShotKind k, const DirectorInputs& in) noexcept {
+    return k != ShotKind::Cutscene && !(k == ShotKind::Explore && in.explore_pose);
+}
+
+camera::Pose to_pose(const CameraPose& p) noexcept {
+    return {.position = p.position, .yaw_deg = p.yaw_deg, .pitch_deg = p.pitch_deg, .roll_deg = 0.0f, .fov_deg = p.fov_deg};
+}
+
+CameraPose from_pose(const camera::Pose& p) noexcept {
+    return {.position = p.position, .yaw_deg = p.yaw_deg, .pitch_deg = p.pitch_deg, .fov_deg = p.fov_deg};
+}
+
+constexpr f64 kHistoryGapS = 1.0 / 61.0; ///< one step of the 60 Hz world
 
 // Look-at keeps the shot direction while the spring arm shortens (the pivot stays framed).
 CameraPose constrain(DirectorState& st, const DirectorConfig& c, const CollisionQuery& q, const DirectorInputs& in,
                      ShotKind kind, CameraPose pose, bool snap) {
-    if (character_shot(kind)) {
+    if (on_arm(kind, in)) {
         pose.position = solve_spring_arm(st, c, q, pivot_of(c, in), pose.position, in.dt, snap);
     }
     return pose;
@@ -57,7 +70,7 @@ CameraPose constrain(DirectorState& st, const DirectorConfig& c, const Collision
 void finish_frame(DirectorState& st, const DirectorConfig& c, const DirectorInputs& in, const CollisionQuery& q,
                   ShotKind kind, const CameraPose& out) {
     if (q.overlap && q.overlap(out.position, c.near_radius)) ++st.stats.penetration_frames;
-    if (character_shot(kind) && q.cast) {
+    if (on_arm(kind, in) && q.cast) {
         const Vec3 pivot = pivot_of(c, in);
         const Vec3 d = pivot - out.position;
         const f32 len = glm::length(d);
@@ -181,6 +194,7 @@ CameraPose shot_pose(const DirectorState& st, const DirectorConfig& c, const Dir
         }
         [[fallthrough]];
     case ShotKind::Explore: {
+        if (r.kind == ShotKind::Explore && in.explore_pose) return *in.explore_pose;
         const f32 pitch_deg = c.explore_pitch_deg + st.pitch_offset;
         const f32 p = pitch_deg / kDeg;
         const Vec3 d = fwd * std::cos(p) + kUp * std::sin(p);
@@ -313,7 +327,8 @@ CameraPose director_update(DirectorState& st, const DirectorConfig& c, const Dir
         st.active_id = top.id;
         st.blend_len = 0.0f;
     } else {
-        if (top.id != st.active_id) {
+        const bool rail = in.explore_pose.has_value();
+        if (top.id != st.active_id || (top.kind == ShotKind::Explore && rail != st.explore_override)) {
             st.active_id = top.id;
             st.blend_from = st.current;
             st.blend_t = 0.0f;
@@ -326,6 +341,16 @@ CameraPose director_update(DirectorState& st, const DirectorConfig& c, const Dir
                 st.blend_len = 0.0f; // blocked path: cut instead of sweeping through geometry
                 st.cut_this_frame = true;
             }
+            st.inertia.cancel();
+            if (c.inertialize && !st.cut_this_frame) {
+                camera::PoseHistory to; // where the new shot was in the last frames
+                for (u32 i = st.inputs.size(); i-- > 0;) {
+                    DirectorInputs then = st.inputs[i];
+                    if (then.explore_pose.has_value() != rail) then.explore_pose = in.explore_pose; // framing just changed
+                    to.push(st.inputs.time(i), to_pose(shot_pose(st, c, then, top)));
+                }
+                st.inertia.start(st.shown, to, st.blend_len, kHistoryGapS);
+            }
         }
         const CameraPose ideal = shot_pose(st, c, in, top);
         const f32 w = st.blend_len > 0.0f ? smooth(st.blend_t / st.blend_len) : 1.0f;
@@ -333,10 +358,22 @@ CameraPose director_update(DirectorState& st, const DirectorConfig& c, const Dir
         // shot may have had another arm, or none for a cutscene): no jump toward the old length.
         const bool reseed = st.cut_this_frame || st.blend_t == 0.0f;
         st.blend_t += std::max(in.dt, 0.0f);
-        out = constrain(st, c, q, in, top.kind, w >= 1.0f ? ideal : blend_pose(st.blend_from, ideal, w), reseed);
+        st.inertia.advance(in.dt);
+        if (c.inertialize && (st.inertia.active() || w < 1.0f)) {
+            // The arm follows without its speed limit: the offset already moves smoothly.
+            out = constrain(st, c, q, in, top.kind, from_pose(st.inertia.apply(to_pose(ideal))), true);
+        } else {
+            out = constrain(st, c, q, in, top.kind, w >= 1.0f ? ideal : blend_pose(st.blend_from, ideal, w), reseed);
+        }
     }
     finish_frame(st, c, in, q, top.kind, out);
     st.initialized = true;
+    st.explore_override = in.explore_pose.has_value();
+    if (c.inertialize) {
+        st.clock += std::max(in.dt, 0.0f);
+        st.shown.push(st.clock, to_pose(out));
+        st.inputs.push(st.clock, in);
+    }
     const f64 ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
     st.stats.cpu_ms_last = ms;
     st.stats.cpu_ms_max = std::max(st.stats.cpu_ms_max, ms);

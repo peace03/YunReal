@@ -283,6 +283,9 @@ void collect_targets(const std::string& doc_id, Rml::Element* doc, UiOverflowRep
     }
 }
 
+/// `data-slider`: Left / Right step it ("<data-arg>:-1" / ":+1"), press and drag set it ("<data-arg>:=<0-1>").
+[[nodiscard]] bool is_slider(const Rml::Element* el) { return el != nullptr && el->HasAttribute("data-slider"); }
+
 class ActionClickListener final : public Rml::EventListener {
 public:
     std::function<void(std::string_view, std::string_view)> on_trigger;
@@ -294,7 +297,15 @@ public:
         if (!target) return;
         std::string action = target->GetAttribute<Rml::String>("data-action", "");
         if (action.empty()) action = target->GetId();
-        const std::string arg = target->GetAttribute<Rml::String>("data-arg", "");
+        std::string arg = target->GetAttribute<Rml::String>("data-arg", "");
+        if (is_slider(target)) { // Phase K: press or drag puts the value under the pointer
+            Rml::Element* track = target->QuerySelector(".slider-track");
+            if (track == nullptr) return;
+            const f32 x = event.GetParameter<float>("mouse_x", 0.0f);
+            const f32 left = track->GetAbsoluteOffset(Rml::BoxArea::Content).x;
+            const f32 width = (std::max)(track->GetBox().GetSize(Rml::BoxArea::Content).x, 1.0f);
+            arg += ":=" + std::to_string(std::clamp((x - left) / width, 0.0f, 1.0f));
+        }
         if (!action.empty()) {
             on_trigger(action, arg);
         }
@@ -666,6 +677,12 @@ public:
             return true;
         }
 
+        if (is_slider(cur) && (action == UiNavAction::Left || action == UiNavAction::Right)) {
+            const std::string arg = cur->GetAttribute<Rml::String>("data-arg", "") + (action == UiNavAction::Right ? ":+1" : ":-1");
+            if (action_cb_) action_cb_(cur->GetAttribute<Rml::String>("data-action", ""), arg);
+            return true;
+        }
+
         if (action == UiNavAction::TabNext || action == UiNavAction::PageNext) {
             const usize idx = (static_cast<usize>(cur_it - focusables.begin()) + 1u) % focusables.size();
             focusables[idx]->Focus();
@@ -771,6 +788,7 @@ public:
         if (!context_) return false;
         Rml::Element* el = context_->GetFocusElement();
         if (!el) return false;
+        if (is_slider(el)) return true; // nothing to confirm: Left / Right already changed it
         el->Click();
         context_->Update();
         return true;
@@ -894,7 +912,10 @@ private:
 
     void attach_listeners(Rml::Element* el) {
         if (!el || !click_listener_) return;
-        if (el->GetTagName() == "button" || el->HasAttribute("data-action")) {
+        if (is_slider(el)) {
+            el->AddEventListener(Rml::EventId::Mousedown, click_listener_.get());
+            el->AddEventListener(Rml::EventId::Drag, click_listener_.get());
+        } else if (el->GetTagName() == "button" || el->HasAttribute("data-action")) {
             el->AddEventListener(Rml::EventId::Click, click_listener_.get());
         }
         const int n = el->GetNumChildren();
@@ -903,7 +924,10 @@ private:
 
     void detach_listeners(Rml::Element* el) {
         if (!el || !click_listener_) return;
-        if (el->GetTagName() == "button" || el->HasAttribute("data-action")) {
+        if (is_slider(el)) {
+            el->RemoveEventListener(Rml::EventId::Mousedown, click_listener_.get());
+            el->RemoveEventListener(Rml::EventId::Drag, click_listener_.get());
+        } else if (el->GetTagName() == "button" || el->HasAttribute("data-action")) {
             el->RemoveEventListener(Rml::EventId::Click, click_listener_.get());
         }
         const int n = el->GetNumChildren();

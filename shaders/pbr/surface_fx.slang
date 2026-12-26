@@ -10,7 +10,7 @@
 [[vk::binding(23, 0)]]
 cbuffer SurfaceFxConstants {
     float4x4 fx_object_from_world; // entity space in metres (no scale)
-    float4 fx_mask;       // x threshold t, y glowing band, z kind (0 noise 1 fluid 2 sweep 3 radial 4 cutaway), w space (0 uv 1 object 2 world)
+    float4 fx_mask;       // x threshold t, y glowing band, z kind (0 noise 1 fluid 2 sweep 3 radial 4 cutaway 5 screen dither, G-Buffer only), w space (0 uv 1 object 2 world)
     float4 fx_noise;      // x 1 / feature size, y noise share of shaped masks, z invert, w seed
     float4 fx_axis;       // xyz sweep direction / radial origin / cutaway target (world), w lowest value / cutaway radius
     float4 fx_eye;        // xyz camera position (cutaway), w 1 / value range
@@ -55,6 +55,9 @@ float2 fx_fluid_at(SamplerState samp, float2 uv, float3 world_pos, float3 world_
 
 // Mask value of a point: gone where it is below fx_mask.x. 0..1 (cutaway: 0 at the axis, 1 at its rim).
 float fx_mask_value(float2 uv, float3 world_pos, float2 fluid) {
+    if (fx_mask.z > 4.5f) {
+        return 1e3f;
+    }
     float3 p = fx_mask.w < 0.5f ? float3(uv, 0.0f) : fx_position(world_pos, fx_mask.w);
     float noise = saturate((pn_fbm2(p * fx_noise.x, uint(fx_noise.w)) - 0.2f) / 0.6f);
     float kind = fx_mask.z;

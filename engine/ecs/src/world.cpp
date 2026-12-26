@@ -200,6 +200,8 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<CameraShot>("yr.CameraShot")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<CameraRig>("yr.CameraRig")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<GreyboxTelemetry>("yr.GreyboxTelemetry")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<TriggerVolume>("yr.TriggerVolume")
@@ -311,6 +313,7 @@ void World::register_core_components() {
     world_.component<CharacterState>("yr.CharacterState");
     world_.component<Highlight>("yr.Highlight");
     world_.component<CameraOffset>("yr.CameraOffset");
+    world_.component<CameraFade>("yr.CameraFade");
 
     world_.component<ParticleEmitter>("yr.ParticleEmitter")
         .member<float>("rate_per_sec")
@@ -420,6 +423,7 @@ template Result<std::string> World::json_schema_for<NarrativeDirector>();
 template Result<std::string> World::json_schema_for<NarrativeClue>();
 template Result<std::string> World::json_schema_for<CameraDirector>();
 template Result<std::string> World::json_schema_for<CameraShot>();
+template Result<std::string> World::json_schema_for<CameraRig>();
 template Result<std::string> World::json_schema_for<GreyboxTelemetry>();
 template Result<std::string> World::json_schema_for<TriggerVolume>();
 template Result<std::string> World::json_schema_for<TriggerActor>();

@@ -15,6 +15,9 @@ add_library(yr_runtime STATIC
     src/runtime_forensics_mcp.cpp
     src/runtime_narrative.cpp
     src/runtime_narrative_camera.cpp
+    src/runtime_camera_framing.cpp
+    src/runtime_camera_rig.cpp
+    src/runtime_camera_rig_mcp.cpp
     src/runtime_narrative_mcp.cpp
     src/runtime_camera_mcp.cpp
     src/runtime_character_soft.cpp
@@ -93,6 +96,7 @@ target_link_libraries(yr_runtime
         yr::vfs
         yr::render
         yr::forensics
+        yr::camera
         yr::narrative
         yr::sequencer
         yr::voxel

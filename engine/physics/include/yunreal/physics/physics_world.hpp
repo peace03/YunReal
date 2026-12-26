@@ -97,6 +97,8 @@ struct QueryFilter {
     u32 layer_mask = 0xFFFFFFFFu;
     bool include_triggers = false;
     u64 ignore_user_data = 0; // 0 = exclude nothing (typically the calling entity id)
+    /// Bodies whose second largest extent is below this (poles, stalks, wires) are ignored; 0 = none.
+    f32 ignore_thin_m = 0.0f;
 };
 
 struct OverlapHit {

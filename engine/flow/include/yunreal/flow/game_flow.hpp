@@ -4,6 +4,7 @@
 // Screens: Title -> Save/Load (delta slots) -> Loading -> Gameplay -> Pause -> Settings -> Ending.
 // OnFocusLost and OnPop restore input context and audio snapshot in one atomic transaction.
 
+#include "yunreal/camera/post_offset.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 #include "yunreal/flow/audio_snapshot.hpp"
@@ -30,6 +31,7 @@ enum class ScreenId : u8 {
     Pause,
     Settings,
     Ending,
+    CameraComfort, ///< opened from Settings, edits the same draft
     Custom,
 };
 
@@ -61,6 +63,7 @@ struct FlowSettings {
     f32 mouse_sensitivity = 1.0f;   ///< input.mouse_sensitivity
     f32 gamepad_sensitivity = 1.0f; ///< input.gamepad_sensitivity
     bool invert_y = false;          ///< input.invert_y
+    camera::Comfort comfort;        ///< camera.shake_strength ... (Phase K)
 
     [[nodiscard]] bool operator==(const FlowSettings&) const = default;
 };
@@ -177,7 +180,7 @@ public:
     GameFlowStack(const GameFlowStack&) = delete;
     GameFlowStack& operator=(const GameFlowStack&) = delete;
 
-    /// Loads all 7 frontend screen documents into IUIBackend, initializes settings/slots,
+    /// Loads all 8 frontend screen documents into IUIBackend, initializes settings/slots,
     /// and pushes the initial screen (default: Title).
     [[nodiscard]] Result<void> initialize(ScreenId initial_screen = ScreenId::Title);
     void shutdown();

@@ -432,7 +432,7 @@ bool is_valid_setting(std::string_view key, std::string_view json) {
     if (key == "audio.master_volume") return number_in(0.0, 1.0, false);
     if (key == "video.width" || key == "video.height") return number_in(16.0, 16384.0, true);
     if (key == "input.invert_y" || key == "video.vsync" || key == "accessibility.motion_blur" ||
-        key == "subtitle.enabled") {
+        key == "subtitle.enabled" || key == "camera.horizon_lock" || key == "camera.reticle") {
         return boolean();
     }
     if (key == "video.preset") return parse_json<std::string>(json).has_value();
@@ -441,9 +441,12 @@ bool is_valid_setting(std::string_view key, std::string_view json) {
     if (key == "ui.scale") return number_in(0.5, 2.0, false);
     if (key == "accessibility.color_filter") return one_of({"off", "protanopia", "deuteranopia", "tritanopia"});
     if (key == "accessibility.color_filter_mode") return one_of({"simulate", "correct"});
-    if (key == "accessibility.color_filter_strength" || key == "subtitle.background_opacity") {
+    if (key == "accessibility.color_filter_strength" || key == "subtitle.background_opacity" ||
+        key == "camera.shake_strength" || key == "camera.head_bob_strength" || key == "camera.speed_vignette") {
         return number_in(0.0, 1.0, false);
     }
+    if (key == "camera.fov") return number_in(0.0, 0.0, true) || number_in(40.0, 110.0, false);
+    if (key == "camera.fov_kick_cap") return number_in(0.0, 30.0, false);
     if (key == "subtitle.size") return number_in(12.0, 96.0, false);
     if (key == "input.toggle_actions") {
         const auto v = parse_json<std::vector<std::string>>(json);

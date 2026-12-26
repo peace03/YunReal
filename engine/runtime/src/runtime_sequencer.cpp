@@ -19,6 +19,7 @@ constexpr std::array kEventTools{"scene.patch",      "character.drive",  "narrat
                                  "forensics.scan",   "forensics.break",  "camera.director", "facial.play",
                                  "facial.set",       "weather.set",      "voxel.edit",    "ai.noise",
                                  "interact.input",   "trigger.teleport", "camera.splash",  "camera.lens",
+                                 "camera.impulse",   "camera.rig",       "camera.optics",
                                  "surface_fx.set",   "screen_fx.set",    "screen_fx.shockwave", "screen_fx.transition",
                                  "render.set_style_preset", "camera.set_projection"};
 
@@ -185,6 +186,8 @@ void EngineRuntime::Impl::end_sequence(sequencer::EndReason reason) {
     if (reason == sequencer::EndReason::Completed && rt.camera.held && rt.player.sequence().blend_out_s > 0.0f) {
         rt.blend_out_s = rt.player.sequence().blend_out_s;
         rt.blend_out_t = 0.0f;
+        rt.inertia.cancel();
+        if (rt.player.sequence().blend_out == "inertialize") rt.inertia.start(rt.shown, rt.live_history, rt.blend_out_s, 1.0 / 61.0);
     } else {
         sequence_end_blend_out();
     }
@@ -239,6 +242,7 @@ void EngineRuntime::Impl::tick_sequencer(f32 dt) {
         SequencerRuntime& rt = *sequencer_rt;
         std::erase_if(rt.running, [](const SequencerRuntime::Running& r) { return r.run->done; });
         for (const SequencerRuntime::Running& r : rt.running) r.run->clock += sequencer::step_seconds(dt);
+        rt.camera_clock += dt;
         if (rt.installed) {
             poll_sequence_file(dt);
             const sequencer::Step step = rt.player.tick(sequencer::step_seconds(dt));

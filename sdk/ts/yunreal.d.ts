@@ -831,6 +831,29 @@ export interface CameraDirector {
     probe_radius?: number;
     blend_s?: number;
     collide?: boolean;
+    /** blend (cross-fade) | inertialize (keeps the camera's velocity and acceleration) */
+    transition?: string;
+    /** Explore framing: follow | side (fixed direction) | dolly (on dolly_points) */
+    framing?: string;
+    framing_fov_deg?: number;
+    side_yaw_deg?: number;
+    side_distance_m?: number;
+    dolly_points?: [number, number, number][];
+    dolly_closed?: boolean;
+    dolly_damping?: number;
+    /** half size, share of the half image: ignored motion */
+    dead_zone?: [number, number];
+    /** the target never leaves it; [0, 0] = zones off */
+    soft_zone?: [number, number];
+    zone_damping?: number;
+    lookahead_s?: number;
+    lookahead_max_m?: number;
+    /** poles and stalks thinner than this do not push the arm */
+    ignore_thin_m?: number;
+    collide_mask?: number;
+    /** the target dithers out closer than this; 0 = off */
+    fade_start_m?: number;
+    fade_end_m?: number;
 }
 /** Item 208 authored cutscene shot. */
 export interface CameraShot {
@@ -838,6 +861,44 @@ export interface CameraShot {
     priority?: number;
     fov_deg?: number;
     look_at?: string;
+}
+/** Phase K physical lens on a full-frame (36 x 24 mm) sensor. */
+export interface CameraLens {
+    enabled?: boolean;
+    /** 24 | 35 | 50 | 85 | 135 are the usual primes */
+    focal_mm?: number;
+    f_stop?: number;
+    focus_m?: number;
+    /** follow focus ("" = focus_m) */
+    focus_entity?: string;
+    focus_pull_s?: number;
+    /** 180 = film look, 0 = no motion blur */
+    shutter_angle_deg?: number;
+    depth_of_field?: boolean;
+}
+/** Phase K camera rig: carried-camera texture, shake, dynamic field of view, lens. Picture only: the Transform keeps the aim. */
+export interface CameraRig {
+    enabled?: boolean;
+    /** game (slow motion slows the shake) | real; both stop while paused */
+    clock?: string;
+    /** locked | handheld (1-3 Hz) | steadicam | crane */
+    move?: string;
+    move_strength?: number;
+    dutch_deg?: number;
+    head_bob?: number;
+    /** entity whose ground speed drives the bob and the dash ("" = the CameraDirector target) */
+    walker?: string;
+    vibration_deg?: number;
+    vibration_hz?: number;
+    dash_fov_deg?: number;
+    dash_speed_mps?: number;
+    aim?: boolean;
+    aim_fov_deg?: number;
+    shake_decay?: number;
+    shake_hz?: number;
+    shake_rotation_deg?: [number, number, number];
+    shake_position_m?: [number, number, number];
+    lens?: CameraLens;
 }
 /** Item 208 greybox telemetry heatmaps. */
 export interface GreyboxTelemetry {

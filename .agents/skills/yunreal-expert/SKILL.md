@@ -21,7 +21,7 @@ YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지)에서 일을 시�
 | `yunreal-character-anim` | 캐릭터 리그·애니메이션 클립·모션 QA·의복 | 캐릭터, character, 애니메이션, animation, anim, 리그, rig, 스키닝, skinning, bone, 모션, motion, 걷기, walk, 의복, 치마, cloth, 발 미끄러짐, foot slide, ozz |
 | `yunreal-asset-mesh` | 외부 에셋 가져오기·메시 생성·LOD·압축·린트 | 에셋, asset, import, 가져오기, glb, gltf, 메시, mesh, lod, 폴리곤, triangle, 압축, meshlet, conditioner, 다양체, manifold, 메시 린트, 생성 메시, trellis |
 | `yunreal-world` | 지형·복셀·날씨·물·식생 배치·내비·AI·상호작용·서사 | 지형, terrain, 복셀, voxel, 동굴, 날씨, weather, 빗, rain, 안개, fog, 바람, wind, 수면, water, 바다, 식생, foliage, 나무, tree, scatter, 내비, nav, 길찾기, ai 에이전트, door, 상호작용, interact, 서사, narrative, 퀘스트 |
-| `yunreal-render-look` | 캡처·룩 프리셋·카메라 구도·골든 비교·셰이더 | 렌더, render, 캡처, capture, 스크린샷, screenshot, 룩, look, 톤, 노출, exposure, 조명, light, 그림자, shadow, 카메라, camera, 구도, framing, 골든, golden, 셰이더, shader, 리뷰 팩 |
+| `yunreal-render-look` | 캡처·룩 프리셋·카메라 구도·골든 비교·셰이더 | 렌더, render, 캡처, capture, 스크린샷, screenshot, 룩, look, 톤, 노출, exposure, 조명, light, 그림자, shadow, 카메라, camera, 구도, framing, 렌즈, lens, 골든, golden, 셰이더, shader, 리뷰 팩 |
 | `yunreal-scene` | 장면 파일·엔티티·컴포넌트 편집·저장·되돌리기 | 장면, scene, 엔티티, entity, 컴포넌트, component, 배치, place, 패치, patch, 저장, save, 로드, load, 체크포인트, checkpoint, 롤백, rollback, 프리팹, prefab, json |
 
 ## 앞단: 새 게임이면 브리프부터

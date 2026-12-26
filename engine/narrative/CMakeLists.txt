@@ -10,6 +10,7 @@ add_library(yr::narrative ALIAS yr_narrative)
 target_include_directories(yr_narrative PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(yr_narrative
     PUBLIC
+        yr::camera
         yr::core
         yr_compiler_options
     PRIVATE

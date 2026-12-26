@@ -285,16 +285,17 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
     }
 
     // Item 195 interaction reticle (screen centre).
-    if (hand_icon_ != HandIcon::None && !script_hidden_) {
+    const HandIcon icon = hand_icon_ == HandIcon::None && center_dot_ ? HandIcon::Dot : hand_icon_;
+    if (icon != HandIcon::None && !script_hidden_) {
         const ImVec2 c(0.5f * static_cast<f32>(width), 0.5f * static_cast<f32>(height));
         const ImU32 white = ui_color({1.0f, 1.0f, 1.0f, 0.85f});
         const ImU32 shade = ui_color({0.0f, 0.0f, 0.0f, 0.45f});
-        if (hand_icon_ == HandIcon::Dot) {
+        if (icon == HandIcon::Dot) {
             list->AddCircleFilled(c, 3.5f * ui, shade);
             list->AddCircleFilled(c, 2.2f * ui, white);
         } else {
             // Palm + four fingers (open) or a fist (grab).
-            const bool open = hand_icon_ == HandIcon::Open;
+            const bool open = icon == HandIcon::Open;
             const f32 r = 7.0f * ui;
             list->AddCircleFilled(ImVec2(c.x, c.y + 3.0f * ui), r + 1.5f * ui, shade);
             list->AddCircleFilled(ImVec2(c.x, c.y + 3.0f * ui), r, white);

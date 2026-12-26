@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 using namespace yr;
 using namespace yr::flow;
@@ -77,7 +78,7 @@ TEST_CASE("Frontend screens: 0 overflow, 44 px targets, 5% safe area in ko/en/ja
 
     constexpr std::array<Size, 4> kSizes{{{1280, 720}, {1920, 1080}, {2560, 1440}, {3440, 1440}}};
     constexpr std::array<const char*, 4> kLocales{"ko", "en", "ja", "de"};
-    constexpr std::array<const char*, 7> kDocs{"title", "saveload", "loading", "gameplay", "pause", "settings", "ending"};
+    constexpr std::array<const char*, 8> kDocs{"title", "saveload", "loading", "gameplay", "pause", "settings", "camera_comfort", "ending"};
     constexpr std::array<GraphicsPreset, 4> kPresets{GraphicsPreset::Low, GraphicsPreset::Medium, GraphicsPreset::High,
                                                      GraphicsPreset::Ultra};
     for (const Size size : kSizes) {
@@ -85,6 +86,7 @@ TEST_CASE("Frontend screens: 0 overflow, 44 px targets, 5% safe area in ko/en/ja
         for (const char* locale : kLocales) {
             FlowSettings s = flow.settings();
             s.locale = locale;
+            s.comfort = {.reticle = true, .speed_vignette = 1.0f}; // widest values, every bar visible
             for (const GraphicsPreset preset : kPresets) { // each preset has its own hint text
                 s.graphics_preset = preset;
                 REQUIRE(flow.apply_settings(s, false).has_value());
@@ -124,4 +126,38 @@ TEST_CASE("Layout audit reports small, crowded and unsafe targets", "[flow][ui][
     INFO(all);
     CHECK(all.find("edge") != std::string::npos); // outside the 5% safe area
     CHECK(r.layout_violations.size() >= 4u);      // safe area, two small targets, one gap
+}
+
+TEST_CASE("A slider follows press and drag, keys step it", "[flow][ui][phase_k]") {
+    auto ui = ui::create_rmlui_backend();
+    REQUIRE(ui->initialize({.width = 1280, .height = 720, .headless_no_gpu = true}).has_value());
+    std::vector<std::string> args;
+    ui->set_action_callback([&](std::string_view action, std::string_view arg) { args.push_back(std::string(action) + " " + std::string(arg)); });
+    REQUIRE(ui->load_document("s", R"(<rml><head><style>
+        body { width: 100%; height: 100%; font-family: "yr-ui"; font-size: 20px; } div { display: block; }
+        button { display: block; position: absolute; left: 100px; top: 100px; width: 400px; height: 48px; drag: drag; tab-index: auto; }
+        .slider-track { position: absolute; left: 100px; top: 20px; width: 200px; height: 8px; }
+        </style></head><body><button id="a" data-slider="1" data-action="go" data-arg="v"><div class="slider-track"/></button></body></rml>)").has_value());
+    ui->show_document("s", true);
+    ui->update(0.016f);
+    const auto last = [&] { return args.empty() ? -1.0f : std::strtof(args.back().substr(args.back().find('=') + 1).c_str(), nullptr); };
+    ui->process_mouse_move(250.0f, 124.0f); // the track covers x 200..400
+    ui->process_mouse_button(0, true);
+    REQUIRE(args.size() == 1u);
+    CHECK(args.back().starts_with("go v:="));
+    CHECK(last() == Catch::Approx(0.25f));
+    ui->process_mouse_move(260.0f, 124.0f);
+    ui->process_mouse_move(350.0f, 124.0f);
+    CHECK(last() == Catch::Approx(0.75f));
+    ui->process_mouse_move(900.0f, 400.0f); // off the slider while the button is down
+    CHECK(last() == Catch::Approx(1.0f));
+    ui->process_mouse_button(0, false);
+    const usize n = args.size();
+    ui->process_mouse_move(210.0f, 124.0f);
+    CHECK(args.size() == n);
+    REQUIRE(ui->focus_element("s", "a"));
+    (void)ui->process_nav(ui::UiNavAction::Left);
+    CHECK(args.back() == "go v:-1");
+    (void)ui->process_nav(ui::UiNavAction::Confirm);
+    CHECK(args.size() == n + 1u);
 }

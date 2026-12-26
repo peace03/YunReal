@@ -22,6 +22,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_ecs` (`Flecs` world facade, core components, Glaze C++23 reflection & JSON schema bridge)
   - `yr_coro` (항목 221: C++23 코루틴 — 게임 스레드 스케줄러, `co_await` 프레임·시간·조건·워커 비동기·`when_all`/`race`, 취소 토큰·소유자 수명으로 프레임 파괴(RAII); `yr_core`만 참조. 런타임 연결·MCP `coro.*`는 `yr_runtime`)
   - `yr_inspector` (항목 229: 실시간 서브시스템 인스펙터 — SubsystemBrowser MIT 패턴 참고, `ISubsystemAdapter` + `SubsystemInspector` 레지스트리, 타입·범위·열거형 검증, 조회 시점 스냅샷, 기본 꺼짐 시 0 비용; `yr_core`만 참조, glaze PRIVATE. 런타임 8종 서브시스템 어댑터·MCP `inspector.*`는 `yr_runtime`)
+  - `yr_camera` (Phase K: 카메라 수식 — 프레임률 독립 감쇠·임계 감쇠 스프링, 5차 다항식 이너셜라이제이션, trauma³ 펄린 셰이크·방향 킥·헤드밥·들고 찍기 질감, 36×24 mm 렌즈·심도·포커스 풀, 스플라인 돌리·룩어헤드·데드/소프트 존, 멀미 방지 설정 `Comfort`; `yr_core`만 참조. 디렉터는 `yr_narrative`, 렌더 직전 오프셋 레이어와 MCP `camera.rig`·`camera.impulse`·`camera.optics`·`camera.comfort`는 `yr_runtime`)
 - **Layer 2 — AAA Subsystems**:
   - `yr_asset` (Slang compiler + reflection, `fastgltf`, `meshoptimizer`, `libktx`, `tinyexr`)
   - `yr_render` (Declarative Render Graph `yr_rdg`, Deferred PBR, IBL, CSM/PCSS, GTAO, Sky, Volumetrics, TAA/AgX, Meshlets, RT/GI)

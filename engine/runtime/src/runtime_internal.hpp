@@ -8,6 +8,7 @@
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
 #include "yunreal/ecs/lens_droplets.hpp"
+#include "yunreal/camera/inertialization.hpp"
 #include "yunreal/ecs/render_style.hpp"
 #include "yunreal/ecs/surface_fx.hpp"
 #include "yunreal/ecs/weather.hpp"
@@ -813,6 +814,44 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> camera_look_json(std::string_view params);
     [[nodiscard]] Result<std::string> camera_telemetry_json(std::string_view params);
     void bind_narrative_hooks(ai_bridge::McpEngineHooks& hooks);
+    // Phase K camera rig (runtime_camera_rig*.cpp): render-only offsets, lens, near fade, comfort. The
+    // state object is created by the first rig, impulse, near fade or non-default comfort setting.
+    struct CameraRigRuntime;
+    struct CameraRigRuntimeDeleter {
+        void operator()(CameraRigRuntime* p) const noexcept;
+    };
+    std::unique_ptr<CameraRigRuntime, CameraRigRuntimeDeleter> camera_rig_rt;
+    struct CameraClock {
+        f32 game_dt = 0.0f;
+        f32 real_dt = 0.0f;
+        bool host = false; ///< set_camera_frame_time was called
+    } camera_clock;
+    camera::Comfort camera_comfort;
+    /// What the running cutscene asks of the lens. gameplay = share of the gameplay camera.
+    struct SequenceOptics {
+        bool any = false;
+        f32 gameplay = 1.0f;
+        f32 f_stop = 0.0f;             ///< 0 = not set
+        f32 focus_m = 10.0f;
+        f32 shutter_angle_deg = -1.0f; ///< < 0 = not set
+        f32 move_strength = 1.0f;
+        std::string focus_entity;
+        std::string move;
+    };
+    [[nodiscard]] SequenceOptics sequence_optics() const;
+    CameraRigRuntime& ensure_camera_rig();
+    [[nodiscard]] flecs::entity live_camera();
+    void add_camera_impulse(const camera::Impulse& impulse);
+    void update_camera_fade(flecs::entity camera, const ecs::Transform& tr);
+    /// Edits this frame's copies of the camera and post settings.
+    void update_camera_rig(flecs::entity entity, ecs::Transform& tr, ecs::Camera& cam, ecs::CameraOffset& offset,
+                           render::PostFxSettings& post, f32 aspect);
+    [[nodiscard]] Result<flecs::entity> rig_entity(std::string_view params, const char* tool);
+    [[nodiscard]] Result<std::string> camera_rig_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_impulse_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_optics_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_comfort_json(std::string_view params);
+    void register_camera_rig_tools(ai_bridge::IMcpToolRegistry& registry);
     // Item 239 (Phase G2-c): trigger volumes and the cutscene sequencer (runtime_triggers.cpp,
     // runtime_sequencer*.cpp). The state object is created by the first TriggerVolume step or the first
     // sequence.* / trigger.teleport call; without them no code path changes.
@@ -863,7 +902,7 @@ struct EngineRuntime::Impl {
     void apply_sequence_state();
     void release_sequence_overrides(bool finish);
     [[nodiscard]] sequencer::CameraPose sequence_gameplay_pose();
-    void write_sequence_camera(const sequencer::CameraPose& pose, f32 weight);
+    void write_sequence_camera(const sequencer::CameraPose& pose, f32 weight, const camera::Inertializer* inertia = nullptr);
     void release_sequence_camera();
     void sequence_end_blend_out();
     void apply_sequence_blend_out();

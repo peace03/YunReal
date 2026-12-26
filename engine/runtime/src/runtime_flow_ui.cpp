@@ -273,6 +273,10 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
                 });
                 return res ? Result<void>{} : std::unexpected(res.error());
             },
+            // Only a change made on the settings screen: applying a locale keeps what camera.comfort set.
+            .on_settings_applied = [this, last = camera::Comfort{}](const flow::FlowSettings& s) mutable {
+                if (s.comfort != last) camera_comfort = last = s.comfort;
+            },
         });
 
         if (auto r = rt->flow->initialize(initial); !r) return r;
@@ -302,7 +306,7 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
 
     registry.register_tool(
         {.name = "flow.push",
-         .description = "Push a frontend screen (title|saveload|loading|gameplay|pause|settings|ending).",
+         .description = "Push a frontend screen (title|saveload|loading|gameplay|pause|settings|camera_comfort|ending).",
          .input_schema_json = R"({"type":"object","properties":{"screen":{"type":"string"}},"required":["screen"]})"},
         [this, ensure_enabled, make_status](std::string_view params) -> Result<std::string> {
             auto p = parse_p<ScreenParams>(params, "flow.push");

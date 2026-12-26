@@ -10,13 +10,14 @@ namespace yr::flow {
 
 namespace {
 
-constexpr std::array<ScreenId, 7> kBuiltInScreens = {
+constexpr std::array<ScreenId, 8> kBuiltInScreens = {
     ScreenId::Title,
     ScreenId::SaveLoad,
     ScreenId::Loading,
     ScreenId::Gameplay,
     ScreenId::Pause,
     ScreenId::Settings,
+    ScreenId::CameraComfort,
     ScreenId::Ending,
 };
 
@@ -61,6 +62,34 @@ template <usize N>
 }
 constexpr std::array<f32, 8> kSensitivities = {0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
 
+/// Sliders of the camera comfort screen. `off_notch`: one more notch below `lo` that stores 0.
+struct ComfortSlider {
+    std::string_view name;
+    f32 camera::Comfort::*field;
+    f32 lo;
+    f32 hi;
+    f32 step;
+    bool off_notch = false;
+
+    [[nodiscard]] i32 notches() const noexcept { return static_cast<i32>(std::lround((hi - lo) / step)) + (off_notch ? 1 : 0); }
+    [[nodiscard]] i32 notch(f32 value) const noexcept {
+        if (off_notch && value <= 0.0f) return 0;
+        return std::clamp(static_cast<i32>(std::lround((value - lo) / step)) + (off_notch ? 1 : 0), 0, notches());
+    }
+    [[nodiscard]] f32 value(i32 notch) const noexcept {
+        const i32 n = std::clamp(notch, 0, notches());
+        if (off_notch && n == 0) return 0.0f;
+        return n == notches() ? hi : lo + step * static_cast<f32>(n - (off_notch ? 1 : 0));
+    }
+};
+constexpr std::array<ComfortSlider, 5> kComfortSliders{{
+    {"shake", &camera::Comfort::shake, 0.0f, 1.0f, 0.05f},
+    {"head_bob", &camera::Comfort::head_bob, 0.0f, 1.0f, 0.05f},
+    {"fov", &camera::Comfort::fov_deg, 50.0f, 100.0f, 5.0f, true},
+    {"fov_kick", &camera::Comfort::fov_kick_cap_deg, 0.0f, 30.0f, 2.0f},
+    {"vignette", &camera::Comfort::speed_vignette, 0.0f, 1.0f, 0.05f},
+}};
+
 } // namespace
 
 std::string_view screen_id_name(ScreenId id) noexcept {
@@ -72,6 +101,7 @@ std::string_view screen_id_name(ScreenId id) noexcept {
         case ScreenId::Pause: return "pause";
         case ScreenId::Settings: return "settings";
         case ScreenId::Ending: return "ending";
+        case ScreenId::CameraComfort: return "camera_comfort";
         case ScreenId::Custom: return "custom";
     }
     return "unknown";
@@ -84,6 +114,7 @@ ScreenId parse_screen_id(std::string_view name) noexcept {
     if (name == "gameplay") return ScreenId::Gameplay;
     if (name == "pause") return ScreenId::Pause;
     if (name == "settings") return ScreenId::Settings;
+    if (name == "camera_comfort") return ScreenId::CameraComfort;
     if (name == "ending") return ScreenId::Ending;
     return ScreenId::Custom;
 }
@@ -169,6 +200,9 @@ ScreenPolicy GameFlowStack::policy_for(ScreenId screen) {
                     .audio_snapshot = make_pause_audio_snapshot(), .pauses_simulation = true, .transparent = true};
         case ScreenId::Settings:
             return {.id = screen, .doc_id = "settings", .input_context = "ui_settings",
+                    .audio_snapshot = make_pause_audio_snapshot(), .pauses_simulation = true, .transparent = true};
+        case ScreenId::CameraComfort:
+            return {.id = screen, .doc_id = "camera_comfort", .input_context = "ui_camera",
                     .audio_snapshot = make_pause_audio_snapshot(), .pauses_simulation = true, .transparent = true};
         case ScreenId::Ending:
             return {.id = screen, .doc_id = "ending", .input_context = "ui_ending",
@@ -291,7 +325,8 @@ Result<void> GameFlowStack::push(ScreenId screen) {
 
     if (screen == ScreenId::Loading) {
         loading_progress_ = 0.0f;
-    } else if (screen == ScreenId::Settings) {
+    } else if (screen == ScreenId::Settings ||
+               (screen == ScreenId::CameraComfort && !(stack_.size() > 1u && stack_[stack_.size() - 2u].policy.id == ScreenId::Settings))) {
         draft_settings_ = settings_;
     } else if (screen == ScreenId::SaveLoad) {
         last_save_status_.clear();
@@ -556,6 +591,40 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
         sync_data_model();
         return true;
     }
+    if (action_id == "settings.camera") {
+        return top_screen() == ScreenId::Settings && static_cast<bool>(push(ScreenId::CameraComfort));
+    }
+    if (action_id == "camera.slide") { // "<name>:+1" | "<name>:-1" | "<name>:=<0-1>"
+        const usize colon = arg.find(':');
+        if (colon == std::string_view::npos) return false;
+        const auto it = std::ranges::find(kComfortSliders, arg.substr(0, colon), &ComfortSlider::name);
+        const std::string change(arg.substr(colon + 1u));
+        if (it == kComfortSliders.end() || change.size() < 2u) return false;
+        f32& value = draft_settings_.comfort.*(it->field);
+        const f32 amount = std::strtof(change.c_str() + 1, nullptr);
+        if (!std::isfinite(amount)) return false;
+        const f32 notch = change[0] == '='   ? std::clamp(amount, 0.0f, 1.0f) * static_cast<f32>(it->notches())
+                          : change[0] == '-' ? static_cast<f32>(it->notch(value)) - std::clamp(amount, 0.0f, 100.0f)
+                                             : static_cast<f32>(it->notch(value)) + std::clamp(amount, 0.0f, 100.0f);
+        value = it->value(static_cast<i32>(std::lround(notch)));
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "camera.toggle_horizon_lock") {
+        draft_settings_.comfort.horizon_lock = !draft_settings_.comfort.horizon_lock;
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "camera.toggle_reticle") {
+        draft_settings_.comfort.reticle = !draft_settings_.comfort.reticle;
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "camera.reset") {
+        draft_settings_.comfort = {};
+        sync_data_model();
+        return true;
+    }
     if (action_id == "settings.apply") {
         if (auto r = apply_settings(draft_settings_, true); !r) return false;
         return static_cast<bool>(pop());
@@ -652,6 +721,7 @@ Result<void> GameFlowStack::apply_settings(const FlowSettings& next, bool persis
     settings_.music_volume = std::clamp(settings_.music_volume, 0.0f, 1.0f);
     settings_.sfx_volume = std::clamp(settings_.sfx_volume, 0.0f, 1.0f);
     settings_.voice_volume = std::clamp(settings_.voice_volume, 0.0f, 1.0f);
+    settings_.comfort = camera::sanitize(settings_.comfort);
     draft_settings_ = settings_;
 
     audio_->set_user_volumes(settings_.master_volume, settings_.music_volume,
@@ -784,7 +854,22 @@ void GameFlowStack::sync_data_model() {
                          : "Input: " + input_->active_context() + " | Audio: " + audio_->current().name +
                                " (" + pct_str(audio_->effective_master_volume()) + ")");
 
-    const FlowSettings& s = (top_screen() == ScreenId::Settings) ? draft_settings_ : settings_;
+    ui_->bind_bool("flow", "reticle_hidden", !settings_.comfort.reticle);
+
+    const bool editing = top_screen() == ScreenId::Settings || top_screen() == ScreenId::CameraComfort;
+    const FlowSettings& s = editing ? draft_settings_ : settings_;
+    for (const ComfortSlider& d : kComfortSliders) {
+        const f32 v = s.comfort.*(d.field);
+        const std::string name(d.name);
+        const f32 share = static_cast<f32>(d.notch(v)) / static_cast<f32>(d.notches());
+        ui_->bind_string("flow", name + "_width", pct_str(share));
+        ui_->bind_string("flow", name + "_label",
+                         d.off_notch && v <= 0.0f ? ui_->translate("camera.fov_scene")
+                         : d.hi <= 1.0f           ? pct_str(v)
+                                                  : std::to_string(static_cast<i32>(std::lround(v))) + "°");
+    }
+    ui_->bind_string("flow", "horizon_lock_label", s.comfort.horizon_lock ? "ON" : "OFF");
+    ui_->bind_string("flow", "reticle_label", s.comfort.reticle ? "ON" : "OFF");
     ui_->bind_string("flow", "res_label", std::to_string(s.width) + " x " + std::to_string(s.height));
     ui_->bind_string("flow", "window_mode_label", window_mode_str(s.window_mode));
     ui_->bind_string("flow", "preset_label", std::string(graphics_preset_name(s.graphics_preset)));
@@ -890,6 +975,15 @@ void GameFlowStack::load_settings_from_store() {
     read_f32("input.mouse_sensitivity", settings_.mouse_sensitivity);
     read_f32("input.gamepad_sensitivity", settings_.gamepad_sensitivity);
     read_bool("input.invert_y", settings_.invert_y);
+    camera::Comfort& c = settings_.comfort;
+    read_f32("camera.shake_strength", c.shake);
+    read_f32("camera.head_bob_strength", c.head_bob);
+    read_bool("camera.horizon_lock", c.horizon_lock);
+    read_bool("camera.reticle", c.reticle);
+    read_f32("camera.speed_vignette", c.speed_vignette);
+    read_f32("camera.fov", c.fov_deg);
+    read_f32("camera.fov_kick_cap", c.fov_kick_cap_deg);
+    c = camera::sanitize(c);
 }
 
 void GameFlowStack::persist_settings_to_store() const {
@@ -913,6 +1007,14 @@ void GameFlowStack::persist_settings_to_store() const {
     write_json_val("input.mouse_sensitivity", settings_.mouse_sensitivity);
     write_json_val("input.gamepad_sensitivity", settings_.gamepad_sensitivity);
     write_json_val("input.invert_y", settings_.invert_y);
+    const camera::Comfort& c = settings_.comfort;
+    write_json_val("camera.shake_strength", c.shake);
+    write_json_val("camera.head_bob_strength", c.head_bob);
+    write_json_val("camera.horizon_lock", c.horizon_lock);
+    write_json_val("camera.reticle", c.reticle);
+    write_json_val("camera.speed_vignette", c.speed_vignette);
+    write_json_val("camera.fov", c.fov_deg);
+    write_json_val("camera.fov_kick_cap", c.fov_kick_cap_deg);
 }
 
 } // namespace yr::flow

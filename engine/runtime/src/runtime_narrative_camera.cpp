@@ -34,17 +34,25 @@ namespace {
 void EngineRuntime::Impl::update_camera_directors(f32 dt) {
     NarrativeRuntime& nr = *narrative;
     flecs::world& w = world.raw();
-    narrative::CollisionQuery q;
+    const auto collision_of = [this](const ecs::CameraDirector& cd) {
+        narrative::CollisionQuery q;
 #ifdef YR_RUNTIME_HAS_PHASE3
-    if (physics_initialized) {
-        q.cast = [this](const Vec3& o, const Vec3& d, f32 r, f32 max_d) -> std::optional<f32> {
-            const auto hit = r > 0.0f ? physics_world.cast_sphere(o, r, d, max_d) : physics_world.raycast(o, d, max_d);
-            if (!hit) return std::nullopt;
-            return hit->distance;
-        };
-        q.overlap = [this](const Vec3& c, f32 r) { return !physics_world.overlap_sphere(c, r).empty(); };
-    }
+        if (cd.collide && physics_initialized) {
+            const physics::QueryFilter filter{.layer_mask = cd.collide_mask, .ignore_thin_m = std::max(cd.ignore_thin_m, 0.0f)};
+            q.cast = [this, filter](const Vec3& o, const Vec3& d, f32 r, f32 max_d) -> std::optional<f32> {
+                const auto hit = r > 0.0f ? physics_world.cast_sphere(o, r, d, max_d, filter) : physics_world.raycast(o, d, max_d, filter);
+                if (!hit) return std::nullopt;
+                return hit->distance;
+            };
+            q.overlap = [this, filter](const Vec3& c, f32 r) { return !physics_world.overlap_sphere(c, r, filter).empty(); };
+        }
+#else
+        (void)this;
+        (void)cd;
 #endif
+        return q;
+    };
+    const f32 aspect = render_height > 0u ? static_cast<f32>(render_width) / static_cast<f32>(render_height) : 16.0f / 9.0f;
     // Active CameraShot entities (cutscene requests), deterministic order by entity id.
     std::vector<std::pair<u64, narrative::CameraPose>> shots;
     w.each([&](flecs::entity e, const ecs::CameraShot& cs, const ecs::Transform& tr) {
@@ -89,8 +97,9 @@ void EngineRuntime::Impl::update_camera_directors(f32 dt) {
         cfg.pivot_height = std::clamp(cd.pivot_height, 0.0f, 5.0f);
         cfg.probe_radius = std::clamp(cd.probe_radius, 0.0f, 2.0f);
         cfg.blend_s = std::clamp(cd.blend_s, 0.0f, 10.0f);
-        const narrative::CollisionQuery none{};
-        const narrative::CollisionQuery& cq = cd.collide ? q : none;
+        cfg.inertialize = cd.transition == "inertialize";
+        if (camera_comfort.fov_deg > 0.0f) cfg.explore_fov = camera_comfort.fov_deg;
+        const narrative::CollisionQuery cq = collision_of(cd);
 
         narrative::DirectorInputs in;
         in.dt = dt;
@@ -114,6 +123,8 @@ void EngineRuntime::Impl::update_camera_directors(f32 dt) {
             in.focus = world_pos(focus);
         }
         if (!finite3(in.target_feet) || !std::isfinite(in.target_yaw_deg)) return;
+
+        c.frame_target(cd, cfg, cq, cam, aspect, in);
 
         narrative::CameraPose pose;
         if (cd.mode == "fsm") {
