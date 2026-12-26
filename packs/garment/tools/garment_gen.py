@@ -143,6 +143,44 @@ def settle_on_body(mesh, body_cm, extra, joints):
     mesh["reach_m"] = reach.round(4).tolist()
 
 
+def build_garment(src, body, extra, joints, design, overrides=None, edge_cm=2.5, material=""):
+    """Pattern -> placed quad mesh for one measured body (cm): (mesh dict, pattern spec)."""
+    cut = {k: v + EASE[design].get(k, 0.0) for k, v in body.items()}
+    spec, _ = generate_pattern(src, cut, design, overrides or {})
+    mesh = quad_mesh.mesh_pattern(spec, edge_cm)
+    mesh["name"] = design
+    settle_on_body(mesh, body, extra, joints)
+    finish(mesh, material, body)
+    return mesh, spec
+
+
+def finish(mesh, material, body):
+    if material:
+        mesh["material"] = material
+    mesh["body_cm"] = body or {}
+    mesh["seams"] = sorted(mesh["seams"])  # GarmentCode's stitch order follows Python's hash seed
+    for k, digits in (("positions", 5), ("pattern_uv", 5), ("uvs", 6)):
+        mesh[k] = np.round(mesh[k], digits).tolist()
+
+
+def write_garment(out, mesh, spec):
+    out = os.path.abspath(out)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    stem = out[: -len(".garment.json")] if out.endswith(".garment.json") else os.path.splitext(out)[0]
+    quad_mesh.write_obj(stem + ".obj", mesh, mesh["name"])
+    with open(stem + ".pattern.json", "w", encoding="utf-8") as f:
+        json.dump({"pattern": spec}, f, indent=1, default=float)
+    with open(out + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(mesh, f, separators=(",", ":"))
+    os.replace(out + ".tmp", out)  # last and atomic: a watcher never sees half a garment
+    print(json.dumps({"panels": len(mesh["panels"]), "vertices": len(mesh["positions"]), "quads": len(mesh["quads"]),
+                      "seam_pairs": len(mesh["seams"]), "out": out}))
+
+
+def parse_overrides(items):
+    return {k: json.loads(v) if v[:1] in "-0123456789tfn[\"" else v for k, v in (s.split("=", 1) for s in items)}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="pack:garment (offline authoring)")
     ap.add_argument("--character", help="conditioned character .glb (measured)")
@@ -154,39 +192,21 @@ def main(argv=None):
     ap.add_argument("--src", default=None, help="GarmentCode checkout (default: model cache)")
     ap.add_argument("--out", required=True, help="output .garment.json (also writes .obj and .pattern.json)")
     a = ap.parse_args(argv)
-    body = None
     if a.pattern:
         with open(a.pattern, encoding="utf-8") as f:
             spec = json.load(f)
         spec = spec.get("pattern", spec)
+        mesh = quad_mesh.mesh_pattern(spec, a.edge_cm)
+        mesh["name"] = a.design
+        finish(mesh, a.material, None)
     else:
         if not a.character:
             ap.error("--character or --pattern is required")
         body, extra = measure(a.character)
-        overrides = {k: json.loads(v) if v[:1] in "-0123456789tfn[\"" else v
-                     for k, v in (s.split("=", 1) for s in a.set)}
-        cut = {k: v + EASE[a.design].get(k, 0.0) for k, v in body.items()}
-        spec, _ = generate_pattern(a.src or default_src(), cut, a.design, overrides)
-    mesh = quad_mesh.mesh_pattern(spec, a.edge_cm)
-    mesh["name"] = a.design
-    if body:
         _, _, _, names, joints, _, _ = read_character(a.character)
-        settle_on_body(mesh, body, extra, dict(zip(names, joints)))
-    if a.material:
-        mesh["material"] = a.material
-    mesh["body_cm"] = body or {}
-    for k, digits in (("positions", 5), ("pattern_uv", 5), ("uvs", 6)):
-        mesh[k] = np.round(mesh[k], digits).tolist()
-    out = os.path.abspath(a.out)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    stem = out[: -len(".garment.json")] if out.endswith(".garment.json") else os.path.splitext(out)[0]
-    with open(out, "w", encoding="utf-8") as f:
-        json.dump(mesh, f, separators=(",", ":"))
-    quad_mesh.write_obj(stem + ".obj", mesh, a.design)
-    with open(stem + ".pattern.json", "w", encoding="utf-8") as f:
-        json.dump({"pattern": spec}, f, indent=1, default=float)
-    print(json.dumps({"panels": len(mesh["panels"]), "vertices": len(mesh["positions"]), "quads": len(mesh["quads"]),
-                      "seam_pairs": len(mesh["seams"]), "out": out}))
+        mesh, spec = build_garment(a.src or default_src(), body, extra, dict(zip(names, joints)), a.design,
+                                   parse_overrides(a.set), a.edge_cm, a.material)
+    write_garment(a.out, mesh, spec)
     return 0
 
 

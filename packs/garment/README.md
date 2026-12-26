@@ -25,6 +25,22 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Preset win
 
 메시를 수평면으로 잘라 줄자처럼 볼록 둘레를 잽니다(가슴·허리·엉덩이·허벅지, 앞뒤 몫 분리). 어깨 끝·목 밑·겨드랑이·가랑이·자연 허리는 메시와 관절에서 찾고, GarmentCode `body_measurements` 키에 1:1로 넣습니다. 둘레에는 피부에서 0.5 cm 띄운 몫(+3.1 cm)이, 옷에는 `EASE`의 여유분이 더해집니다.
 
+## 체형이 바뀌면 다시 맞추기 (`garment_refit.py`)
+
+신체 치수 JSON(`schemas/yun.body_measurements.schema.json`)이 바뀌면 기존 `.garment.json`의 패턴을 새 몸에 맞춰 **다시 제도**합니다. 옷을 늘리는 것이 아니라 여유분·기장 규칙·봉제선이 설계 그대로인 새 패턴이 나옵니다. 오프라인 제작·베이크용입니다.
+
+```powershell
+# 몸 메시에서 치수 재기 (다른 트랙이 같은 스키마로 내보낸 JSON을 써도 됩니다)
+& $py -P packs/garment/tools/garment_refit.py --character body.glb --write-measurements body.json
+# 다시 맞추기: 입력이 그대로면 아무것도 쓰지 않습니다
+& $py -P packs/garment/tools/garment_refit.py --character body.glb --measurements body.json `
+    --garment samples/skyline42/garments/pants.garment.json samples/skyline42/garments/tshirt.garment.json --out-dir out
+```
+
+- `--check`: 낡은 출력이 있으면 종료 코드 3, 파일은 쓰지 않습니다. `--watch`: 입력이 바뀔 때마다 다시 맞춥니다.
+- GLB가 이미 그 체형이면 스키마에 없는 세부 치수도 그 메시에서 잽니다. GLB가 아직 기본 체형이면 스키마의 8개 치수 비율로 세부 치수를 환산합니다(정확도 차이: `docs/experiments/phase_j3/LOG.md`).
+- 기본 체형 치수로 다시 맞추면 저장소의 기존 의복과 같은 파일이 나옵니다.
+
 ## 앵커 (`reach_m`)
 
 정점마다 드레이프된 피부 지점에서 떨어질 수 있는 거리(m)입니다. 허리선 0(고정), 허리 밴드 0.012, 어깨 솔기 0.008~0.05, 나머지 -1(자유).

@@ -27,7 +27,8 @@ using namespace yr::animation;
 namespace {
 
 std::shared_ptr<const CharacterAsset> android_asset() {
-    auto r = load_character_asset(std::string(YR_SAMPLES_DIR) + "/skyline42/characters/skyline_android.character.json");
+    const char* other = std::getenv("YR_I1_CHARACTER"); // Phase J-3: metrics of refitted garments on other bodies
+    auto r = load_character_asset(other != nullptr ? std::string(other) : std::string(YR_SAMPLES_DIR) + "/skyline42/characters/skyline_android.character.json");
     REQUIRE(r.has_value());
     return *r;
 }

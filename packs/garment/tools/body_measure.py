@@ -183,3 +183,32 @@ def measure(path, clearance_cm=0.5):
         "centre_z": float(waist_sec[:, 1].min() + waist_sec[:, 1].max()) * 50,
     }
     return ({k: round(float(x), 4) for k, x in body.items()}, {k: round(float(x), 4) for k, x in extra.items()})
+
+
+SHARED = ("height", "shoulder_width", "chest", "waist", "hip", "arm_length", "inseam", "neck")
+
+
+def shared_measurements(path, body=None, extra=None, clearance_cm=0.5):
+    """The same body as schemas/yun.body_measurements.schema.json: metres, girths on the skin."""
+    if body is None:
+        body, extra = measure(path, clearance_cm)
+    v, vj, vw, names, jp, _, tris = read_character(path)
+    v = v.astype(float)
+    j = {n: jp[i] for i, n in enumerate(names)}
+    ease = 2 * np.pi * clearance_cm
+    # Neck: smallest girth between the neck base and the chin, cut square to the neck.
+    axis = j["head"] - j["neck_01"]
+    axis /= np.linalg.norm(axis)
+    girths = []
+    for t in np.arange(0.0, 0.09, 0.005):
+        c = j["neck_01"] + axis * t
+        p = cut(v, tris, c, axis) - c
+        p = p[np.linalg.norm(p, axis=1) < 0.11]
+        if len(p) > 6:
+            u = np.cross(axis, [1.0, 0, 0])
+            u /= np.linalg.norm(u)
+            girths.append(float(ConvexHull(np.stack([p @ np.cross(u, axis), p @ u], 1)).area))
+    m = {"height": body["height"], "shoulder_width": body["shoulder_w"], "chest": body["bust"] - ease,
+         "waist": body["waist"] - ease, "hip": body["hips"] - ease, "arm_length": body["arm_length"],
+         "inseam": extra["crotch_height"], "neck": min(girths) * 100}
+    return {"version": 1, "units": "m", **{k: round(m[k] / 100, 5) for k in SHARED}}
