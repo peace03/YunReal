@@ -41,6 +41,20 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Preset win
 - GLB가 이미 그 체형이면 스키마에 없는 세부 치수도 그 메시에서 잽니다. GLB가 아직 기본 체형이면 스키마의 8개 치수 비율로 세부 치수를 환산합니다(정확도 차이: `docs/experiments/phase_j3/LOG.md`).
 - 기본 체형 치수로 다시 맞추면 저장소의 기존 의복과 같은 파일이 나옵니다.
 
+## 체형별 여유분과 몸에 맞춘 틀 (`--grade`, `--base-character`, Phase J-3b)
+
+- `--grade`: 가슴·배·허리·엉덩이·어깨가 기준 비율을 넘은 만큼 부위마다 따로 여유분을 더하고(초과량의 1.5제곱, 부위별 상한), 옆선을 곡선으로 바꿉니다(`garment_grade.py`). 결과 파일에 `strain_limit: [날실, 씨실, 바이어스]`가 들어갑니다. 엔진은 옷을 입힌 직후 기본 자세·팔 내린 자세·좌우 보폭으로 잠깐 준정적 시뮬레이션을 돌려, 한도를 넘게 당겨진 연결의 기준 길이만 늘립니다(최대 20 %). 로드 시간이 늘고 프레임 비용은 같습니다.
+- `--base-character <기본 몸.glb>`: 기본 몸에 입힌 옷을 RBF 틀로 새 몸에 옮긴 뒤, 몸 표면에서 `--offset-mm`(2~5, 기본 3) 밖으로 밀어냅니다. 겨드랑이·가랑이·배 아래의 법선 불일치 비율을 `cage_fit`에 남깁니다(`garment_cage.py`). J-2 MHR처럼 기본 메시와 형태가 다른 몸에 씁니다.
+- 두 옵션을 주지 않으면 J-3와 같은 옷이 나옵니다.
+
+```powershell
+& $py -P packs/garment/tools/garment_refit.py --character mhr.glb --measurements mhr.body_measurements.json `
+    --garment samples/skyline42/garments/pants.garment.json samples/skyline42/garments/tshirt.garment.json --out-dir out `
+    --grade --base-character samples/skyline42/characters/skyline_android.glb
+```
+
+측정: `docs/experiments/phase_j3b/LOG.md`.
+
 ## 앵커 (`reach_m`)
 
 정점마다 드레이프된 피부 지점에서 떨어질 수 있는 거리(m)입니다. 허리선 0(고정), 허리 밴드 0.012, 어깨 솔기 0.008~0.05, 나머지 -1(자유).

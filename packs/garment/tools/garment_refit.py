@@ -23,7 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import garment_gen  # noqa: E402
-from body_measure import SHARED, measure, read_character, shared_measurements  # noqa: E402
+from body_measure import SHARED, shared_measurements  # noqa: E402
 
 # A pattern outside these bounds is a wrong unit or a broken body, not a person (metres).
 RANGE = {"height": (0.5, 2.6), "shoulder_width": (0.12, 0.7), "chest": (0.35, 2.2), "waist": (0.3, 2.2), "hip": (0.35, 2.4),
@@ -109,12 +109,18 @@ def read_bytes(path):
 
 def tool_text():
     here = os.path.dirname(os.path.abspath(__file__))
-    return b"".join(read_bytes(os.path.join(here, n)) for n in ("garment_refit.py", "garment_gen.py", "quad_mesh.py", "body_measure.py"))
+    return b"".join(read_bytes(os.path.join(here, n)) for n in ("garment_refit.py", "garment_gen.py", "garment_grade.py", "garment_cage.py", "quad_mesh.py", "body_measure.py"))
 
 
 def draft(job):
-    src, measured, design, overrides, edge, material, refit_info, out = job
-    mesh, spec = garment_gen.build_garment(src, *measured, design, overrides, edge, material)
+    src, measured, cage, design, overrides, edge, material, grade, refit_info, out = job
+    mesh, spec = garment_gen.build_garment(src, *measured, design, overrides, edge, material, grade)
+    if cage:
+        import garment_cage
+        path, base, offset = cage
+        base_measured = garment_gen.measured_joints(base)
+        base_mesh, _ = garment_gen.build_garment(src, *base_measured, design, overrides, edge, material)
+        garment_cage.transfer(mesh, base_mesh, base, base_measured[:2], path, measured[:2], offset)
     mesh["refit"] = refit_info
     garment_gen.write_garment(out, mesh, spec)
 
@@ -124,6 +130,9 @@ def refit(a):
     want = load_measurements(a.measurements)
     glb = read_bytes(a.character)
     stale, jobs = [], []
+    if not 2.0 <= a.offset_mm <= 5.0:
+        raise ValueError("--offset-mm must be 2 .. 5")
+    cage_key = [digest(read_bytes(a.base_character)), a.offset_mm] if a.base_character else []
     for path in a.garment:
         with open(path, encoding="utf-8") as f:
             source = json.load(f)
@@ -134,8 +143,9 @@ def refit(a):
         overrides = {**kept.get("overrides", {}), **garment_gen.parse_overrides(a.set)}
         edge = a.edge_cm or kept.get("edge_cm", 2.5)
         material = a.material if a.material is not None else source.get("material", "")
+        grade = a.grade or kept.get("grade", False)
         out = os.path.join(a.out_dir, os.path.basename(path)) if a.out_dir else path
-        key = digest(glb, tool_text(), json.dumps([want, design, overrides, edge, material], sort_keys=True))
+        key = digest(glb, tool_text(), json.dumps([want, design, overrides, edge, material] + (["grade"] if grade else []) + cage_key, sort_keys=True))
         if os.path.isfile(out):
             with open(out, encoding="utf-8") as f:
                 if json.load(f).get("refit", {}).get("key") == key:
@@ -143,13 +153,16 @@ def refit(a):
         stale.append(out)
         if a.check:
             continue
-        jobs.append((design, overrides, edge, material, {"key": key, "measurements": want, "overrides": overrides, "edge_cm": edge}, out))
+        info = {"key": key, "measurements": want, "overrides": overrides, "edge_cm": edge, **({"grade": True} if grade else {})}
+        jobs.append((design, overrides, edge, material, grade, info, out))
     if jobs:
-        body, extra = measure(a.character)
-        _, _, _, names, joints, _, _ = read_character(a.character)
+        body, extra, joints = garment_gen.measured_joints(a.character)
         have = shared_measurements(a.character, body, extra)
-        measured = rescale(body, extra, dict(zip(names, joints)), have, want)
-        jobs = [(a.src or garment_gen.default_src(), measured, *j) for j in jobs]
+        measured = rescale(body, extra, joints, have, want)
+        if a.base_character and any(abs(want[k] / have[k] - 1) > 0.02 for k in SHARED):
+            raise ValueError("--base-character needs a --character that already has the measured body")
+        cage = (a.character, a.base_character, a.offset_mm / 1000) if a.base_character else None
+        jobs = [(a.src or garment_gen.default_src(), measured, cage, *j) for j in jobs]
         if len(jobs) == 1:
             draft(jobs[0])
         else:  # one process per garment: drafting is single threaded
@@ -172,6 +185,9 @@ def main(argv=None):
     ap.add_argument("--material", default=None, help="replace the material path (default: keep)")
     ap.add_argument("--set", action="append", default=[], metavar="path=value", help="design parameter override (kept for later refits)")
     ap.add_argument("--edge-cm", type=float, default=0.0)
+    ap.add_argument("--grade", action="store_true", help="ease by section and strain limits for heavy bodies (kept for later refits)")
+    ap.add_argument("--base-character", help="body the design was made on: start from its sewn shape carried over by a cage (garment_cage.py)")
+    ap.add_argument("--offset-mm", type=float, default=3.0, help="smallest distance to the skin after the cage, 2 .. 5")
     ap.add_argument("--src", default=None)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--watch", action="store_true")

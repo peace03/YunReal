@@ -19,6 +19,7 @@ import types
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import garment_grade  # noqa: E402
 import quad_mesh  # noqa: E402
 import numpy as np  # noqa: E402
 from body_measure import measure, read_character  # noqa: E402
@@ -143,15 +144,35 @@ def settle_on_body(mesh, body_cm, extra, joints):
     mesh["reach_m"] = reach.round(4).tolist()
 
 
-def build_garment(src, body, extra, joints, design, overrides=None, edge_cm=2.5, material=""):
-    """Pattern -> placed quad mesh for one measured body (cm): (mesh dict, pattern spec)."""
+def build_garment(src, body, extra, joints, design, overrides=None, edge_cm=2.5, material="", grade=False):
+    """Pattern -> placed quad mesh for one measured body (cm): (mesh dict, pattern spec).
+
+    `grade`: section-wise ease (garment_grade.py) and a strain limit the engine lets the cloth out to."""
     cut = {k: v + EASE[design].get(k, 0.0) for k, v in body.items()}
-    spec, _ = generate_pattern(src, cut, design, overrides or {})
+    graded = {}
+    if grade:
+        graded = {"ease_cm": {k: round(v, 3) for k, v in garment_grade.ease(body, design).items() if v > 0}}
+        cut = {k: v + graded["ease_cm"].get(k, 0.0) for k, v in cut.items()}
+        if "shirt.width.v" in PRESETS[design]:
+            graded["design"] = garment_grade.shirt_overrides(body, cut, PRESETS[design])
+    spec, _ = generate_pattern(src, cut, design, {**graded.get("design", {}), **(overrides or {})})
+    if grade and "shirt.width.v" in PRESETS[design]:
+        graded["side_seam_cm"] = garment_grade.curve_side_seams(spec, body, cut)
     mesh = quad_mesh.mesh_pattern(spec, edge_cm)
     mesh["name"] = design
+    if grade:
+        mesh["grading"] = graded
+        mesh["strain_limit"] = list(garment_grade.STRAIN_LIMIT)
     settle_on_body(mesh, body, extra, joints)
     finish(mesh, material, body)
     return mesh, spec
+
+
+def measured_joints(path):
+    """(body cm, extra, joint positions by name) of a character GLB."""
+    body, extra = measure(path)
+    _, _, _, names, joints, _, _ = read_character(path)
+    return body, extra, dict(zip(names, joints))
 
 
 def finish(mesh, material, body):
@@ -189,6 +210,7 @@ def main(argv=None):
     ap.add_argument("--set", action="append", default=[], metavar="path=value", help="design parameter override")
     ap.add_argument("--edge-cm", type=float, default=2.5, help="target quad edge (cm)")
     ap.add_argument("--material", default="", help=".yun.mat.json written into the garment (relative to the scene)")
+    ap.add_argument("--grade", action="store_true", help="ease by section and strain limits for heavy bodies (garment_grade.py)")
     ap.add_argument("--src", default=None, help="GarmentCode checkout (default: model cache)")
     ap.add_argument("--out", required=True, help="output .garment.json (also writes .obj and .pattern.json)")
     a = ap.parse_args(argv)
@@ -202,10 +224,8 @@ def main(argv=None):
     else:
         if not a.character:
             ap.error("--character or --pattern is required")
-        body, extra = measure(a.character)
-        _, _, _, names, joints, _, _ = read_character(a.character)
-        mesh, spec = build_garment(a.src or default_src(), body, extra, dict(zip(names, joints)), a.design,
-                                   parse_overrides(a.set), a.edge_cm, a.material)
+        mesh, spec = build_garment(a.src or default_src(), *measured_joints(a.character), a.design,
+                                   parse_overrides(a.set), a.edge_cm, a.material, a.grade)
     write_garment(a.out, mesh, spec)
     return 0
 

@@ -46,6 +46,7 @@ struct GarmentMeshLink {
     u32 j = 0;
     f32 rest = 0.0f;
     u8 family = 0;
+    f32 strain_limit = 0.0f; ///< Phase J-3b: the fit relaxation lets the link out beyond this strain (0 = never)
 };
 
 /// One layer: regular grid, row 0 = pinned edge (waist), rows go down, columns go around.
@@ -128,6 +129,9 @@ struct GarmentFrame {
     Mat4 root_world{1.0f};
     Vec3 wind_world{0.0f};
     f32 dt = 1.0f / 60.0f;
+    /// Phase J-3b: bind-space body surface of this frame (pose correctives), one position per body vertex.
+    /// Sewn solver only; any other size than the built body's keeps the built one.
+    std::span<const Vec3> body_positions{};
 };
 
 struct GarmentStepStats {
@@ -148,12 +152,18 @@ struct SewnPattern {
     std::vector<std::array<u32, 2>> seams;      ///< vertex pairs sewn together
     std::vector<f32> reach_m;                   ///< anchors: max distance from the draped skin point (0 = waist line: pinned,
                                                 ///< keeps its height while sewn on; -1 = free; optional)
+    /// Phase J-3b: strain the fitted cloth may keep along warp (panel y), weft (panel x) and bias (45 degrees).
+    /// Where the garment stays tighter with resting and hanging arms, the pattern is let out. All 0 = as drafted.
+    std::array<f32, 3> strain_limit{};
 };
 
 struct SewnGarmentParams {
     f32 reach_m = 0.3f;          ///< of ordinary (free) nodes
     u32 sew_iterations = 600;    ///< panel placement -> body
     f32 drape_seconds = 1.5f;    ///< gravity in the rest pose before anything moves
+    u32 relax_rounds = 3;        ///< hold poses + let out, only for patterns with a strain_limit
+    u32 relax_steps = 14;        ///< solver steps per held pose
+    f32 relax_max = 0.2f;        ///< a link is let out by at most this share of its drafted length
 };
 
 /// Smooth render mesh of one sewn layer: one Catmull-Clark refinement of the solver quads, with the
@@ -172,6 +182,7 @@ struct SewnGarment {
     GarmentDesc desc;                            ///< one mesh layer per pattern (seams welded), innermost first
     std::vector<std::vector<u32>> node_of;       ///< per layer: pattern vertex -> solver node
     std::vector<SewnDisplay> display;            ///< per layer
+    std::vector<f32> let_out;                    ///< Phase J-3b: per layer, mean growth of the rest lengths (0 = as drafted)
 };
 
 [[nodiscard]] Result<SewnPattern> parse_sewn_pattern(std::string_view json);

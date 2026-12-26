@@ -46,20 +46,21 @@ SewnXpbdGarment::SewnXpbdGarment(const GarmentDesc& desc) : desc_(desc) {
     }
 }
 
-void SewnXpbdGarment::pose_body(std::span<const Mat4> palette, const Mat4& root) {
+void SewnXpbdGarment::pose_body(std::span<const Mat4> palette, const Mat4& root, std::span<const Vec3> surface) {
     const GarmentBodyMesh& b = *desc_.body;
+    const std::span<const Vec3> at = surface.size() == b.positions.size() ? surface : std::span<const Vec3>(b.positions);
     parallel_nodes(skin_.size(), [&](usize i) {
         const u32 v = body_.source(i);
         Vec3 p(0.0f);
         for (int k = 0; k < 4; ++k) {
-            if (b.weights[v][k] > 0.0f) p += Vec3(palette[b.joints[v][static_cast<usize>(k)]] * Vec4(b.positions[v], 1.0f)) * b.weights[v][k];
+            if (b.weights[v][k] > 0.0f) p += Vec3(palette[b.joints[v][static_cast<usize>(k)]] * Vec4(at[v], 1.0f)) * b.weights[v][k];
         }
         skin_[i] = Vec3(root * Vec4(p, 1.0f));
     });
 }
 
 void SewnXpbdGarment::reset(const GarmentFrame& f) {
-    pose_body(f.palette, f.root_world);
+    pose_body(f.palette, f.root_world, f.body_positions);
     body_.pose(skin_, kCell);
     body_.pose(skin_, kCell); // twice: no motion across the reset
     for (usize k = 0; k < layers_.size(); ++k) {
@@ -206,6 +207,17 @@ void SewnXpbdGarment::find_contacts(usize k) {
     });
 }
 
+void SewnXpbdGarment::free_trapped(usize k) {
+    // Cloth caught between the trunk and a swinging arm is pulled out of shape by the arm. Fitted garments
+    // (strain limits) let go of the part they do not cover there; the arm then passes in front of the cloth.
+    constexpr f32 kTrapped = 0.2f;
+    Layer& L = layers_[k];
+    for (const GarmentMeshLink& c : desc_.layers[k].mesh_links) {
+        if (c.strain_limit <= 0.0f || c.family != 0 || glm::length(L.x[c.i] - L.x[c.j]) < c.rest * (1.0f + kTrapped)) continue;
+        L.other_contact[c.i] = L.other_contact[c.j] = kNoContact;
+    }
+}
+
 void SewnXpbdGarment::walk_contacts(usize k, f32 q) {
     Layer& L = layers_[k];
     parallel_nodes(L.x.size(), [&](usize i) {
@@ -220,7 +232,7 @@ GarmentStepStats SewnXpbdGarment::step(const GarmentFrame& f) {
     if (!initialized_) reset(f);
     GarmentStepStats st;
     root_ = f.root_world;
-    pose_body(f.palette, f.root_world);
+    pose_body(f.palette, f.root_world, f.body_positions);
     body_.pose(skin_, kCell);
     const u32 substeps = (std::max)(1u, desc_.xpbd_substeps), iterations = (std::max)(1u, desc_.xpbd_iterations);
     const f32 h = f.dt / static_cast<f32>(substeps);
@@ -237,6 +249,7 @@ GarmentStepStats SewnXpbdGarment::step(const GarmentFrame& f) {
         for (usize i = 0; i < L.x.size(); ++i) L.t1[i] = Vec3(f.root_world * Vec4(L.local[i], 1.0f));
         if (D.inner >= 0) L.inner.pose(layers_[static_cast<usize>(D.inner)].x, kCell);
         find_contacts(k);
+        free_trapped(k);
         mesh_normals(D, L.x, L.normal);
         for (u32 s = 0; s < substeps; ++s) {
             const f32 q = static_cast<f32>(s + 1) / static_cast<f32>(substeps);

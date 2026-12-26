@@ -50,12 +50,13 @@ private:
         std::vector<Plane> planes; ///< contacts of the current substep, in slot order
         SurfaceCollider inner;
     };
-    void pose_body(std::span<const Mat4> palette, const Mat4& root);
+    void pose_body(std::span<const Mat4> palette, const Mat4& root, std::span<const Vec3> surface = {});
     void color_links(usize k);
     void solve_links(usize k);
     void pose_contacts(usize k, f32 q);
     u32 solve_contacts(usize k, f32 friction, f32 step_fraction);
     void find_contacts(usize k);
+    void free_trapped(usize k);
     void walk_contacts(usize k, f32 q);
     static void mesh_normals(const GarmentLayerDesc& l, std::span<const Vec3> x, std::span<Vec3> out);
 
@@ -66,5 +67,9 @@ private:
     Mat4 root_{1.0f};
     bool initialized_ = false;
 };
+
+/// Phase J-3b, quasi-static fitting (garment_sewn_fit.cpp): the sewn outfit is held in the rest pose, with hanging arms
+/// and in both strides, and every link that stays strained beyond its limit is let out; repeated from the new rest lengths.
+[[nodiscard]] Result<void> relax_fit(const CharacterRig& rig, std::span<const SewnPattern> patterns, const SewnGarmentParams& params, SewnGarment& out);
 
 } // namespace yr::animation::garment_detail

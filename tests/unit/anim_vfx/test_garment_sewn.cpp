@@ -8,6 +8,7 @@
 
 #include "yunreal/animation/character_animator.hpp"
 #include "yunreal/animation/garment.hpp"
+#include "yunreal/animation/pose_correctives.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -17,8 +18,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 
 using namespace yr;
@@ -79,6 +82,39 @@ f32 percentile99(std::vector<f32>& v) {
     return *k;
 }
 
+/// Phase J-2b options of a measured walk. YR_I1_DEFORM: c = pose correctives, b = and the cloth sees that
+/// surface, l = joint limits, s = arm self-collision. YR_I1_CLIP: a clip instead of the walk.
+struct Deform {
+    std::string flags;
+    i32 clip = -1;
+    std::optional<PoseCorrectives> file;
+    std::optional<CorrectedSurface> surface;
+    CorrectiveScratch scratch;
+    std::vector<Vec3> offsets, normals;
+    SkinnedMeshData body;
+
+    explicit Deform(const CharacterAsset& a) : body(a.rig.meshes.front()) {
+        if (const char* f = std::getenv("YR_I1_DEFORM")) flags = f;
+        if (const char* n = std::getenv("YR_I1_CLIP")) {
+            for (usize i = 0; i < a.rig.clips.size(); ++i) clip = a.rig.clips[i].name == n ? static_cast<i32>(i) : clip;
+            REQUIRE(clip >= 0);
+        }
+        if (!has('c')) return;
+        REQUIRE(a.crig.desc().correctives.has_value());
+        auto r = read_pose_correctives((std::filesystem::path(a.path).parent_path() / *a.crig.desc().correctives).string());
+        REQUIRE(r.has_value());
+        file = std::move(*r);
+        surface.emplace(body);
+        offsets.resize(file->vertex_count);
+    }
+    [[nodiscard]] bool has(char f) const { return flags.find(f) != std::string::npos; }
+    void update(const SkinnedMeshData& rest, std::span<const Mat4> palette) {
+        if (!file) return;
+        evaluate_pose_correctives(*file, palette, offsets, scratch);
+        surface->update(rest, offsets, 1.0f, body.positions, normals);
+    }
+};
+
 /// 1 s settle, then `seconds` of walking. Optional frames as PPM.
 Metrics walk(const CharacterAsset& a, const SewnGarment& g, f32 seconds, const char* shots, const std::string& tag,
              bool measure = false) {
@@ -110,24 +146,33 @@ Metrics walk(const CharacterAsset& a, const SewnGarment& g, f32 seconds, const c
     std::vector<i1b::MeshRuler> cloth_ruler;
     for (usize k = 0; k < layers; ++k) cloth_ruler.emplace_back(shown[k].points, g.display[k].point_triangles);
     std::vector<Vec3> skin;
+    Deform deform(a);
     Vec3 pos(0.0f);
     const u32 frames = static_cast<u32>((1.0f + seconds) / dt);
     for (u32 f = 0; f < frames; ++f) {
         const f32 t = static_cast<f32>(f) * dt;
-        const f32 speed = t < 1.0f ? 0.0f : 1.2f;
+        const f32 speed = t < 1.0f || deform.clip >= 0 ? 0.0f : 1.2f;
         pos.z += speed * dt;
         const Mat4 root = glm::translate(Mat4(1.0f), pos);
         AnimatorInput in{};
         in.speed_mps = speed;
+        in.joint_limits = deform.has('l');
+        in.self_collision = deform.has('s');
+        if (deform.clip >= 0 && t >= 1.0f) {
+            in.pose_clip = deform.clip;
+            in.pose_time = t - 1.0f;
+        }
         anim.update(dt, in, root, {});
-        const GarmentFrame frame{anim.palette(), anim.model(), root, Vec3(0.0f), dt};
+        deform.update(body, anim.palette());
+        GarmentFrame frame{anim.palette(), anim.model(), root, Vec3(0.0f), dt};
+        if (deform.has('b')) frame.body_positions = deform.body.positions;
         if (f == 0) solver->reset(frame);
         const GarmentStepStats st = solver->step(frame);
         out.finite = out.finite && !st.non_finite;
         if (t >= 1.0f) ms.push_back(st.ms);
         const bool shoot = shots && (f == 59 || f == frames - 20 || f == frames - 1);
         if ((measure && t >= 1.0f) || shoot) {
-            REQUIRE(skin_vertices_lbs(anim.palette(), body, skin));
+            REQUIRE(skin_vertices_lbs(anim.palette(), deform.body, skin));
             const auto d0 = std::chrono::steady_clock::now();
             display();
             if (t >= 1.0f) out.display_ms += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - d0).count();
@@ -148,6 +193,23 @@ Metrics walk(const CharacterAsset& a, const SewnGarment& g, f32 seconds, const c
         }
     }
     add_stretch(stretch);
+    if (const char* map = std::getenv("YR_I1_STRAIN"); map != nullptr && measure) { // layer, x, y, z, mean strain walking, strain draped, |vertical| of the link
+        std::ofstream csv(std::string(map) + "/strain_" + tag + ".csv");
+        for (usize k = 0; k < layers; ++k) {
+            const GarmentLayerDesc& l = g.desc.layers[k];
+            std::vector<const GarmentMeshLink*> links;
+            for (const GarmentMeshLink& c : l.mesh_links) {
+                if (c.family == 0) links.push_back(&c);
+            }
+            for (usize n = 0; n < links.size(); ++n) {
+                f64 sum = 0.0;
+                for (usize at = n; at < stretch_all[k].size(); at += links.size()) sum += static_cast<f64>(stretch_all[k][at]);
+                const Vec3 c = 0.5f * (l.bind[links[n]->i] + l.bind[links[n]->j]), d = l.bind[links[n]->i] - l.bind[links[n]->j];
+                csv << k << ',' << c.x << ',' << c.y << ',' << c.z << ',' << sum * static_cast<f64>(links.size()) / static_cast<f64>(stretch_all[k].size()) << ','
+                    << glm::length(d) / links[n]->rest - 1.0f << ',' << std::abs(d.y) / glm::length(d) << '\n';
+            }
+        }
+    }
     std::sort(ms.begin(), ms.end());
     out.display_ms /= static_cast<f64>(ms.size());
     out.ms_p50 = ms[ms.size() / 2];
@@ -252,7 +314,8 @@ TEST_CASE("Sewn garment: pack:garment files on the walking android", "[.][i1-gar
                     m.ms_p50, m.ms_p99, m.display_ms, m.finite ? 1 : 0);
         for (usize k = 0; k < worn.size(); ++k) {
             const i1b::Penetration& q = m.pen[k];
-            std::printf("I1BMETRIC   garment=%s nodes=%zu links=%zu frames=%u stretch_p99=%.3f stretch_all_p99=%.3f cloth_in_pct=%.2f/%.2f "
+            std::printf("I1BMETRIC   let_out=%.4f ", static_cast<double>(g->let_out[k]));
+            std::printf("garment=%s nodes=%zu links=%zu frames=%u stretch_p99=%.3f stretch_all_p99=%.3f cloth_in_pct=%.2f/%.2f "
                         "cloth_crease_pct=%.2f/%.2f depth_mm=%.1f",
                         worn[k].name.c_str(), g->desc.layers[k].bind.size(), g->desc.layers[k].mesh_links.size(), q.frames,
                         static_cast<double>(m.stretch_p99[k]), static_cast<double>(m.stretch_all_p99[k]), q.cloth_mean * 100.0, q.cloth_max * 100.0,
@@ -262,4 +325,53 @@ TEST_CASE("Sewn garment: pack:garment files on the walking android", "[.][i1-gar
         }
         CHECK(m.finite);
     }
+}
+
+TEST_CASE("Sewn garment: links strained beyond the limit of the cloth are let out", "[garment][j3b]") {
+    const auto a = android_asset();
+    const SkinnedMeshData& body = a->rig.meshes.front();
+    std::vector<SewnPattern> plain{two_panel_skirt(16, 10)}, limited = plain;
+    limited[0].strain_limit = {0.015f, 0.02f, 0.03f};
+    const auto before = build_sewn_garment(a->crig, body, plain), after = build_sewn_garment(a->crig, body, limited);
+    REQUIRE((before.has_value() && after.has_value()));
+    CHECK(before->let_out[0] == 0.0f);
+    CHECK(after->let_out[0] >= 0.0f);
+    CHECK(after->let_out[0] < SewnGarmentParams{}.relax_max);
+    const auto &from = before->desc.layers[0].mesh_links, &to = after->desc.layers[0].mesh_links;
+    REQUIRE(from.size() == to.size());
+    for (usize i = 0; i < from.size(); ++i) {
+        CHECK(to[i].rest >= from[i].rest * 0.9999f); // only ever longer
+        CHECK(to[i].rest <= from[i].rest * (1.001f + SewnGarmentParams{}.relax_max));
+        if (to[i].family != 3) CHECK((to[i].strain_limit >= 0.015f && to[i].strain_limit <= 0.0301f)); // bend links follow
+        CHECK(from[i].strain_limit == 0.0f);
+    }
+    CHECK_FALSE(parse_sewn_pattern(R"({"positions":[[0,0,0]],"pattern_uv":[[0,0]],"quads":[[0,0,0,0]],"strain_limit":[2,0,0]})").has_value());
+}
+
+TEST_CASE("Sewn garment: the cloth follows a body surface given per frame", "[garment][j3b]") {
+    const auto a = android_asset();
+    const SkinnedMeshData& body = a->rig.meshes.front();
+    const std::vector<SewnPattern> worn{two_panel_skirt(16, 10)};
+    const auto g = build_sewn_garment(a->crig, body, worn);
+    REQUIRE(g.has_value());
+    const std::vector<Mat4> rest(a->crig.joint_count(), Mat4(1.0f));
+    std::vector<Vec3> wide = body.positions;
+    for (Vec3& p : wide) p += Vec3(p.x, 0.0f, p.z) * 0.1f; // a body 10 % wider
+    const auto run = [&](std::span<const Vec3> surface) {
+        auto solver = make_xpbd_garment(g->desc);
+        const GarmentFrame f{.palette = rest, .model = a->crig.rest_model(), .body_positions = surface};
+        solver->reset(f);
+        for (int i = 0; i < 60; ++i) solver->step(f);
+        const auto x = solver->nodes(0);
+        return std::vector<Vec3>(x.begin(), x.end());
+    };
+    const auto radius = [](const std::vector<Vec3>& x) {
+        f32 r = 0.0f;
+        for (const Vec3& p : x) r += std::sqrt(p.x * p.x + p.z * p.z);
+        return r / static_cast<f32>(x.size());
+    };
+    const auto built = run({}), same = run(body.positions), wider = run(wide), wrong = run(std::span(wide).first(3));
+    CHECK(built == same);
+    CHECK(built == wrong); // another size is ignored
+    CHECK(radius(wider) > radius(built) + 0.002f);
 }

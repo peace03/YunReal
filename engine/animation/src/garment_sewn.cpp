@@ -125,8 +125,15 @@ void bind_to_skin(const CharacterRig& rig, const SkinnedMeshData& body, const Ga
         f32 rest = 0.0f;
         u32 count = 0;
         u8 family = 0;
+        f32 limit = 0.0f;
     };
     std::map<u64, Accum> links;
+    // Woven cloth gives least along the warp and most on the bias; in between by the angle of the link (Phase J-3b).
+    const auto strain_limit = [&](u32 a, u32 b) {
+        const Vec2 d(p.pattern_uv[a][0] - p.pattern_uv[b][0], p.pattern_uv[a][1] - p.pattern_uv[b][1]);
+        const f32 u = d.x * d.x / (std::max)(glm::dot(d, d), 1e-12f), v = 1.0f - u;
+        return p.strain_limit[0] * v * v + p.strain_limit[1] * u * u + p.strain_limit[2] * 2.0f * u * v;
+    };
     const auto flat = [&](u32 a, u32 b) {
         return glm::length(Vec2(p.pattern_uv[a][0] - p.pattern_uv[b][0], p.pattern_uv[a][1] - p.pattern_uv[b][1]));
     };
@@ -139,6 +146,7 @@ void bind_to_skin(const CharacterRig& rig, const SkinnedMeshData& body, const Ga
         k.rest = k.count > 0 ? (std::min)(k.rest, rest) : rest;
         ++k.count;
         k.family = family;
+        k.limit = strain_limit(a, b);
     };
     struct Side {
         u32 a, b, ua, ub; ///< edge a-b and the quad's vertices across from a and b
@@ -184,7 +192,7 @@ void bind_to_skin(const CharacterRig& rig, const SkinnedMeshData& body, const Ga
         }
     }
     for (const auto& [key, k] : links) {
-        L.mesh_links.push_back({static_cast<u32>(key >> 32), static_cast<u32>(key), k.rest, k.family});
+        L.mesh_links.push_back({static_cast<u32>(key >> 32), static_cast<u32>(key), k.rest, k.family, k.limit});
     }
     // Pins: of each connected piece's openings (boundary loops), the highest one follows the skin.
     std::vector<u32> piece(nodes), loop(nodes);
@@ -243,6 +251,9 @@ Result<SewnPattern> parse_sewn_pattern(std::string_view json) {
     if ((!p.uvs.empty() && p.uvs.size() != n) || (!p.reach_m.empty() && p.reach_m.size() != n)) {
         return make_error(ErrorCode::InvalidArgument, "Garment uvs / reach_m must have one entry per vertex.");
     }
+    for (const f32 v : p.strain_limit) {
+        if (!(std::isfinite(v) && v >= 0.0f && v <= 1.0f)) return make_error(ErrorCode::InvalidArgument, "Garment strain_limit must be 0 .. 1.");
+    }
     for (const auto& s : p.seams) {
         if (s[0] >= n || s[1] >= n) return make_error(ErrorCode::InvalidArgument, "Garment seam index out of range.");
     }
@@ -291,6 +302,7 @@ Result<SewnGarment> build_sewn_garment(const CharacterRig& rig, const SkinnedMes
         out.desc.layers[k].bind.assign(sewing.nodes(static_cast<u32>(k)).begin(), sewing.nodes(static_cast<u32>(k)).end());
         bind_to_skin(rig, body, *out.desc.body, out.desc.layers[k]);
     }
+    if (auto r = garment_detail::relax_fit(rig, patterns, params, out); !r) return std::unexpected(r.error());
     if (params.drape_seconds > 0.0f) {
         garment_detail::SewnXpbdGarment hanging(out.desc);
         const GarmentFrame still{.palette = rest, .model = rig.rest_model(), .root_world = Mat4(1.0f), .wind_world = Vec3(0.0f)};

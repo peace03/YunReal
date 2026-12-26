@@ -29,6 +29,7 @@ constexpr f32 kFrameDt = 1.0f / 60.0f;
 constexpr f32 kMaxStepDt = 0.05f;    ///< longer steps (MCP sim.step, a hitch) restart from the drape
 constexpr f32 kMaxJointStep = 0.25f; ///< metres a joint may move in one step before the same happens
 constexpr u32 kSettleSteps = 30;
+constexpr u32 kPoseSteps = 45; ///< fitted garments (Phase J-3b): steps from the rest pose into a pose they restart in
 
 [[nodiscard]] f64 ms_since(Clock::time_point t0) {
     return std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
@@ -43,6 +44,23 @@ constexpr u32 kSettleSteps = 30;
         at = end + 1;
     }
     return out;
+}
+
+/// Phase J-3b: walks the drape from the rest pose into `f`. Snapped onto a bent knee the cloth starts behind the
+/// skin and stays there; carried along, it stays outside. Linear blends keep the joints of the body closed.
+void pose_from_rest(animation::GarmentSolver& solver, const animation::GarmentFrame& f, std::span<const Vec3> rest_surface) {
+    std::vector<Mat4> palette(f.palette.size(), Mat4(1.0f));
+    std::vector<Vec3> surface(f.body_positions.size() == rest_surface.size() ? rest_surface.size() : 0);
+    animation::GarmentFrame at = f;
+    at.palette = palette;
+    solver.reset({.palette = palette, .model = f.model, .root_world = f.root_world, .wind_world = f.wind_world, .dt = f.dt});
+    for (u32 s = 1; s <= kPoseSteps; ++s) {
+        const f32 t = glm::smoothstep(0.0f, 1.0f, static_cast<f32>(s) / static_cast<f32>(kPoseSteps));
+        for (usize j = 0; j < palette.size(); ++j) palette[j] = Mat4(1.0f) * (1.0f - t) + f.palette[j] * t;
+        for (usize v = 0; v < surface.size(); ++v) surface[v] = glm::mix(rest_surface[v], f.body_positions[v], t);
+        at.body_positions = surface;
+        solver.step(at);
+    }
 }
 
 /// Largest distance any skinned point near the body moves between two palettes (origin and a point 1 m up).
@@ -137,10 +155,16 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_garments(Instance& in
     const f32 moved = fresh ? 0.0f : palette_motion(palette, g.palette);
     if (!fresh && dt <= 0.0f && moved < 1e-5f) return {}; // paused: the cloth holds with the pose
     animation::GarmentFrame f{.palette = palette, .model = {}, .root_world = model, .wind_world = Vec3(0.0f), .dt = dt > 0.0f ? dt : kFrameDt};
+    if (inst.correctives) f.body_positions = inst.correctives->positions; // the cloth lies on the skin that is drawn
     if (fresh || dt > kMaxStepDt || moved > kMaxJointStep || glm::length(Vec3(model[3] - g.root[3])) > kMaxJointStep) {
         // First frame, a long step or a teleport: put the draped shape on the new pose and let it settle there.
         f.dt = kFrameDt;
-        g.solver->reset(f);
+        const bool fitted = std::ranges::any_of(g.set->sewn.let_out, [](f32 grown) { return grown > 0.0f; });
+        if (fitted && (fresh || moved > kMaxJointStep)) {
+            pose_from_rest(*g.solver, f, g.set->sewn.desc.body->positions);
+        } else {
+            g.solver->reset(f);
+        }
         for (u32 s = 0; s < kSettleSteps; ++s) g.last = g.solver->step(f);
         ++g.resets;
     } else {
