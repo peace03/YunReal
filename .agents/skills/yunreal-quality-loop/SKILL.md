@@ -24,6 +24,18 @@ description: YunReal 장면 품질 게이트와 자동 개선 루프 — 캡처�
 - 이미 있는 결과: `python -P scripts/contact_sheet.py --report <gate.json 또는 review_report.json>`, 임의 이미지는 `python -P scripts/contact_sheet.py a.png b.png --out sheet.jpg`.
 - 1턴: 시트를 읽고 칸 라벨을 들어 결함(검은 화면·가림·빠진 물체·시점 어긋남)을 전부 적습니다. 2턴: 의심되는 칸만 원본 해상도 캡처를 열어 확인합니다. 시트는 축소본이라 작은 결함(깜빡임·계단·얇은 틈)이 없다는 근거가 되지 않습니다.
 
+## 1:1 타일 크롭 — 첫 프레임부터 검수
+
+시트는 축소본이라 텍스처 누락·흐린 텍스처·이음새·계단 현상이 안 보입니다. **첫 최종 프레임이 나오면 바로** 원본 픽셀로 자른 시트를 읽습니다. 배치를 다 끝낸 뒤에 찾으면 고칠 것이 늘어납니다.
+
+```
+python -P scripts/contact_sheet.py frame.png --tile-crop --out crops.png          # 중앙 + 사분면 중심(각 640x360)
+python -P scripts/contact_sheet.py frame.png --tile-crop --region 900,400 --region 0,0,800,200
+```
+
+- `--region X,Y[,W,H]`는 좌상단 좌표이며 여러 번 줄 수 있습니다. 축소하지 않습니다(1:1 크롭 방식 출처: Prithvi-Web/cinematic-city-blender, MIT).
+- 순서: 전체 시트로 구도·누락 확인 → 타일 크롭으로 세부 확인 → 의심되는 좌표를 `--region`으로 다시 자릅니다.
+
 ## 개선 루프
 
 `python -P scripts/refine_loop.py --config <설정> [--defect <결함.json>] --out <dir> [--max-iter 3]` → `<out>/refine.json`(반복별 점수·적용 연산·되돌림·최종 재검증).

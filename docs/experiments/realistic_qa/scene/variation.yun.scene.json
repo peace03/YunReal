@@ -1,0 +1,2137 @@
+{
+ "version": "1.0",
+ "entities": [
+  {
+   "id": "cam",
+   "name": "cam",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.2,
+      8.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 55,
+     "near_plane": 0.1,
+     "far_plane": 500,
+     "primary": true
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "name": "sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      10,
+      0
+     ],
+     "rotation_euler_deg": [
+      -45,
+      30,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "DirectionalLight": {}
+   }
+  },
+  {
+   "id": "ground",
+   "name": "ground",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.1,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      40,
+      0.2,
+      40
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/ground.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_0",
+   "name": "plank_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -6.15,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_1",
+   "name": "plank_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.8500000000000005,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_2",
+   "name": "plank_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.550000000000001,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_3",
+   "name": "plank_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.25,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_4",
+   "name": "plank_4",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.95,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_5",
+   "name": "plank_5",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.65,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_6",
+   "name": "plank_6",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.3500000000000005,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_7",
+   "name": "plank_7",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.050000000000001,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_8",
+   "name": "plank_8",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.7500000000000004,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_9",
+   "name": "plank_9",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.4500000000000006,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_10",
+   "name": "plank_10",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.1500000000000004,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_11",
+   "name": "plank_11",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.8500000000000005,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_12",
+   "name": "plank_12",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5500000000000007,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_13",
+   "name": "plank_13",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.2500000000000004,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_14",
+   "name": "plank_14",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.9500000000000002,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_15",
+   "name": "plank_15",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.6500000000000004,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_16",
+   "name": "plank_16",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.3500000000000005,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_17",
+   "name": "plank_17",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.0500000000000007,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_18",
+   "name": "plank_18",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.7500000000000009,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_19",
+   "name": "plank_19",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.4500000000000002,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_20",
+   "name": "plank_20",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.15000000000000036,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_21",
+   "name": "plank_21",
+   "components": {
+    "Transform": {
+     "position": [
+      0.14999999999999947,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_22",
+   "name": "plank_22",
+   "components": {
+    "Transform": {
+     "position": [
+      0.4499999999999993,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_23",
+   "name": "plank_23",
+   "components": {
+    "Transform": {
+     "position": [
+      0.7499999999999991,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_24",
+   "name": "plank_24",
+   "components": {
+    "Transform": {
+     "position": [
+      1.049999999999999,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_25",
+   "name": "plank_25",
+   "components": {
+    "Transform": {
+     "position": [
+      1.3499999999999996,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_26",
+   "name": "plank_26",
+   "components": {
+    "Transform": {
+     "position": [
+      1.6499999999999995,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_27",
+   "name": "plank_27",
+   "components": {
+    "Transform": {
+     "position": [
+      1.9499999999999993,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_28",
+   "name": "plank_28",
+   "components": {
+    "Transform": {
+     "position": [
+      2.25,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_29",
+   "name": "plank_29",
+   "components": {
+    "Transform": {
+     "position": [
+      2.549999999999999,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_30",
+   "name": "plank_30",
+   "components": {
+    "Transform": {
+     "position": [
+      2.8499999999999996,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_31",
+   "name": "plank_31",
+   "components": {
+    "Transform": {
+     "position": [
+      3.1499999999999986,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_32",
+   "name": "plank_32",
+   "components": {
+    "Transform": {
+     "position": [
+      3.4499999999999993,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_33",
+   "name": "plank_33",
+   "components": {
+    "Transform": {
+     "position": [
+      3.75,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_34",
+   "name": "plank_34",
+   "components": {
+    "Transform": {
+     "position": [
+      4.049999999999999,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_35",
+   "name": "plank_35",
+   "components": {
+    "Transform": {
+     "position": [
+      4.35,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_36",
+   "name": "plank_36",
+   "components": {
+    "Transform": {
+     "position": [
+      4.649999999999999,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_37",
+   "name": "plank_37",
+   "components": {
+    "Transform": {
+     "position": [
+      4.949999999999999,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_38",
+   "name": "plank_38",
+   "components": {
+    "Transform": {
+     "position": [
+      5.25,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_39",
+   "name": "plank_39",
+   "components": {
+    "Transform": {
+     "position": [
+      5.549999999999999,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_40",
+   "name": "plank_40",
+   "components": {
+    "Transform": {
+     "position": [
+      5.85,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "plank_41",
+   "name": "plank_41",
+   "components": {
+    "Transform": {
+     "position": [
+      6.149999999999999,
+      1.9,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.28,
+      3.8,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/plank.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_0",
+   "name": "window_0_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.9,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_1",
+   "name": "window_0_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5000000000000004,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_2",
+   "name": "window_0_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.1000000000000005,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_3",
+   "name": "window_0_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.7000000000000011,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_4",
+   "name": "window_0_4",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6999999999999993,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_5",
+   "name": "window_0_5",
+   "components": {
+    "Transform": {
+     "position": [
+      2.0999999999999996,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_6",
+   "name": "window_0_6",
+   "components": {
+    "Transform": {
+     "position": [
+      3.4999999999999982,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_0_7",
+   "name": "window_0_7",
+   "components": {
+    "Transform": {
+     "position": [
+      4.899999999999999,
+      1.1,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_0",
+   "name": "window_1_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.9,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_1",
+   "name": "window_1_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5000000000000004,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_2",
+   "name": "window_1_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.1000000000000005,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_3",
+   "name": "window_1_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.7000000000000011,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_4",
+   "name": "window_1_4",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6999999999999993,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_5",
+   "name": "window_1_5",
+   "components": {
+    "Transform": {
+     "position": [
+      2.0999999999999996,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_6",
+   "name": "window_1_6",
+   "components": {
+    "Transform": {
+     "position": [
+      3.4999999999999982,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_1_7",
+   "name": "window_1_7",
+   "components": {
+    "Transform": {
+     "position": [
+      4.899999999999999,
+      2.4000000000000004,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_0",
+   "name": "window_2_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.9,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_1",
+   "name": "window_2_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5000000000000004,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_2",
+   "name": "window_2_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.1000000000000005,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_3",
+   "name": "window_2_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.7000000000000011,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_4",
+   "name": "window_2_4",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6999999999999993,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_5",
+   "name": "window_2_5",
+   "components": {
+    "Transform": {
+     "position": [
+      2.0999999999999996,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_6",
+   "name": "window_2_6",
+   "components": {
+    "Transform": {
+     "position": [
+      3.4999999999999982,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "window_2_7",
+   "name": "window_2_7",
+   "components": {
+    "Transform": {
+     "position": [
+      4.899999999999999,
+      3.7,
+      -0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8,
+      0.9,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/window.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_0",
+   "name": "post_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.4,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_1",
+   "name": "post_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.2,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_2",
+   "name": "post_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0000000000000004,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_3",
+   "name": "post_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.8000000000000007,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_4",
+   "name": "post_4",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.6000000000000005,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_5",
+   "name": "post_5",
+   "components": {
+    "Transform": {
+     "position": [
+      0.5999999999999996,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_6",
+   "name": "post_6",
+   "components": {
+    "Transform": {
+     "position": [
+      1.799999999999999,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_7",
+   "name": "post_7",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_8",
+   "name": "post_8",
+   "components": {
+    "Transform": {
+     "position": [
+      4.199999999999999,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post_9",
+   "name": "post_9",
+   "components": {
+    "Transform": {
+     "position": [
+      5.399999999999999,
+      0.5,
+      1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      1.0,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/post.yun.mat.json"
+    }
+   }
+  }
+ ]
+}

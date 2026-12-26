@@ -20,6 +20,13 @@ description: YunReal 월드·게임플레이 — 지형 생성(클립맵·32레�
 6. 상호작용: `interact.input`(잡기·드래그·던지기, `steps`로 헤드리스 구동) → `interact.status`(이벤트), `physics.stats`.
 7. 서사·포렌식: `narrative.status`·`narrative.act`·`narrative.hint`·`narrative.export_ink`, `forensics.scan`·`forensics.break`·`forensics.timeline`·`forensics.status`.
 
+## NPC·군중의 보폭-속도 동기화 (발 미끄러짐 방지)
+
+- 걷기·달리기 클립은 만들어진 속도가 있습니다: `클립 속도(m/s) = 한 사이클 이동 거리 / 사이클 시간`. 이동하는 NPC는 `재생 배율 = 실제 이동 속도 / 클립 속도`로 맞추고, 속도를 바꿀 때 재생 배율도 같이 바꿉니다. 정지하면 idle로 전환합니다.
+- `VatCrowd`는 `playback`이 그 배율입니다. 군중 전체에 하나만 적용되므로 속도가 다른 무리는 `VatCrowd`를 나눕니다.
+- `VatCrowd` 인스턴스는 스스로 이동하지 않습니다. 걷기 클립을 쓰려면 엔티티를 같은 속도(`클립 속도 × playback`)로 옮기고, 제자리 군중에는 idle 계열 클립을 씁니다.
+- 배율이 0.7~1.3 밖이면 배율로 버티지 말고 걷기/조깅/달리기 클립을 바꿉니다. 발 미끄러짐 판정은 `yunreal-character-anim`의 모션 QA.
+
 ## 주의
 
 - 지형 G-버퍼는 기존 2.0 ms 시험 실패가 있다(제외 대상). 컨트롤 맵은 +0.2 ms 이내.

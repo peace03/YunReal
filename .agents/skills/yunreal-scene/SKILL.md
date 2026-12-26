@@ -19,6 +19,18 @@ description: YunReal 장면 파일(`*.yun.scene.json`)과 라이브 ECS 월드�
 6. 저장: `scene.save {"path": ...}` 또는 변경분만 `scene.save_delta`(엔티티별 merge patch). 실패·악화 시 `scene.rollback`.
 7. 여러 단계는 `batch.run`으로 묶어 조건부 실행(앞 단계 실패 시 중단).
 
+## 그레이박스 선고정 (실사 장면)
+
+디테일·에셋을 놓기 **전에** 회색 박스만으로 화면을 확정합니다. 에셋을 놓은 뒤에 카메라를 옮기면 배치와 조명을 다시 해야 합니다.
+
+1. 주요 덩어리를 `procedural://cube`와 무채색 재질(알베도 0.5, 러프니스 0.8)로 세웁니다. 크기는 실제 미터 단위입니다.
+2. 고정합니다: 카메라 위치·방향, 렌즈(화각), 태양 고도·방위(`DirectionalLight`), 화면의 실루엣·지평선.
+3. `render.capture_aov`로 검증합니다(구도·그림자 방향·실루엣이 읽히는가). 통과하면 `scene.checkpoint {"label":"greybox_locked"}`, 그다음에 에셋으로 교체합니다. 교체 중 카메라·태양은 바꾸지 않습니다.
+
+## 반복 메시의 복제 티 없애기
+
+창문·판자·기둥·소품처럼 같은 메시·재질을 여러 번 놓은 곳은 재질에 `per_instance_variation`(0~1, 기본 0 = 꺼짐)을 줍니다: `material.write {"material_path":"...","per_instance_variation":0.5}`. 배치마다 알베도 색조(강도 1에서 약 ±14°)·명도(±25%)와 러프니스(±0.2)가 조금씩 달라집니다. 값은 엔티티 ID에서 나오므로 LOD 전환·스트리밍에도 유지됩니다. 0.3~0.6이 자연스럽습니다. 불투명 G-버퍼 메시에만 적용됩니다(투명 유리·식생 산포·VAT 군중·RT 반사 히트는 그대로).
+
 ## 컴포넌트 메모
 
 - 물리 물체는 보통 부모(`RigidBody` + `Collider`) + 자식(`MeshRenderer`) 구조다(우프실론). 상자·구·캡슐 콜라이더는 **스케일을 무시**하므로 `half_extents`를 월드 크기로 적는다. `mesh`/`convex`는 `MeshRenderer.mesh`와 스케일을 따른다.
