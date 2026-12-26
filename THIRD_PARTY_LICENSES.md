@@ -3759,4 +3759,33 @@ by any of these companies.
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+## azakhary/humanoit — Soft Porcelain v1 피부 지도 3장 (커밋 31ebd492) — MIT License (Phase J-3)
+
+- 출처: https://github.com/azakhary/humanoit (커밋 `31ebd492d41543327421d4ff33850549b15a675b`), 파일은 프로젝트 공개 라이브러리에서 SHA-256 고정으로 받습니다.
+- 받은 것: `color.png`, `gray.png`, `normal.png` 세 장뿐입니다. 업스트림 `LICENSES.md`는 이 세 장에만 MIT를 적용하고 참고 사진과 캐릭터 모델은 제외한다고 명시합니다. 사진·캐릭터·리그·DNA·코드는 받지 않았습니다.
+- 저장소에 넣은 것: 수정본 `samples/skyline42/skin/soft_porcelain_v1/{color,gray,normal}.jpg` (이음매 제거, 저주파 대비 축소, 1024 px, JPEG 재인코딩). 도구: `packs/skin/tools/porcelain_tiles.py`.
+
+```
+MIT License
+
+Copyright (c) 2026 Avetis Zakharyan and Humanoit contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

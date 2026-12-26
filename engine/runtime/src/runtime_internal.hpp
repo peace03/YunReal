@@ -666,6 +666,9 @@ struct EngineRuntime::Impl {
     /// Phase J-1: strand hair of the characters drawn this frame (none = no pass).
     [[nodiscard]] Result<void> register_hair_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,
                                                     const render::PbrLightData& lights);
+    /// Phase J-3: skin and eyes of the characters drawn this frame (none = no pass).
+    [[nodiscard]] Result<void> register_skin_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,
+                                                    const render::PbrLightData& lights);
     void release_characters();
     [[nodiscard]] Result<std::string> character_status_json(std::string_view params);
     [[nodiscard]] Result<std::string> character_drive_json(std::string_view params);

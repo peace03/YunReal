@@ -14,7 +14,29 @@
     {"id": "facebookresearch/MHR", "version": "v1.2.2", "commit": "137525d1f27011afe65e475b9b3071518d43f954", "copyright": "Copyright (c) Meta Platforms, Inc. and affiliates.",
      "license": {"spdx": "Apache-2.0", "version": "2.0, LICENSE at v1.2.2 (standard text)", "url": "https://github.com/facebookresearch/MHR/blob/v1.2.2/LICENSE", "verified": "2026-12-26", "obligations": ["keep the copyright notice and license text (THIRD_PARTY_LICENSES.md)", "state changes in adapted files"]},
      "notice": false, "ml_weights": false, "used_in": ["packs/body/tools/mhr_rig.py"],
-     "note": "Rig evaluation ported from PyTorch to NumPy. Upstream has no NOTICE file. The model data is pack:body. The SMPL conversion tool was not taken."}
+     "note": "Rig evaluation ported from PyTorch to NumPy. Upstream has no NOTICE file. The model data is pack:body. The SMPL conversion tool was not taken."},
+    {
+      "id": "azakhary/humanoit",
+      "version": "Soft Porcelain v1",
+      "commit": "31ebd492d41543327421d4ff33850549b15a675b",
+      "copyright": "Copyright (c) 2026 Avetis Zakharyan and Humanoit contributors",
+      "license": {
+        "spdx": "MIT",
+        "version": "LICENSE and LICENSES.md at the pinned commit",
+        "url": "https://github.com/azakhary/humanoit/blob/31ebd492d41543327421d4ff33850549b15a675b/LICENSES.md",
+        "verified": "2026-12-26",
+        "obligations": [
+          "keep the copyright and permission notice (THIRD_PARTY_LICENSES.md, LICENSE.txt next to the maps)"
+        ]
+      },
+      "notice": false,
+      "ml_weights": false,
+      "used_in": [
+        "samples/skyline42/skin/soft_porcelain_v1/LICENSE.txt",
+        "packs/skin/tools/porcelain_tiles.py"
+      ],
+      "note": "Only color.png, gray.png and normal.png, as modified tiles. The reference photo, character models, rigs, DNA and code were not taken."
+    }
   ],
   "packs": {
     "tts": {

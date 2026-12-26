@@ -39,6 +39,11 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 - 엔진 캐릭터로: `character.condition`. 치수가 있는 소스는 `target_height_m`을 생략해야 제 키가 유지된다.
 - 다른 캐릭터의 클립: `character.condition {retarget:[{source_path, clips, joint_map}]}` → `rt_<클립>`. `report.retargeted`의 발목 오차(걷기 5 mm 이하가 정상)와 발 미끄러짐을 본다. 한계: `docs/experiments/phase_j2/IMPOSSIBLE.md`.
 
+## 피부·눈, 의복 다시 맞추기(Phase J-3)
+
+- 켜기: `SkinnedCharacter.skin` 또는 `character.drive {skin:"skin/j3_natural.skin.json"}`, 빈 문자열은 끔. 레시피의 `tone`에서 피부색, `eyes`에서 `iris`·`pupil`·`gaze_deg`, `scatter`에서 번짐 폭을 바꾼다. 확인은 `character.status`의 `skin_draws`.
+- 몸 치수가 바뀐 의복: `packs/garment/tools/garment_refit.py --measurements body.json`(`packs/garment/README.md`). 한계: `docs/experiments/phase_j3/IMPOSSIBLE.md`.
+
 ## 얼굴·립싱크·컷신(F2-a)
 
 1. 얼굴 상태: `facial.status`(셰이프 수·적용 대상·업데이트 ms). 처음 `facial.*`를 부르기 전엔 런타임 상태가 없다(기본 꺼짐, 0픽셀). 첫 프레임 전이면 `render.profile_frame`을 한 번 돌린다.

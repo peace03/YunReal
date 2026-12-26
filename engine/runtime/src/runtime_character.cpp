@@ -142,6 +142,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     cr.facial_ms = 0.0;
     cr.garment_ms = 0.0;
     cr.hair_draws.clear();
+    cr.skin_draws.clear();
     cr.last_sim_time = sim_time_seconds;
     ++cr.frame;
     cr.skipped = 0;
@@ -172,6 +173,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             if (inst.anim) {
                 cr.drop_garments(inst);
                 cr.drop_hair(inst);
+                cr.drop_skin(inst);
                 cr.skinning.remove_instance(inst.skin);
             }
             auto s = cr.skinning.add_instance((*a)->mesh_id);
@@ -231,6 +233,9 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 overlay.material.fx = extra;
                 draws.push_back(std::move(overlay));
             }
+            if (inst.skin_look && !fx.hidden && !fx.surface && !fx.cloak) { // an effect on the surface keeps the ordinary look
+                cr.emit_skin(inst, d, m, [this](const std::filesystem::path& p, bool srgb) { return get_or_upload_texture(p, srgb); }, draws);
+            }
             if (!fx.hidden) draws.push_back(std::move(d));
             if (inst.hair && !fx.hidden) cr.emit_hair(inst, m, draws);
             inst.prev_model = model_arr;
@@ -270,6 +275,9 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             }
             if (!c.hair.empty() || inst.hair) {
                 if (auto r = cr.update_hair(inst, c.hair, **a, active_scene_dir, cr.scrub_palette); !r) cr.skip(e.id(), r.error());
+            }
+            if (!c.skin.empty() || inst.skin_look) {
+                if (auto r = cr.update_skin(inst, c.skin, **a, active_scene_dir, cr.scrub_palette); !r) cr.skip(e.id(), r.error());
             }
             inst.skinned = true;
             emit(scrub_model, 1u);
@@ -430,6 +438,11 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                     cr.skip(e.id(), r.error()); // drawn bald: a bad recipe must not hide the character
                 }
             }
+            if (!c.skin.empty() || inst.skin_look) { // Phase J-3, off by default
+                if (auto r = cr.update_skin(inst, c.skin, **a, active_scene_dir, active_palette); !r) {
+                    cr.skip(e.id(), r.error()); // drawn with the plain material
+                }
+            }
             if (!inst.anim_graph && inst.anim->stats().state == animation::LocoState::Reach &&
                 inst.anim->stats().clip_time >= asset.rig.clips[static_cast<usize>(asset.clip_reach)].duration_sec) {
                 inst.reached = true;
@@ -451,6 +464,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         if (it->second.seen != cr.frame) {
             cr.drop_garments(it->second);
             cr.drop_hair(it->second);
+            cr.drop_skin(it->second);
             cr.skinning.remove_instance(it->second.skin);
             it = cr.instances.erase(it);
         } else {

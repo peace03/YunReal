@@ -6,6 +6,8 @@ add_library(yr_render_skin STATIC
     src/nedo_solver.cpp
     src/hair_strands.cpp
     src/hair_strands_setup.cpp
+    src/skin_shading.cpp
+    src/skin_shading_setup.cpp
 )
 add_library(yr::render_skin ALIAS yr_render_skin)
 

@@ -199,6 +199,7 @@ Validated against `schemas/yun.mat.schema.json`.
 - **소프트 조직(항목 204, Phase D1-b)**: `SkinnedCharacter::soft_tissue`(빈 문자열 = 끔, `all` 또는 `face,biceps_l,biceps_r,belly` 쉼표 목록), `soft_activation`(수동 부위 근육 활성화 0~1, 이두는 팔꿈치 굽힘에서 자동), `soft_substeps`(기본 4). 부위는 처음 켤 때 빌드하고 URO 간격 1일 때만 돕니다. 끄면 비트 동일.
 - **재봉 의복(Phase I-1b)**: `SkinnedCharacter::garments`(빈 문자열 = 끔, 또는 장면 기준 `.garment.json` 경로의 쉼표 목록, 안쪽 옷부터 최대 4벌). 처음 보일 때 몸 메시 위에 봉제·드레이프하고(`load_ms`), 이후 포즈가 바뀌는 프레임마다 XPBD로 풀어 표시 메시를 `character_skinning` 패스로 올립니다. 켜면 URO 간격은 1로 고정됩니다. 0.05초를 넘는 스텝이나 순간 이동은 드레이프에서 다시 시작합니다. 재질은 의복 파일의 `material`. 파일이 잘못되면 옷만 빠지고 캐릭터는 그립니다(`skip_error`). 끄면 비트 동일.
 - **가닥 머리카락(Phase J-1)**: `SkinnedCharacter::hair`(빈 문자열 = 끔, 장면 기준 `.hair.json` 레시피 경로, `auto` = Character Conditioner가 `*.character.json`에 적은 레시피). 처음 보일 때 두피에 가닥을 심고(CPU 약 0.5~1.3초, `load_ms`) 머리 관절에 강체로 붙입니다. 레시피는 `scalp`·`style`·`clump`·`curl`(`none`|`helix`|`wave`)·`frizz`·`look`이며 모르는 키와 범위 밖 값은 거부합니다(`animation/hair_groom.hpp`). 레시피가 잘못되면 머리카락만 빠집니다(`skip_error`). 끄면 비트 동일.
+- **피부와 눈(Phase J-3)**: `SkinnedCharacter::skin`(빈 문자열 = 끔, 장면 기준 `.skin.json` 레시피 경로). 처음 쓸 때 얼굴 랜드마크로 입술·눈썹·눈꺼풀 자리를 찾고, 눈꺼풀 가장자리에 맞춘 안구와 정점별 피부 두께를 한 번 만듭니다. 메시·리그는 바꾸지 않습니다. 얼굴을 못 찾은 캐릭터는 피부만 적용됩니다. 레시피가 잘못되면 한 번 경고하고 원래 재질로 그립니다. `SurfaceFx`가 표면을 바꾸는 동안에도 원래 재질입니다.
 - MCP: `character.status`, `character.drive`(5절).
 
 ### 포렌식 (`ForensicScan`, `ForensicScannable`, `ForensicOverlay`, `ForensicHologram`, `ForensicTimeline`, `Destructible`, 항목 205, Phase D1-c)

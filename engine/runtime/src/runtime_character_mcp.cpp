@@ -94,6 +94,8 @@ struct Status {
     u32 hair_strands_total = 0;
     u32 hair_points = 0;      ///< control points lit last frame
     u32 hair_triangles = 0;
+    u32 skin_draws = 0;       ///< Phase J-3: skin and eye draws of the last frame
+    u64 skin_gpu_bytes = 0;   ///< their bind data (without maps and transient targets)
     u64 hair_gpu_bytes = 0;   ///< groom buffers of the drawn characters
     f64 garment_ms = 0.0;     ///< Phase I-1b: CPU ms of every garment step + display mesh, last frame
     f64 soft_ms = 0.0;        ///< Item 204: CPU ms of every soft tissue solver step, last frame
@@ -119,6 +121,7 @@ struct DriveParams {
     std::optional<u32> soft_substeps;
     std::optional<std::string> garments;
     std::optional<std::string> hair;
+    std::optional<std::string> skin;
     std::optional<bool> soft_bench;     ///< all characters
 };
 
@@ -161,6 +164,9 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
         st.hair_points = hs.points;
         st.hair_triangles = hs.triangles;
         st.hair_gpu_bytes = hs.gpu_bytes;
+        const render::SkinShadingStats ks = cr.skin_shading.stats();
+        st.skin_draws = cr.skin_draws.empty() ? 0u : ks.draws;
+        st.skin_gpu_bytes = cr.skin_draws.empty() ? 0u : ks.gpu_bytes;
         st.soft_ms = cr.soft_ms;
         st.soft_dispatches = ss.soft_dispatches_last_record;
         st.soft_vertices = ss.soft_vertices_last_record;
@@ -277,6 +283,7 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
         if (p.soft_tissue) c.soft_tissue = *p.soft_tissue;
         if (p.garments) c.garments = *p.garments;
         if (p.hair) c.hair = *p.hair;
+        if (p.skin) c.skin = *p.skin;
         if (p.soft_activation) c.soft_activation = std::clamp(*p.soft_activation, 0.0f, 1.0f);
         if (p.soft_substeps) c.soft_substeps = std::clamp(*p.soft_substeps, 1u, 16u);
         ++changed;

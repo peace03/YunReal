@@ -870,6 +870,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         return std::unexpected(r.error());
     }
     zone_postfx_register.end();
+    // Phase J-3 skin and eyes: replaces the lit colour of those pixels before anything is composited on it.
+    if (auto r = register_skin_passes(render_graph, camera, lights); !r) return std::unexpected(r.error());
     // Phase J-1 strand hair: the first of the passes composited onto hdr_lit before TAA (it writes depth).
     if (auto r = register_hair_passes(render_graph, camera, lights); !r) return std::unexpected(r.error());
     if (pbr_pipeline.has_light_shafts()) {

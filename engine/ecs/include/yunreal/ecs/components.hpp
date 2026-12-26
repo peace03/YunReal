@@ -1075,6 +1075,8 @@ struct SkinnedCharacter {
     /// Phase J-1 strand hair: "" = none (default), a .hair.json recipe relative to the scene, or "auto" =
     /// the one the character's own .character.json names. Rigid to the head joint.
     std::string hair;
+    /// Phase J-3 skin and eyes: "" = none (default, the plain material), or a .skin.json recipe relative to the scene.
+    std::string skin;
     // Live state (saved)
     std::string state = "idle";
     u32 waypoint = 0;

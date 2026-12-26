@@ -668,6 +668,8 @@ export interface SkinnedCharacter {
     garments?: string;
     /** Phase J-1 strand hair: "" (none) | .hair.json recipe | auto (the character's own) */
     hair?: string;
+    /** Phase J-3 skin and eyes: "" (plain material) | .skin.json recipe */
+    skin?: string;
     /** Live: idle | walk | stop | reach */
     state?: string;
     waypoint?: number;

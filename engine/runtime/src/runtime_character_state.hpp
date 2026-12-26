@@ -9,6 +9,7 @@
 #include "yunreal/animation/character_limits.hpp"
 #include "yunreal/animation/garment.hpp"
 #include "yunreal/animation/hair_groom.hpp"
+#include "yunreal/animation/skin_look.hpp"
 #include "yunreal/animation/soft_tissue.hpp"
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/facial/blendshapes.hpp"
@@ -16,10 +17,12 @@
 #include "yunreal/facial/facial_player.hpp"
 #include "yunreal/render/character_skinning.hpp"
 #include "yunreal/render/hair_strands.hpp"
+#include "yunreal/render/skin_shading.hpp"
 
 #include <array>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -151,6 +154,34 @@ struct EngineRuntime::Impl::CharacterRuntime {
     };
     render::HairStrands hair;
     std::vector<render::HairDraw> hair_draws; ///< this frame
+    /// Phase J-3 (runtime_character_skin.cpp): bind data of one asset and recipe, shared while drawn.
+    struct SkinSet {
+        SkinSet() = default;
+        SkinSet(const SkinSet&) = delete;
+        SkinSet& operator=(const SkinSet&) = delete;
+        ~SkinSet();
+        render::SkinShading* owner = nullptr;
+        rhi::IRhiDevice* device = nullptr;
+        std::string name;
+        std::array<std::filesystem::path, 3> maps; ///< colour, gray, normal ("" = without)
+        render::SkinMaterial material;
+        std::shared_ptr<const render::SkinMaterial> shared; ///< `material` with the current texture handles
+        u32 joint = 0; ///< palette index of the head
+        u32 body = 0, eyes = 0;
+        rhi::BufferHandle eye_vb, eye_ib;
+        u32 eye_indices = 0;
+    };
+    std::unordered_map<std::string, std::weak_ptr<SkinSet>> skin_sets;
+    struct SkinLook {
+        std::string source; ///< component value it was built from
+        std::shared_ptr<SkinSet> set; ///< null: the build failed (reported once)
+        Mat4 pose{1.0f};
+        Mat4 prev_head{1.0f};
+        bool has_prev = false;
+    };
+    render::SkinShading skin_shading;
+    std::vector<render::SkinDraw> skin_draws; ///< this frame
+    using TextureLookup = std::function<rhi::TextureHandle(const std::filesystem::path&, bool srgb)>;
     static u32 lod_level(u32 interval) { return interval >= 4u ? 2u : interval >= 2u ? 1u : 0u; }
     std::unordered_map<std::string, Asset> assets;
     struct Instance {
@@ -181,6 +212,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         bool soft_active = false;                      ///< solvers reset and stepping (near: URO interval 1)
         std::unique_ptr<Garments> garments;            ///< Phase I-1b, null unless the component lists garments
         std::unique_ptr<Hair> hair;                    ///< Phase J-1, null unless the component names a recipe
+        std::unique_ptr<SkinLook> skin_look;           ///< Phase J-3, null unless the component names a recipe
         std::unique_ptr<Facial> facial;                ///< Item 221, null unless a facial tool used it
         std::unique_ptr<anim::AnimGraphInstance> anim_graph; ///< Phase G3-a, null unless anim_graph.attach used it
         Vec3 root_motion_accum{0.0f};
@@ -235,8 +267,12 @@ struct EngineRuntime::Impl::CharacterRuntime {
         if (!device) return;
         device->wait_idle();
         for (auto& [id, c] : crowds) retire_crowd(c);
-        for (auto& [id, inst] : instances) drop_hair(inst);
+        for (auto& [id, inst] : instances) {
+            drop_hair(inst);
+            drop_skin(inst);
+        }
         hair.destroy(*device);
+        skin_shading.destroy(*device);
         skinning.destroy();
     }
 
@@ -260,6 +296,13 @@ struct EngineRuntime::Impl::CharacterRuntime {
     Result<std::shared_ptr<const HairSet>> hair_set(const std::filesystem::path& scene_dir, const std::string& hair, const Asset& a);
     void drop_hair(Instance& inst);
     void emit_hair(Instance& inst, const Mat4& model, std::vector<render::PbrDrawItem>& draws);
+    /// Phase J-3: builds the skin's bind data once, then follows the head joint (eyeballs).
+    Result<void> update_skin(Instance& inst, const std::string& want, Asset& a, const std::filesystem::path& scene_dir,
+                             std::span<const Mat4> palette);
+    Result<std::shared_ptr<SkinSet>> skin_set(const std::filesystem::path& scene_dir, const std::string& skin, Asset& a);
+    void drop_skin(Instance& inst);
+    void emit_skin(Instance& inst, const render::PbrDrawItem& body, const Mat4& model, const TextureLookup& texture,
+                   std::vector<render::PbrDrawItem>& draws);
     /// Item 221: builds the face shapes of the asset once (failure remembered in face_error).
     void build_face(Asset& a);
     /// Item 221: facial player step + morph offsets of one skinned instance this frame.
