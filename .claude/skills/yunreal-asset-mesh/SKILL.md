@@ -29,6 +29,17 @@ description: YunReal 에셋 파이프라인 — glTF/GLB 가져오기, Asset Con
 4. Sketchfab·Objaverse·SimReady·ABO 결과는 라이선스와 별개로 **상표·저작권을 눈으로 확인**합니다(실제 브랜드 로고·포장, 알려진 게임·영화를 닮은 캐릭터·소품). 의심되면 쓰지 않습니다.
 5. 작업이 끝나면 캐시 `~/.game-assets/cache`(`GAME_ASSETS_HOME`을 바꿨다면 그 아래 `cache`)를 지웁니다. 상위 폴더는 지우지 않습니다.
 
+## Blender headless 규칙
+
+Blender로 메시·장면·프레임을 만들 때는 같은 폴더의 `blender_shots.py`(SHOTS·PROPS 표 + 공용 팩토리)에서 시작합니다.
+
+1. 실행은 항상 `blender -b --factory-startup --python-exit-code 1 -P <script.py> -- --out <dir>`. `--python-exit-code 1`은 `-P`보다 앞에 둡니다(없으면 스크립트가 예외로 죽어도 종료 코드 0). 창을 띄우지 않습니다.
+2. PRNG 시드는 상수로 고정합니다(`random.Random(SEED)`, Cycles `seed`). 시각·프로세스 상태에서 시드를 만들지 않습니다. 같은 표는 같은 픽셀이어야 합니다.
+3. 물체와 컷은 표(PROPS·SHOTS)의 행으로만 추가합니다. 물체마다 따로 쓴 생성 코드를 늘리지 않습니다.
+4. 시험용 스위치(`--test`, 환경 변수 분기, 디버그 플래그)를 커밋하지 않습니다.
+5. 프레임 확인은 일회용 `-f`로 합니다: `blender -b --factory-startup --python-exit-code 1 <scene.blend> -o <임시 폴더>/f_#### -f <n>`. 본 뒤 임시 폴더를 지웁니다.
+6. 여러 컷은 `scripts/contact_sheet.py`로 한 장에 모아 봅니다.
+
 ## E1 교훈(정량)
 
 - 평면 셰이딩 하드 서피스 메시는 ACMR ≤ 0.75가 수학적으로 불가능하다(정점/삼각형 하한 1.15~1.94). **ATVR ≤ 1.05**로 판정한다.

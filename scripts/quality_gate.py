@@ -15,6 +15,7 @@ Each category gives pass + a 0-1 sub-score; the score is the weighted mean x 100
 
   python -P scripts/quality_gate.py --config scripts/quality_gates/upsilon_core.json [--defect <patch.json>] [--out <dir>]
   python -P scripts/quality_gate.py --self-test
+--sheet adds <out>/sheet.jpg (scripts/contact_sheet.py).
 Exit code: 0 pass, 1 fail, 2 could not run. The verdict is printed and written to <out>/gate.json.
 """
 from __future__ import annotations
@@ -351,12 +352,22 @@ def run_gate(config_path, exe, out_dir, defect=None, tag="gate"):
     return v
 
 
+def write_sheet(report_path, out):
+    """Labelled contact sheet of a gate.json's captures (needs PIL, like the exposure check)."""
+    sys.path.append(os.path.join(REPO, "scripts"))  # also when loaded by path (tools/long_qa)
+    import contact_sheet
+    with open(report_path, encoding="utf-8") as f:
+        contact_sheet.sheet(contact_sheet.from_report(json.load(f)), out)
+    print(os.path.abspath(out), file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config")
     ap.add_argument("--defect", help="JSON list of entity-addressed patch ops applied to the live world first")
     ap.add_argument("--exe", default=DEFAULT_EXE)
     ap.add_argument("--out", default=os.path.join(REPO, "build", "quality_gate"))
+    ap.add_argument("--sheet", action="store_true", help="also write <out>/sheet.jpg")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
@@ -375,6 +386,8 @@ def main():
         return 2
     with open(os.path.join(a.out, "gate.json"), "w", encoding="utf-8") as f:
         json.dump(v, f, indent=1, ensure_ascii=False)
+    if a.sheet:
+        write_sheet(os.path.join(a.out, "gate.json"), os.path.join(a.out, "sheet.jpg"))
     print(json.dumps({k: v[k] for k in ("score", "pass", "failures", "elapsed_s")}, ensure_ascii=False))
     return 0 if v["pass"] else 1
 

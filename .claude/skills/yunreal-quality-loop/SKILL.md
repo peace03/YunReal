@@ -16,6 +16,14 @@ description: YunReal 장면 품질 게이트와 자동 개선 루프 — 캡처�
 3. 점수 = 가중 평균 × 100: budget 30, sightline 25, colliders 20, exposure 15, validation 10. 각 항목은 `pass`와 0~1 부분 점수, 실패 목록(`code`·`target`·`value`·`limit`, 시야선은 `first_blocker`)을 낸다.
 4. 측정은 엔진 MCP 도구만 쓴다: `render.profile_frame`(긴 측정 1회 + 단일 프레임 7회 중앙값 GPU ms·패스별 ms), `level.sightline`, `scene.inspect`, `render.capture_aov`(lit). 판정 로직 점검은 `--self-test`.
 
+## 컨택트 시트로 리뷰 (1~2턴)
+
+캡처를 한 장씩 열지 말고, 라벨(카메라·시각)이 붙은 시트 한 장(3×2 또는 4×2, 최대 8프레임)을 읽습니다.
+
+- 게이트에 `--sheet`를 붙입니다: `quality_gate.py ... --sheet` → `<out>/sheet.jpg`, `tools/long_qa/run.py ... --sheet` → `<실행 폴더>/sheet.jpg`(첫 시각과 마지막 시각).
+- 이미 있는 결과: `python -P scripts/contact_sheet.py --report <gate.json 또는 review_report.json>`, 임의 이미지는 `python -P scripts/contact_sheet.py a.png b.png --out sheet.jpg`.
+- 1턴: 시트를 읽고 칸 라벨을 들어 결함(검은 화면·가림·빠진 물체·시점 어긋남)을 전부 적습니다. 2턴: 의심되는 칸만 원본 해상도 캡처를 열어 확인합니다. 시트는 축소본이라 작은 결함(깜빡임·계단·얇은 틈)이 없다는 근거가 되지 않습니다.
+
 ## 개선 루프
 
 `python -P scripts/refine_loop.py --config <설정> [--defect <결함.json>] --out <dir> [--max-iter 3]` → `<out>/refine.json`(반복별 점수·적용 연산·되돌림·최종 재검증).

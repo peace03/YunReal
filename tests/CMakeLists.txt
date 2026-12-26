@@ -120,6 +120,8 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME motion_embed_cache_selftest
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/packs/motion/tools/test_embed_cache.py")
     set_tests_properties(motion_embed_cache_selftest PROPERTIES SKIP_RETURN_CODE 77)
+    add_test(NAME contact_sheet_selftest
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/contact_sheet.py" --self-test)
     add_test(NAME brief_to_slice_selftest
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/brief_to_slice.py" --self-test)
     # Editor in-app update: update_engine.ps1 against a temporary local bare repository.

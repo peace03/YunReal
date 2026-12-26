@@ -25,6 +25,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import axes  # noqa: E402
 import faults  # noqa: E402
+import props  # noqa: E402
 
 
 def _quality_gate():
@@ -240,7 +241,7 @@ class Run:
     def execute(self):
         t0 = time.time()
         try:
-            qg.apply_ops(self.s, self.sc.get("setup", []))
+            qg.apply_ops(self.s, self.sc.get("setup", []) + props.prop_ops(self.sc.get("props", []), self.sc.get("prop_defaults")))
             self.ev = []
             self.advance({"do": "keys"}, self.sc.get("settle_steps", 60))
             self.check_views("t0")
@@ -321,11 +322,13 @@ def main():
     ap.add_argument("--fault", help="name of an entry in the scenario's \"faults\"")
     ap.add_argument("--matrix", action="store_true")
     ap.add_argument("--clean-runs", type=int, default=3)
+    ap.add_argument("--sheet", action="store_true", help="also write sheet.jpg (first and last time, up to 8 frames)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         axes.self_test()
         faults.self_test()
+        props.self_test()
         return 0
     if not a.scenario:
         ap.error("--scenario is required")
@@ -337,7 +340,10 @@ def main():
             r = matrix(sc, a.exe, a.out, a.clean_runs)
             print(json.dumps({k: r[k] for k in ("pass", "false_fails", "missed_faults")}))
         else:
-            r = run_once(sc, a.exe, os.path.join(a.out, a.fault or "gate"), a.fault)
+            out = os.path.join(a.out, a.fault or "gate")
+            r = run_once(sc, a.exe, out, a.fault)
+            if a.sheet:
+                qg.write_sheet(os.path.join(out, "gate.json"), os.path.join(out, "sheet.jpg"))
             print(json.dumps(summary(r), indent=1, ensure_ascii=False))
     except (RuntimeError, OSError, KeyError, ValueError) as e:
         print(json.dumps({"pass": False, "error": f"{type(e).__name__}: {e}"}))

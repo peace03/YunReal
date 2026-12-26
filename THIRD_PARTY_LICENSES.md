@@ -216,6 +216,12 @@ YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합
    limitations under the License.
 ```
 
+## NVlabs/nanolize — nano-code2video (커밋 3622910) — Apache License 2.0 (설계 참고, 코드 미포함)
+
+- 저작권: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. 라이선스: <https://github.com/NVlabs/nanolize/blob/main/LICENSE>(2026-12-26 확인).
+- 사용 범위: 코드·프롬프트·에셋을 복사하지 않았습니다. 다음 아이디어만 참고해 새로 썼습니다: 라벨 붙은 컨택트 시트로 컷을 리뷰(`scripts/contact_sheet.py`), SHOTS·PROPS 선언 표와 공용 팩토리(`tools/long_qa/props.py`, `.claude/skills/yunreal-asset-mesh/blender_shots.py`), Blender headless 실행 규칙(`yunreal-asset-mesh` 스킬).
+- 그 저장소에 함께 있는 모션 캡처·글꼴·인체·사진 자산은 받지 않았습니다.
+
 ## Pluh Inc. Godot 4 VFX 애드온(2026) — MIT License (설계 참고, 코드 미포함)
 
 - 저작권: Copyright (c) 2026 Pluh Inc.
