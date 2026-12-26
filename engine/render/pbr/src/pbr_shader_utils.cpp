@@ -168,8 +168,10 @@ Result<InstanceUpload> upload_draw_instances(rhi::IRhiDevice& device,
     out.first.resize(draws.size(), 0u);
     out.count.resize(draws.size(), 0u);
     std::vector<InstanceDataGpu> gpu;
-    auto push = [&](const std::array<f32, 16>& model, const std::array<f32, 16>& prev) {
-        gpu.push_back({.model = model, .prev_model = prev, .normal_matrix = compute_normal_matrix(model)});
+    auto push = [&](const std::array<f32, 16>& model, const std::array<f32, 16>& prev, f32 seed) {
+        auto normal = compute_normal_matrix(model);
+        normal[15] = seed; // shaders cast normal_matrix to 3x3; gbuffer.slang reads the seed from here
+        gpu.push_back({.model = model, .prev_model = prev, .normal_matrix = normal});
     };
     for (usize i = 0; i < draws.size(); ++i) {
         const PbrDrawItem& d = draws[i];
@@ -178,10 +180,10 @@ Result<InstanceUpload> upload_draw_instances(rhi::IRhiDevice& device,
         }
         out.first[i] = static_cast<u32>(gpu.size());
         if (d.instances.empty()) {
-            push(d.model_matrix, d.prev_model_matrix);
+            push(d.model_matrix, d.prev_model_matrix, 0.0f);
         }
         for (const auto& inst : d.instances) {
-            push(inst.model, inst.prev_model);
+            push(inst.model, inst.prev_model, inst.variation_seed);
         }
         out.count[i] = static_cast<u32>(gpu.size()) - out.first[i];
     }

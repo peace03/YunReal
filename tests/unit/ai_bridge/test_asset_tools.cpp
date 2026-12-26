@@ -104,6 +104,15 @@ TEST_CASE("material.write sets alpha_mode, alpha_cutoff and uv_transform", "[ai_
                   ErrorCode::InvalidArgument));
 }
 
+TEST_CASE("material.write stores per_instance_variation in [0, 1]", "[ai_bridge][material][variation]") {
+    Project p;
+    REQUIRE(p.call("material.write", R"({"material_path":"../materials/plank.yun.mat.json","per_instance_variation":0.5})"));
+    const std::string text = read_text(p.root / "materials" / "plank.yun.mat.json");
+    CHECK(text.find("\"per_instance_variation\": 0.5") != std::string::npos);
+    CHECK(p.fails("material.write", R"({"material_path":"a.yun.mat.json","per_instance_variation":1.5})",
+                  yr::ErrorCode::InvalidArgument));
+}
+
 TEST_CASE("material.write creates, merges and stays inside the project", "[ai_bridge][material][security]") {
     Project p;
     p.png(p.root / "assets" / "red.png", 255);

@@ -346,6 +346,7 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
         {"water_normal_scroll_speed", &out_mat.water_normal_scroll_speed},
         {"ssr_reflection", &out_mat.ssr_reflection},
         {"env_reflection", &out_mat.env_reflection},
+        {"per_instance_variation", &out_mat.per_instance_variation},
         // ECR-G09 material layering.
         {"moss_amount", &layer.moss_amount},
         {"dust_amount", &layer.dust_amount},

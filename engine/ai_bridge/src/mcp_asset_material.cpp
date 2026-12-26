@@ -66,6 +66,9 @@ constexpr std::array<std::string_view, 8> kTextureSlots = {
         (p.roughness_factor && !unit(*p.roughness_factor))) {
         return bad("metallic_factor and roughness_factor must be in [0, 1].");
     }
+    if (p.per_instance_variation && !unit(*p.per_instance_variation)) {
+        return bad("per_instance_variation must be in [0, 1].");
+    }
     if (p.base_color_factor &&
         (p.base_color_factor->size() < 3 || p.base_color_factor->size() > 4 ||
          !std::ranges::all_of(*p.base_color_factor, unit))) {
@@ -210,6 +213,9 @@ constexpr std::array<std::string_view, 8> kTextureSlots = {
     }
     if (p.roughness_factor) {
         object_member(root, "scalars")["roughness"] = *p.roughness_factor;
+    }
+    if (p.per_instance_variation) {
+        object_member(root, "scalars")["per_instance_variation"] = *p.per_instance_variation;
     }
     if (p.base_color_factor) {
         object_member(root, "vectors")["base_color"] = number_array(*p.base_color_factor);

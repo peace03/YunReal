@@ -104,6 +104,8 @@ struct MaterialParams {
     std::optional<f64> metallic_factor;
     std::optional<f64> roughness_factor;
     std::optional<std::vector<f64>> emissive_factor;
+    /// Per-placement albedo / roughness offsets of GPU-instanced draws, [0, 1]; 0 = off.
+    std::optional<f64> per_instance_variation;
     std::optional<bool> double_sided;
     std::optional<std::map<std::string, f64>> scalars;
     std::optional<std::map<std::string, std::vector<f64>>> vectors;

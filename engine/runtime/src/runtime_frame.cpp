@@ -72,7 +72,9 @@ public:
 
     void add(rhi::BufferHandle vb, rhi::BufferHandle ib, u32 first_index, u32 index_count,
              const render::PbrMaterialData& material, const std::array<f32, 16>& model,
-             const std::array<f32, 16>& prev_model, const std::optional<std::array<f32, 6>>& bounds) {
+             const std::array<f32, 16>& prev_model, const std::optional<std::array<f32, 6>>& bounds,
+             u64 instance_key) {
+        const f32 seed = render::instance_variation_seed(instance_key);
         const u64 key = ((static_cast<u64>(vb.index) << 32u) | ib.index) ^
                         (((static_cast<u64>(first_index) << 32u) | index_count) *
                          0x9E3779B97F4A7C15ull);
@@ -81,7 +83,7 @@ public:
             render::PbrDrawItem& d = draws_[i];
             if (d.vertex_buffer == vb && d.index_buffer == ib && d.first_index == first_index &&
                 d.index_count == index_count && d.material == material) {
-                d.instances.push_back({.model = model, .prev_model = prev_model});
+                d.instances.push_back({.model = model, .prev_model = prev_model, .variation_seed = seed});
                 d.cullable = d.cullable && bounds.has_value();
                 if (d.cullable) {
                     for (usize a = 0; a < 3; ++a) {
@@ -99,7 +101,7 @@ public:
             .index_count = index_count,
             .first_index = first_index,
             .material = material,
-            .instances = {{.model = model, .prev_model = prev_model}},
+            .instances = {{.model = model, .prev_model = prev_model, .variation_seed = seed}},
             .world_bounds = bounds.value_or(std::array<f32, 6>{}),
             .cullable = bounds.has_value(),
         });
@@ -539,15 +541,15 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // The object itself (unless fully dissolved) and its cloak / see-through draws.
         const auto add_draw = [&](const CachedGpuMesh& m, const asset::LodRange& range, const render::PbrMaterialData& material,
                                   const std::array<f32, 16>& model_m, const std::array<f32, 16>& prev_m,
-                                  const std::optional<std::array<f32, 6>>& cull) {
-            if (!fx.hidden) batcher.add(m.vb, m.ib, range.first_index, range.index_count, material, model_m, prev_m, cull);
+                                  const std::optional<std::array<f32, 6>>& cull, u64 motion_key) {
+            if (!fx.hidden) batcher.add(m.vb, m.ib, range.first_index, range.index_count, material, model_m, prev_m, cull, motion_key);
             for (const auto& extra : {fx.cloak, fx.see_through}) {
                 if (!extra) continue;
                 render::PbrMaterialData overlay = material;
                 overlay.transparent = true;
                 overlay.alpha_cutoff = 0.0f;
                 overlay.fx = extra;
-                batcher.add(m.vb, m.ib, range.first_index, range.index_count, overlay, model_m, prev_m, cull);
+                batcher.add(m.vb, m.ib, range.first_index, range.index_count, overlay, model_m, prev_m, cull, motion_key);
             }
         };
 
@@ -602,7 +604,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                     cached->lods.empty()
                         ? asset::LodRange{.index_count = static_cast<u32>(cached->cpu_mesh.indices.size())}
                         : cached->lods.front()[lod];
-                add_draw(*cached, range, mat, model_arr, prev_arr, bounds);
+                add_draw(*cached, range, mat, model_arr, prev_arr, bounds, motion_key);
             }
             // glTF primitives: one batch each per material. A .yun.mat.json on the
             // MeshRenderer still overrides the factors it specifies.
@@ -629,7 +631,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                 }
                 part_mat.highlight = highlight;
                 part_mat.fx = fx.surface;
-                add_draw(*cached, range, part_mat, model_arr, prev_arr, bounds);
+                add_draw(*cached, range, part_mat, model_arr, prev_arr, bounds, motion_key);
             }
 #ifdef YR_RUNTIME_HAS_PHASE3
             if (fx.hidden) continue; // gone for reflections and GI too
@@ -702,7 +704,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             const auto prev_arr = prev_it != prev_model_matrices.end() ? prev_it->second : x.model;
             prev_model_matrices[x.motion_key] = x.model;
             batcher.add(cached.vb, cached.ib, 0, static_cast<u32>(cached.cpu_mesh.indices.size()), mat, x.model,
-                        prev_arr, std::nullopt);
+                        prev_arr, std::nullopt, x.motion_key);
         }
     }
     {

@@ -311,6 +311,9 @@ struct PbrMaterialData {
     /// Item 176: share of the scene's surface finish (PbrSurfaceFinish::surface_detail) this
     /// material takes; 0 opts out (hero scans, decals baked into the texture).
     f32 surface_detail = 1.0f;
+    /// Scalar "per_instance_variation" (0-1, 0 = off): each placement of a GPU-instanced draw gets
+    /// its own small albedo hue / value and roughness offset (PbrInstanceTransform::variation_seed).
+    f32 per_instance_variation = 0.0f;
     /// Item 176 interior mapping (window glass): room depth in UV units (0 = off). Rooms tile the
     /// UV grid (room_size, origin room_offset); the glass shows a furnished room as albedo plus a
     /// lamp (interior_light radiance x interior_light_color) and curtains (0-1).
@@ -363,7 +366,15 @@ struct PbrInstanceTransform {
         0.0f, 0.0f, 1.0f, 0.0f,
         0.0f, 0.0f, 0.0f, 1.0f,
     };
+    /// Persistent id of this placement in [0, 1), 0 = none (instance_variation_seed). Not the draw
+    /// index: that changes when an instance switches LOD or streams, which would pop its color.
+    f32 variation_seed = 0.0f;
 };
+
+/// PbrInstanceTransform::variation_seed of a stable instance key: never 0, 23 bits.
+[[nodiscard]] constexpr f32 instance_variation_seed(u64 key) noexcept {
+    return static_cast<f32>(((key + 1u) * 0x9E3779B97F4A7C15ull >> 41u) | 1u) / 8388608.0f;
+}
 
 /// One indexed draw. With `instances` empty it draws once with model_matrix/prev_model_matrix;
 /// otherwise it is a single instanced draw_indexed over every entry and the two matrices are unused.

@@ -348,6 +348,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             draw_const.surface1 = se[1];
         }
         draw_const.surface1[3] = (std::max)(draw.material.surface_detail, 0.0f);
+        draw_const.layering[3][2] = std::clamp(draw.material.per_instance_variation, 0.0f, 1.0f);
         draw_const.interior = pbr_detail::interior_constants(draw.material);
         if (draw.deform.vat_frames.is_valid()) { // item 202 VAT: vertex / frame count (gbuffer_deform.slang)
             draw_const.instance_params[2] = draw.deform.vat_vertex_count;

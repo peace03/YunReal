@@ -21,7 +21,9 @@ struct GbufferVertexOutput {
     float4 cur_clip : TEXCOORD1;
     float4 prev_clip : TEXCOORD2;
     float3 world_pos : TEXCOORD3;
-    nointerpolation float winding_sign : TEXCOORD4; // -1 for mirrored (negative-determinant) instances
+    // Sign: -1 for mirrored (negative-determinant) instances. Magnitude: 1, or 1 + the instance's
+    // variation seed while per_instance_variation is on.
+    nointerpolation float winding_sign : TEXCOORD4;
 };
 
 struct GbufferFragmentOutput {
@@ -72,7 +74,7 @@ cbuffer GbufferDrawConstants {
     float4 layer0;           // ECR-G09 layering (material_layering.slang); all amounts 0 = off
     float4 layer1;
     float4 layer2;
-    float4 layer3;
+    float4 layer3;           // x: curvature strength, y: use occlusion, z: per_instance_variation (0 = off)
     float4 uv_matrix;        // runtime material UV transform (uv_transform.slang); identity (1, 0, 0, 1)
     float4 uv_offset;        // xy: UV offset
     float4 surface0;         // gbuffer_surface.slang: x terrain blend band (m, 0 = off), y blend depth, z normal share, w up bias
@@ -155,6 +157,9 @@ GbufferVertexOutput vs_main(GbufferVertexInput input, uint instance_id : SV_Inst
     output.uv0 = input.uv0;
     output.world_pos = world_pos.xyz;
     output.winding_sign = determinant(mmat) < 0.0f ? -1.0f : 1.0f;
+    if (layer3.z > 0.0f) {
+        output.winding_sign *= 1.0f + normal_matrix[3][3];
+    }
     return output;
 }
 
@@ -170,6 +175,21 @@ float3 sample_triplanar_albedo(float3 world_pos, float3 N, float2 tiling) {
     float3 y_proj = g_albedo_tex.Sample(g_material_sampler, world_pos.xz * s).rgb;
     float3 z_proj = g_albedo_tex.Sample(g_material_sampler, world_pos.xy * s).rgb;
     return x_proj * w.x + y_proj * w.y + z_proj * w.z;
+}
+
+// per_instance_variation: hue turns up to ~14 degrees about the grey axis, value +-25 %, roughness
+// +-0.2 at strength 1; each placement draws its own three offsets from its seed.
+void apply_instance_variation(float seed, float strength, inout float3 base_color, inout float roughness) {
+    uint state = asuint(seed) * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    word = (word >> 22u) ^ word;
+    float3 r = float3(word & 1023u, (word >> 10u) & 1023u, (word >> 20u) & 1023u) / 511.5f - 1.0f;
+    float angle = r.x * strength * 0.25f;
+    const float3 k = float3(0.57735027f, 0.57735027f, 0.57735027f);
+    float3 turned = base_color * cos(angle) + cross(k, base_color) * sin(angle) +
+                    k * dot(k, base_color) * (1.0f - cos(angle));
+    base_color = saturate(turned * (1.0f + r.y * strength * 0.25f));
+    roughness = clamp(roughness + r.z * strength * 0.2f, 0.04f, 1.0f);
 }
 
 struct GbufferSurfaceExtra {
@@ -284,6 +304,10 @@ GbufferFragmentOutput shade_gbuffer<let EXT : int>(GbufferVertexOutput input, bo
         base_color = room.albedo;
         emissive += room.emissive;
         roughness = max(roughness, room.roughness);
+    }
+    float instance_seed = abs(input.winding_sign) - 1.0f; // 0: variation off or no per-instance id
+    if (instance_seed > 0.0f) {
+        apply_instance_variation(instance_seed, layer3.z, base_color, roughness);
     }
     if (pbr_factors.w > 0.5f) {
         emissive *= sample_material<EXT>(g_emissive_tex, uv, duv_dx, duv_dy).rgb;
