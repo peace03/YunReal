@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.body_measurements.schema.json",
+  "title": "YunReal Body Measurements",
+  "description": "Body of one character in metres. chest, waist, hip and neck are circumferences. Written by body tools, read by pack:garment (garment_refit.py).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "units", "height", "shoulder_width", "chest", "waist", "hip", "arm_length", "inseam", "neck"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "units": { "const": "m" },
+    "height": { "type": "number", "exclusiveMinimum": 0, "description": "Sole to top of the head." },
+    "shoulder_width": { "type": "number", "exclusiveMinimum": 0, "description": "Between the shoulder joints (upperarm_l to upperarm_r)." },
+    "chest": { "type": "number", "exclusiveMinimum": 0, "description": "Largest torso circumference below the armpits." },
+    "waist": { "type": "number", "exclusiveMinimum": 0, "description": "Smallest torso circumference between pelvis and chest." },
+    "hip": { "type": "number", "exclusiveMinimum": 0, "description": "Largest circumference between crotch and waist." },
+    "arm_length": { "type": "number", "exclusiveMinimum": 0, "description": "Shoulder joint to elbow to wrist joint." },
+    "inseam": { "type": "number", "exclusiveMinimum": 0, "description": "Sole to crotch." },
+    "neck": { "type": "number", "exclusiveMinimum": 0, "description": "Smallest neck circumference." }
+  }
+}
