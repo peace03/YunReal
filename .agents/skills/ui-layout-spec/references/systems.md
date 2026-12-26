@@ -31,7 +31,7 @@ Consult only the 1–2 systems selected from the Surface-to-System Matrix in `SK
 - **Controls & Focus:**
   - Standard button height `32px` (desktop), `40px` (large/touch); horizontal padding `12–16px`; icon-text gap `6–8px`.
   - Focus indicator: `2px` outer stroke with `1–2px` inner contrast stroke so focus is visible on both light and dark backgrounds.
-- **Best for:** Windows desktop apps (`malca`), game settings/lobby panels, RmlUi CSS `var()` tokens.
+- **Best for:** Windows desktop apps, game settings/lobby panels, RmlUi CSS `var()` tokens.
 
 ## 4. IBM Carbon Design System
 - **URL:** `https://carbondesignsystem.com/elements/spacing/overview/`

@@ -4,7 +4,7 @@ description: >-
   Deterministic UI layout, spacing, grid, typography, and focus rules distilled
   from 6 official design systems (Apple HIG, Material Design 3, Microsoft
   Fluent 2, IBM Carbon, Atlassian, Ant Design). Use whenever designing,
-  building, or reviewing any UI — Unity uGUI/UI Toolkit (Elemental-Legion),
+  building, or reviewing any UI — Unity uGUI/UI Toolkit,
   RmlUi/HTML/CSS (YunReal), Dear ImGui overlays/inspectors, desktop apps, or
   web dashboards/reports.
 ---
