@@ -23,23 +23,28 @@ python -P docs/experiments/realistic_qa/verify.py <기준 셰이더가 있는 �
 | 항목 | 결과 |
 | :--- | :--- |
 | 끔 0px (검증 장면, main 셰이더 대비 `lit`·`albedo`) | 다른 픽셀 0 |
-| 끔 (경로 D D12 `review_cam`) | `albedo` 0, `lit` 15 px(±1/255). 아래 설명 |
+| 끔 0px (경로 D D12 `review_cam`, 9610a30 재측정) | `lit`·`albedo` 다른 픽셀 0 |
 | 켬/끔 차이 (강도 0.6, `lit`) | 639,140 px (판자·창·기둥) |
 | GPU 비용 `pbr_gbuffer` (300프레임, 3회 중앙값) | 0.249 → 0.252 ms (+0.003 ms) |
 | perf_gate 경로 D (3회) | PASS: `pathd_d12_player` p50 13.03 ms, `pathd_d12_review_cam` p50 12.87 ms (한도 15.0), 대체 구체 0 |
 | Vulkan 검증 (레이어 로드 확인) | 오류 0 |
 | 빌드 | release·debug 성공, 우리 코드의 경고 0 |
 
-### 경로 D의 15 px
+### 경로 D에서 본 15 px 편차 (`lit`, ±1/255, `albedo`는 항상 0)
 
-main의 `gbuffer.slang`에 **주석 3줄만** 더한 셰이더도 같은 15 px를 냅니다(변주 코드를 넣은 빌드의 끔 화면과 0 px 차이). 셰이더 캐시의 SPIR-V를 비교하면 기본 `vs_main`은 디버그 정보를 빼면 같고, `fs_main`은 상수 선언 순서와 ID 번호만 다릅니다. 따라서 이 차이는 파일 텍스트가 바뀌면 생기는 것이며 변주 기능의 연산 때문이 아닙니다.
+| 측정 | 기준(main 셰이더)끼리 | 기준 대 변주 빌드 끔 | 기준 대 main+주석 3줄 |
+| :--- | ---: | ---: | ---: |
+| 90c93c8 시점 | 15 px | 0 px | - |
+| 1a698bc 위, 첫 측정 | 0 px | 15 px | 15 px (주석 화면 = 변주 빌드 화면, 이때 주석 사본은 줄바꿈도 LF로 바뀜) |
+| 9610a30 재측정 | 0 px | 0 px | 0 px (CRLF 유지, 3줄 추가만) |
+
+같은 셰이더에서도 두 가지 화면이 나온 적이 있고(첫 행), 변주 코드 없이 텍스트만 바꾼 main 셰이더도 15 px 쪽 화면을 냈습니다(둘째 행). 그래서 변주 코드 때문이 아니라고 판단합니다. 어느 조건에서 어느 화면이 나오는지는 확인하지 못했습니다.
 
 변주 코드는 `#ifdef YR_INSTANCE_VARIATION` 안에만 있습니다. 런타임 분기나 Slang 제네릭으로 넣으면 기본 셰이더의 명령 수가 늘었고, 진입점에서 다른 진입점을 부르면 Slang 컴파일러가 접근 위반으로 종료했습니다.
 
 ### 디버그 시험
 
-- 최종 코드(1a698bc 위): 변주·재질·PBR·인스턴싱·피부·머리카락 관련 104개 중 103개 통과. 실패 1개는 알려진 제외 대상 `Runtime: Terrain G-Buffer pass fits the 1080p budget`입니다. #798 머리카락 그룸 시험은 첫 실행에서 한 번 실패한 뒤 두 번 통과했습니다.
-- 전체 묶음(1,271개)은 90c93c8(Phase K) 시점에 모두 통과했습니다. 542개는 그 rebase 전 빌드, 729개는 rebase 뒤 빌드입니다. `sdk/ts`의 `npm ci` 누락으로 실패한 38개는 설치 후 재실행에서 통과했고, #318 폭포 시험은 첫 실행 실패 후 재실행에서 통과했습니다. 1a698bc와 셰이더 permutation 변경 뒤에는 전체를 다시 돌리지 않았습니다.
+9610a30(Phase J-3b + Phase K + 이 작업)에서 1,279개 전체를 다시 돌렸습니다: 통과 1,274, 건너뜀 4(Steam Audio 3, VFX 플립북 1), 실패 1. 실패는 알려진 제외 대상 `Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GPU`(#1135)입니다.
 
 캡처: `%LOCALAPPDATA%\YunReal\city_qa_shots\instance_variation\` (`variation_on.png` / `variation_off.png` / `on_off_sheet.png` / `pathd_tiles.png`).
 
