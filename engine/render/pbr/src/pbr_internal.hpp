@@ -479,6 +479,9 @@ struct PbrPipeline::Impl {
     rhi::ShaderHandle gbuffer_ext_legacy_fs{};
     rhi::ShaderHandle gbuffer_pdo_fs{};
     rhi::ShaderHandle gbuffer_pdo_legacy_fs{};
+    // per_instance_variation: base, legacy, extended, extended legacy.
+    rhi::ShaderHandle gbuffer_var_vs{};
+    std::array<rhi::ShaderHandle, 4> gbuffer_var_fs{};
     rhi::ShaderHandle transparent_vs{};
     rhi::ShaderHandle transparent_fs{};
     rhi::ShaderHandle gtao_cs{};
@@ -499,6 +502,7 @@ struct PbrPipeline::Impl {
     rhi::PipelineHandle gbuffer_ext_legacy_pso{};
     rhi::PipelineHandle gbuffer_pdo_pso{};
     rhi::PipelineHandle gbuffer_pdo_legacy_pso{};
+    std::array<rhi::PipelineHandle, 4> gbuffer_var_pso{}; // same order as gbuffer_var_fs
     /// 2.5-B2 rain wetness (set_surface_wetness).
     PbrSurfaceWetness wetness{};
     /// Item 176 procedural surface finish / terrain rock detail (set_surface_finish).

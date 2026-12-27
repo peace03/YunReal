@@ -261,6 +261,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
                                    &impl_->gbuffer_pdo_legacy_pso}) {
         destroy_pipe(*p);
     }
+    for (rhi::PipelineHandle& p : impl_->gbuffer_var_pso) destroy_pipe(p);
     destroy_pipe(impl_->transparent_pso);
     destroy_pipe(impl_->shadow_pso);
     destroy_pipe(impl_->shadow_mask_pso);
@@ -279,6 +280,8 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
                                  &impl_->gbuffer_pdo_legacy_fs}) {
         destroy_sh(*s);
     }
+    for (rhi::ShaderHandle& h : impl_->gbuffer_var_fs) destroy_sh(h);
+    destroy_sh(impl_->gbuffer_var_vs);
     destroy_sh(impl_->transparent_fs);
     destroy_sh(impl_->transparent_vs);
     destroy_sh(impl_->gbuffer_vs);

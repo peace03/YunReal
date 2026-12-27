@@ -371,6 +371,10 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             pso = pdo ? (has_emissive_target ? impl_->gbuffer_pdo_pso : impl_->gbuffer_pdo_legacy_pso)
                       : (has_emissive_target ? impl_->gbuffer_ext_pso : impl_->gbuffer_ext_legacy_pso);
         }
+        if (draw.material.per_instance_variation > 0.0f && // deform / fx below replace it: no variation there
+            !(ext && draw.material.pixel_depth_offset && draw_const.surface1[0] > 0.0f)) {
+            pso = impl_->gbuffer_var_pso[(ext ? 2u : 0u) + (has_emissive_target ? 0u : 1u)];
+        }
         if (draw.deform.prev_positions.is_valid() || draw.deform.vat_frames.is_valid() || draw.deform.face_shade.is_valid()) {
             auto deform_pso = impl_->bind_deform_gbuffer(device, cmd_list, draw, instances->count[i], has_emissive_target);
             if (!deform_pso) {

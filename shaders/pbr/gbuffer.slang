@@ -6,6 +6,9 @@
 #include "surface_detail.slang"
 #include "interior_mapping.slang"
 
+// YR_INSTANCE_VARIATION: the per_instance_variation permutation (scalar of the same name). A define,
+// not a runtime branch or a generic, so the default permutation's SPIR-V is exactly what it was.
+
 struct GbufferVertexInput {
     float3 position : POSITION;
     float3 normal : NORMAL;
@@ -21,9 +24,7 @@ struct GbufferVertexOutput {
     float4 cur_clip : TEXCOORD1;
     float4 prev_clip : TEXCOORD2;
     float3 world_pos : TEXCOORD3;
-    // Sign: -1 for mirrored (negative-determinant) instances. Magnitude: 1, or 1 + the instance's
-    // variation seed while per_instance_variation is on.
-    nointerpolation float winding_sign : TEXCOORD4;
+    nointerpolation float winding_sign : TEXCOORD4; // -1 for mirrored (negative-determinant) instances
 };
 
 struct GbufferFragmentOutput {
@@ -157,9 +158,9 @@ GbufferVertexOutput vs_main(GbufferVertexInput input, uint instance_id : SV_Inst
     output.uv0 = input.uv0;
     output.world_pos = world_pos.xyz;
     output.winding_sign = determinant(mmat) < 0.0f ? -1.0f : 1.0f;
-    if (layer3.z > 0.0f) {
-        output.winding_sign *= 1.0f + normal_matrix[3][3];
-    }
+#ifdef YR_INSTANCE_VARIATION
+    output.winding_sign *= 1.0f + normal_matrix[3][3]; // magnitude: 1 + the instance's variation seed
+#endif
     return output;
 }
 
@@ -177,8 +178,9 @@ float3 sample_triplanar_albedo(float3 world_pos, float3 N, float2 tiling) {
     return x_proj * w.x + y_proj * w.y + z_proj * w.z;
 }
 
-// per_instance_variation: hue turns up to ~14 degrees about the grey axis, value +-25 %, roughness
-// +-0.2 at strength 1; each placement draws its own three offsets from its seed.
+#ifdef YR_INSTANCE_VARIATION
+// Hue turns up to ~14 degrees about the grey axis, value +-25 %, roughness +-0.2 at strength 1; each
+// placement draws its own three offsets from its seed.
 void apply_instance_variation(float seed, float strength, inout float3 base_color, inout float roughness) {
     uint state = asuint(seed) * 747796405u + 2891336453u;
     uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
@@ -191,6 +193,7 @@ void apply_instance_variation(float seed, float strength, inout float3 base_colo
     base_color = saturate(turned * (1.0f + r.y * strength * 0.25f));
     roughness = clamp(roughness + r.z * strength * 0.2f, 0.04f, 1.0f);
 }
+#endif
 
 struct GbufferSurfaceExtra {
     float pixel_depth_m; // parallax hit depth below the surface (EXT only)
@@ -305,10 +308,12 @@ GbufferFragmentOutput shade_gbuffer<let EXT : int>(GbufferVertexOutput input, bo
         emissive += room.emissive;
         roughness = max(roughness, room.roughness);
     }
-    float instance_seed = abs(input.winding_sign) - 1.0f; // 0: variation off or no per-instance id
+#ifdef YR_INSTANCE_VARIATION
+    float instance_seed = abs(input.winding_sign) - 1.0f; // 0: no per-instance id
     if (instance_seed > 0.0f) {
         apply_instance_variation(instance_seed, layer3.z, base_color, roughness);
     }
+#endif
     if (pbr_factors.w > 0.5f) {
         emissive *= sample_material<EXT>(g_emissive_tex, uv, duv_dx, duv_dy).rgb;
     }

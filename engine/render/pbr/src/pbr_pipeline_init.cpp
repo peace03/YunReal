@@ -78,6 +78,20 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
     if (auto r = compile_into(impl_->gbuffer_ext_legacy_fs, "gbuffer.slang", "fs_main_ext_legacy", rhi::ShaderStage::Fragment, "pbr_gbuffer_ext_legacy_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_pdo_fs, "gbuffer.slang", "fs_main_ext_pdo", rhi::ShaderStage::Fragment, "pbr_gbuffer_pdo_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_pdo_legacy_fs, "gbuffer.slang", "fs_main_ext_pdo_legacy", rhi::ShaderStage::Fragment, "pbr_gbuffer_pdo_legacy_fs"); !r) return fail_init(r.error());
+    // per_instance_variation: the same entry points compiled with YR_INSTANCE_VARIATION.
+    const auto compile_variation = [&](rhi::ShaderHandle& dst, const char* entry, rhi::ShaderStage stage) -> Result<void> {
+        auto res = pbr_detail::compile_pbr_shader(device, compiler, shader_dir, "gbuffer.slang", entry, stage,
+                                                  std::string("pbr_gbuffer_var_") + entry, impl_->desc.reversed_z,
+                                                  {"YR_INSTANCE_VARIATION"});
+        if (!res) return std::unexpected(res.error());
+        dst = *res;
+        return {};
+    };
+    if (auto r = compile_variation(impl_->gbuffer_var_vs, "vs_main", rhi::ShaderStage::Vertex); !r) return fail_init(r.error());
+    constexpr const char* kVarEntries[4] = {"fs_main", "fs_main_legacy", "fs_main_ext", "fs_main_ext_legacy"};
+    for (usize i = 0; i < std::size(kVarEntries); ++i) {
+        if (auto r = compile_variation(impl_->gbuffer_var_fs[i], kVarEntries[i], rhi::ShaderStage::Fragment); !r) return fail_init(r.error());
+    }
     if (auto r = compile_into(impl_->transparent_vs, "transparent_forward.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_transparent_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->transparent_fs, "transparent_forward.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_transparent_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gtao_cs, "gtao.slang", "cs_main", rhi::ShaderStage::Compute, "pbr_gtao_cs"); !r) return fail_init(r.error());
@@ -262,9 +276,9 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
         gbuffer_bindings.push_back({.set = 0, .binding = b, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
     gbuffer_bindings.push_back({.set = 0, .binding = 19, .kind = rhi::BindingKind::Sampler});
     auto make_gbuffer_pso = [&](rhi::ShaderHandle fs, std::vector<rhi::Format> formats,
-                                std::string_view name) -> Result<rhi::PipelineHandle> {
+                                std::string_view name, rhi::ShaderHandle vs = {}) -> Result<rhi::PipelineHandle> {
         return device.create_graphics_pipeline({
-            .vertex_shader = impl_->gbuffer_vs,
+            .vertex_shader = vs.is_valid() ? vs : impl_->gbuffer_vs,
             .fragment_shader = fs,
             .vertex_attributes = mesh_attributes,
             .bindings = gbuffer_bindings,
@@ -289,6 +303,12 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
         auto lp = make_gbuffer_pso(impl_->gbuffer_legacy_fs, legacy_formats, "pbr_gbuffer_legacy_pso");
         if (!lp) return fail_init(lp.error());
         impl_->gbuffer_legacy_pso = *lp;
+        for (usize i = 0; i < impl_->gbuffer_var_fs.size(); ++i) {
+            auto v = make_gbuffer_pso(impl_->gbuffer_var_fs[i], (i % 2u) == 0u ? full : legacy_formats,
+                                      "pbr_gbuffer_var_pso", impl_->gbuffer_var_vs);
+            if (!v) return fail_init(v.error());
+            impl_->gbuffer_var_pso[i] = *v;
+        }
         const std::tuple<rhi::ShaderHandle, rhi::PipelineHandle*, const char*> ext[] = {
             {impl_->gbuffer_ext_fs, &impl_->gbuffer_ext_pso, "pbr_gbuffer_ext_pso"},
             {impl_->gbuffer_ext_legacy_fs, &impl_->gbuffer_ext_legacy_pso, "pbr_gbuffer_ext_legacy_pso"},
