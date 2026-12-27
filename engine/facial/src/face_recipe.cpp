@@ -72,6 +72,7 @@ Result<void> validate_face_recipe(const FaceSculptRecipe& r) {
     in("mouth.lower_mm", r.mouth.lower_mm, -3.0f, 4.0f);
     in("mouth.upper_height", r.mouth.upper_height, 0.6f, 1.6f);
     in("mouth.lower_height", r.mouth.lower_height, 0.6f, 1.6f);
+    in("mesh.fairing", r.mesh.fairing, 0.0f, 3.0f);
     in("mouth.corner_up_mm", r.mouth.corner_up_mm, -4.0f, 4.0f);
     in("mouth.philtrum_mm", r.mouth.philtrum_mm, 0.0f, 2.0f);
     zero_or("mesh.eye_edge_mm", r.mesh.eye_edge_mm, 0.4f, 6.0f);

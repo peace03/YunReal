@@ -27,10 +27,22 @@ void paint_lips(inout Paint o, float3 p, float3 n, float s) {
     float3 colour = lerp(inner_c, outer_c, smoothstep(0.05f, 0.95f, depth)) * (0.90f + 0.20f * lines);
     colour *= 1.0f - 0.35f * gauss1(y, 0.8f);
     o.albedo = lerp(o.albedo, colour, saturate(m * strength));
-    o.height += m * lip_paint.y * (0.00016f * (lines - 0.5f) + 0.00005f * (fine - 0.5f));
+    o.height += m * lip_paint.y * (0.00032f * (lines - 0.5f) + 0.00010f * (fine - 0.5f));
     o.rough_scale *= lerp(1.0f, lerp(0.86f, 0.50f, lip_paint.z) + 0.16f * lines, m);
     o.bump_scale *= lerp(1.0f, 0.25f, m);
-    o.spec_scale *= lerp(1.0f, 1.0f + 0.7f * lip_paint.z, m);
+    o.spec_scale *= lerp(1.0f, 1.0f + 0.7f * lip_paint.z, m) * (1.0f - 0.9f * gauss1(y, 1.5f)); // no wet glint in the seam
+}
+
+// Height of the natural hairline over the head joint (share of the way to the crown) by the angle from the front:
+// kHairline of hair_scalp.cpp.
+float hairline(float azimuth) {
+    static const float2 key[11] = {float2(0, 0.69), float2(22, 0.70), float2(40, 0.72), float2(55, 0.60), float2(68, 0.44), float2(80, 0.17),
+                                   float2(92, 0.22), float2(103, 0.42), float2(120, 0.12), float2(145, -0.10), float2(180, -0.17)};
+    float v = key[10].y;
+    [unroll] for (int i = 9; i >= 0; --i) {
+        if (azimuth <= key[i + 1].x) v = lerp(key[i].y, key[i + 1].y, smoothstep(key[i].x, key[i + 1].x, azimuth));
+    }
+    return v;
 }
 
 Paint paint_portrait(float3 p, float3 n, float3 albedo) {
@@ -57,7 +69,8 @@ Paint paint_portrait(float3 p, float3 n, float3 albedo) {
     zone += 0.55f * blob(p, nose.xyz + float3(0.0f, 0.001f, 0.0f) * s, float3(0.017f, 0.011f, 0.02f) * s);
     zone += 0.20f * gauss1((p.y - nose.y - 0.016f * s) / s, 0.012f) * gauss1(p.x / s, 0.017f) * front;
     zone += 0.26f * blob(p, chin.xyz + float3(0.0f, 0.004f, 0.0f) * s, float3(0.014f, 0.009f, 0.02f) * s);
-    float ear = smoothstep(0.064f * s, 0.074f * s, ax) * smoothstep(eye_y + 0.035f * s, eye_y + 0.02f * s, p.y) * step(head.y - 0.02f * s, p.y);
+    zone += 0.24f * exp(-pow((p.x - mouth.x) / (0.034f * s), 2.0f) - pow((p.y - mouth.y - 0.003f * s) / (0.019f * s), 2.0f)) * front;
+    float ear = smoothstep(0.064f * s, 0.074f * s, ax) * smoothstep(eye_y + 0.014f * s, eye_y - 0.006f * s, p.y) * step(head.y - 0.02f * s, p.y);
     zone += 0.55f * ear;
 
     float oily = saturate(blob(p, nose.xyz + float3(0.0f, 0.012f, 0.0f) * s, float3(0.012f, 0.028f, 0.03f) * s) +
@@ -105,15 +118,33 @@ Paint paint_portrait(float3 p, float3 n, float3 albedo) {
             o.albedo = lerp(o.albedo, brow_shape.rgb * 1.6f, saturate(body * lip_paint.w * front));
         }
     }
+    // Nostrils: the mesh only has shallow dents there.
+    float2 hole = float2(ax - 0.0058f * s, p.y - (nose.y - 0.0098f * s)) / (float2(0.0042f, 0.0021f) * s);
+    float dark = exp(-dot(hole, hole)) * step(nose.z - 0.024f * s, p.z) * smoothstep(0.25f, -0.35f, n.y);
+    o.albedo *= lerp(float3(1.0f, 1.0f, 1.0f), float3(0.13f, 0.085f, 0.08f), dark);
     zone = saturate(zone * vary) * flush.w;
     o.albedo = lerp(o.albedo, o.albedo * lerp(float3(1.0f, 1.0f, 1.0f), flush.rgb / max(flush.r, 0.05f), 0.72f), zone);
     if (mouth.w > 0.0f) {
         paint_lips(o, p, n, s);
         // The mouth bag behind the lips: dark wet flesh instead of face skin.
         float mx = abs(p.x - mouth.x) / mouth.w, behind = (mouth.z - p.z) / s - 0.010f * mx * mx, off = abs(p.y - mouth.y) / s;
-        float deep = smoothstep(1.0f, 0.85f, mx) * max(smoothstep(0.012f, 0.018f, behind) * smoothstep(0.015f, 0.011f, off),
-                                                       smoothstep(0.006f, 0.010f, behind) * smoothstep(0.008f, 0.005f, off));
+        float inside = smoothstep(0.2f, -0.2f, n.z) * smoothstep(0.003f, 0.007f, behind) * step(p.y, mouth.y + 0.012f * s) * step(mouth.y - 0.026f * s, p.y);
+        inside = max(inside, smoothstep(0.009f + 0.008f * mx * mx, 0.012f + 0.008f * mx * mx, behind) * smoothstep(0.022f, 0.018f, off));
+        // The bag is wider than the lips: its walls face the middle, cheeks never do.
+        float wall = smoothstep(0.05f, -0.2f, n.x * sign(p.x - mouth.x)) * smoothstep(1.9f, 1.7f, mx) * smoothstep(0.007f, 0.012f, (mouth.z - p.z) / s) * smoothstep(0.026f, 0.022f, off);
+        float deep = smoothstep(1.0f, 0.85f, mx) * max(inside, max(smoothstep(0.012f, 0.018f, behind) * smoothstep(0.015f, 0.011f, off),
+                                                       smoothstep(0.006f, 0.010f, behind) * smoothstep(0.008f, 0.005f, off)));
+        deep = max(deep, wall);
+        float2 side = float2(ax - mouth.w - 0.003f * s, p.y - mouth.y + 0.004f * s) / (float2(0.008f, 0.009f) * s);
+        o.spec_scale *= 1.0f - 0.6f * exp(-dot(side, side));
         o.albedo = lerp(o.albedo, float3(0.10f, 0.022f, 0.02f), deep);
+    }
+    if (scalp.x > 0.0f) { // the roots of worn hair
+        float3 d = p - float3(head.x, head.y, scalp.z);
+        float over = ((p.y - head.y) / scalp.y - scalp.w - hairline(abs(atan2(d.x, d.z)) * 57.29578f)) * scalp.y;
+        float fine = 0.75f + 0.5f * noise3(p * 1400.0f);
+        o.albedo *= lerp(float3(1.0f, 1.0f, 1.0f), brow_shape.rgb * 3.0f, scalp.x * smoothstep(0.0f, 0.014f, over) * min(fine, 1.0f));
+        o.spec_scale *= 1.0f - 0.7f * scalp.x * smoothstep(0.0f, 0.014f, over);
     }
     return o;
 }

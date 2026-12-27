@@ -18,38 +18,39 @@
     "brow_ridge_mm": -3.2,
     "forehead_mm": 1.5,
     "neck_width": 0.88,
-    "chin_forward_mm": 3.0,
+    "chin_forward_mm": 8.0,
     "ear_out": 0.45
   },
   "eyes": {
     "width_mm": 30.5,
     "spacing": 1.05,
-    "upper_mm": 5.6,
-    "lower_mm": 3.9,
+    "upper_mm": 6.9,
+    "lower_mm": 4.4,
     "tilt_deg": 5.0,
     "almond": 2.1,
     "upper_peak": -0.04,
     "lower_peak": 0.16,
     "ball_mm": 18.5,
-    "inner_mm": 7.0
+    "inner_mm": 3.0,
+    "depth_mm": -0.5
   },
   "lids": {
-    "crease_mm": 3.4,
+    "crease_mm": 4.2,
     "crease_inner": 0.4,
     "crease_outer": 1.15,
-    "crease_depth_mm": 0.6,
+    "crease_depth_mm": 0.9,
     "fold_mm": 0.6,
-    "pretarsal_mm": 0.55,
+    "pretarsal_mm": 1.0,
     "pretarsal_width_mm": 5.0
   },
   "nose": {
-    "bridge_mm": 1.5,
-    "bridge_width": 0.88,
-    "wing_width": 0.72,
-    "tip_width": 0.72,
-    "tip_mm": 1.2,
+    "bridge_mm": 2.2,
+    "bridge_width": 0.85,
+    "wing_width": 0.63,
+    "tip_width": 0.6,
+    "tip_mm": -0.8,
     "tip_up_mm": 1.5,
-    "dorsum_mm": 4.6
+    "dorsum_mm": 0.0
   },
   "mouth": {
     "width": 0.9,
@@ -65,7 +66,8 @@
     "feature_edge_mm": 1.8,
     "face_edge_mm": 3.6,
     "head_edge_mm": 9.0,
-    "smooth_passes": 24,
-    "body_edge_mm": 16.0
+    "smooth_passes": 6,
+    "body_edge_mm": 16.0,
+    "fairing": 1.0
   }
 }

@@ -58,6 +58,11 @@ struct HairStyleRecipe {
     f32 bangs_depth_m = 0.03f;      ///< how far back it is taken from
     f32 bangs_density = 0.35f;      ///< share of the hair there that falls forward (see-through fringe)
     f32 bangs_side = 0.5f;          ///< outer hairs grow longer and lean to the temples
+    // Phase J-4b (all off = the J-4 field).
+    u32 bangs_wisps = 0;            ///< > 0: every hair of the fringe zone falls forward, gathered in this many wisps
+    f32 bangs_curve_m = 0.0f;       ///< the ends of the wisps swing this far to the side
+    f32 parting_jitter_m = 0.0f;    ///< hairs this near the parting fall to either side: no bare line
+    f32 crown_flat = 0.0f;          ///< 0 .. 1 thinner layer over the crown
 };
 
 /// Locks: strands of a cell of the scalp converge on their centre strand.
@@ -174,6 +179,8 @@ struct HairGroom {
     HairVolume volume;
     Vec3 bounds_min{0.0f}, bounds_max{0.0f};
     HairQa qa;
+    f32 scalp_height = 0.0f, scalp_middle_z = 0.0f; ///< Phase J-4b: head joint to crown, axis of the skull (bind space)
+    f32 hairline_shift = 0.0f;
 };
 
 [[nodiscard]] Result<HairRecipe> parse_hair_recipe(std::string_view json);

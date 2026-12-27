@@ -62,7 +62,7 @@ constexpr usize kMaxRecipeBytes = 64 * 1024;
     if (p.enabled) {
         m.portrait = {.enabled = true, .flush = p.flush, .flush_color = p.flush_color, .lid_tint = p.lid_tint, .crease_m = p.crease_mm * 0.001f,
                       .crease_shade = p.crease_shade, .limbus = p.limbus, .lip_gradient = p.lip_gradient, .lip_lines = p.lip_lines,
-                      .lip_gloss = p.lip_gloss, .catchlight = p.catchlight, .tear = p.tear};
+                      .lip_gloss = p.lip_gloss, .catchlight = p.catchlight, .tear = p.tear, .scalp_shade = p.scalp_shade};
     }
     const animation::BrowStrandRecipe& b = r.brow_strands;
     if (b.enabled) {
@@ -212,7 +212,21 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
         }
     }
     if (!openings.empty()) {
-        const animation::EyeMesh eye = animation::make_eye_mesh(openings);
+        animation::EyeMesh eye = animation::make_eye_mesh(openings, recipe->portrait.teeth ? 0.1f : 0.0f);
+        const auto append = [&](const animation::EyeMesh& part) {
+            const u32 base = static_cast<u32>(eye.positions.size());
+            eye.positions.insert(eye.positions.end(), part.positions.begin(), part.positions.end());
+            eye.normals.insert(eye.normals.end(), part.normals.begin(), part.normals.end());
+            for (const u32 v : part.indices) eye.indices.push_back(base + v);
+        };
+        if (recipe->portrait.enabled && recipe->portrait.teeth) {
+            const animation::TeethMesh teeth = animation::make_teeth(m.mouth, m.head_height);
+            append(teeth.upper);
+            append(teeth.lower);
+            set->jaw_indices = static_cast<u32>(teeth.lower.indices.size());
+            set->jaw_pivot = a.face_report.landmarks.jaw_pivot;
+            set->jaw_scale = m.head_height / 0.25f;
+        }
         auto eyes = skin_shading.add_surface(*device, eye.positions, eye.normals, {});
         if (!eyes) return std::unexpected(eyes.error());
         set->eyes = *eyes;
@@ -223,7 +237,7 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
         }
         std::vector<u32> indices(3u, 0u); // the cascades get this one empty triangle: the head casts the shadow
         indices.insert(indices.end(), eye.indices.begin(), eye.indices.end());
-        set->eye_indices = static_cast<u32>(eye.indices.size());
+        set->eye_indices = static_cast<u32>(eye.indices.size()) - set->jaw_indices;
         const auto upload = [&](rhi::BufferHandle& out, const void* data, usize bytes, bool index) -> Result<void> {
             auto b = device->create_buffer({.size_bytes = bytes, .vertex_buffer = !index, .index_buffer = index, .debug_name = "skin_eyes"});
             if (!b) return std::unexpected(b.error());
@@ -325,13 +339,30 @@ void EngineRuntime::Impl::CharacterRuntime::emit_skin(Instance& inst, const rend
         s.material.normal_tex = maps[2];
         s.shared = std::make_shared<const render::SkinMaterial>(s.material);
     }
+    std::array<f32, 3> scalp{};
+    if (inst.hair && inst.hair->set) scalp = {inst.hair->set->groom.scalp_height, inst.hair->set->groom.scalp_middle_z, inst.hair->set->groom.hairline_shift};
     skin_draws.push_back({.surface = s.body, .eye = false, .vertex_buffer = body.vertex_buffer, .index_buffer = body.index_buffer,
                           .first_index = body.first_index, .index_count = body.index_count, .model = body.model_matrix, .material = s.shared,
-                          .face = k.face, .lashes = s.lashes, .head = to_arr(k.pose)});
+                          .face = k.face, .lashes = s.lashes, .scalp = scalp, .head = to_arr(k.pose)});
     if (s.eyes == 0) return;
     const Mat4 head = model * k.pose;
     const Mat4 prev = k.has_prev ? k.prev_head : head;
+    // The lower teeth ride on the jaw exactly as the skin of the chin does (face_shapes.cpp).
+    Mat4 jaw = head;
+    std::array<f32, 3> parted{};
+    if (s.jaw_indices != 0 && inst.facial) {
+        namespace ak = facial::arkit;
+        const facial::ArkitWeights& w = inst.facial->player.weights();
+        const f32 rad = glm::radians(facial::FaceBuildParams{}.jaw_open_deg), open = w[ak::jawOpen], reach = 0.006f * s.jaw_scale;
+        const Mat4 turned = glm::translate(Mat4(1.0f), s.jaw_pivot) * glm::rotate(Mat4(1.0f), rad, Vec3(1.0f, 0.0f, 0.0f)) * glm::translate(Mat4(1.0f), -s.jaw_pivot);
+        Mat4 moved = Mat4(1.0f) * (1.0f - open) + turned * open; // a morph is linear in its weight
+        moved[3] += Vec4(reach * (w[ak::jawLeft] - w[ak::jawRight]), 0.0f, reach * w[ak::jawForward], 0.0f);
+        jaw = head * moved;
+        parted[0] = std::clamp(5.0f * open + 1.5f * (w[ak::mouthUpperUpLeft] + w[ak::mouthUpperUpRight] + w[ak::mouthLowerDownLeft] + w[ak::mouthLowerDownRight]) + w[ak::mouthFunnel], 0.0f, 1.0f);
+    }
+    const Mat4 prev_jaw = k.has_prev ? k.prev_jaw : jaw;
     k.prev_head = head;
+    k.prev_jaw = jaw;
     k.has_prev = true;
     render::PbrMaterialData mat{};
     mat.base_color_factor = {s.material.sclera[0], s.material.sclera[1], s.material.sclera[2], 1.0f};
@@ -345,9 +376,19 @@ void EngineRuntime::Impl::CharacterRuntime::emit_skin(Instance& inst, const rend
                           .first_index = 3u,
                           .material = mat};
     d.deform.shadow_range = {0u, 3u};
+    if (s.jaw_indices != 0) {
+        render::PbrDrawItem low = d;
+        low.model_matrix = to_arr(jaw);
+        low.prev_model_matrix = to_arr(prev_jaw);
+        low.first_index = 3u + s.eye_indices;
+        low.index_count = s.jaw_indices;
+        draws.push_back(std::move(low));
+        skin_draws.push_back({.surface = s.eyes, .eye = true, .vertex_buffer = s.eye_vb, .index_buffer = s.eye_ib, .first_index = 3u + s.eye_indices,
+                              .index_count = s.jaw_indices, .model = to_arr(jaw), .material = s.shared, .face = k.face, .scalp = parted});
+    }
     draws.push_back(std::move(d));
     skin_draws.push_back({.surface = s.eyes, .eye = true, .vertex_buffer = s.eye_vb, .index_buffer = s.eye_ib,
-                          .first_index = 3u, .index_count = s.eye_indices, .model = to_arr(head), .material = s.shared, .face = k.face});
+                          .first_index = 3u, .index_count = s.eye_indices, .model = to_arr(head), .material = s.shared, .face = k.face, .scalp = parted});
 }
 
 Result<void> EngineRuntime::Impl::register_skin_passes(render::RenderGraph& graph, const render::PbrCameraData& camera,

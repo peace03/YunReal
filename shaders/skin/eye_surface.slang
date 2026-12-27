@@ -36,8 +36,48 @@ float3 iris_colour(float2 q, float r, float side) {
     return c;
 }
 
+#ifdef SKIN_PORTRAIT
+// Phase J-4b: teeth and gums share the mesh of the eyes. Little light reaches them past the lips.
+SkinTargets shade_teeth(SurfaceOutput i) {
+    float s = head.w / 0.25f;
+    float3 q = (i.bind.xyz - mouth.xyz) * 1000.0f / s; // mm from the mouth line
+    float up = q.y > -1.3f ? q.y + 1.0f : -1.6f - q.y;  // from the biting edge to the gum
+    float3 V = view_vector(i.world), N = normalize(i.normal);
+    float gum = smoothstep(7.4f, 8.2f, up);
+    float grain = noise3(i.bind.xyz * float3(1500.0f, 260.0f, 1500.0f) / s);
+    float3 enamel = lerp(float3(0.66f, 0.62f, 0.55f), float3(0.60f, 0.51f, 0.39f), smoothstep(3.0f, 8.0f, up)) * (0.96f + 0.08f * grain);
+    enamel = lerp(float3(0.56f, 0.56f, 0.55f), enamel, smoothstep(0.0f, 2.2f, up)); // glassy edge
+    float3 albedo = lerp(enamel, float3(0.42f, 0.13f, 0.12f), gum);
+    // The opening of the mouth lights the front teeth; the arch falls into the dark to the sides and up under the lip.
+    float deep = max(-q.z - 6.5f, 0.0f);
+    float light = lerp(0.10f, 1.0f, scalp.y) * exp(-deep / 15.0f) * lerp(1.0f, 0.55f, smoothstep(2.0f, 9.0f, up));
+    float rough = lerp(0.18f, 0.35f, gum), ao = ambient_occlusion(i.position.xy);
+    float spin = 6.2831853f * frame_noise(i.position.xy);
+    float3 diffuse = 0.0f, spec = 0.0f;
+    uint count = min(uint(csm_params.z), kMaxSkinLights);
+    for (uint l = 0; l < count; ++l) {
+        LightSample ls = get_light(l, i.world);
+        float ndl = dot(N, ls.dir), wrap = saturate((ndl + 0.35f) / 1.8225f);
+        if (wrap <= 0.0f) continue;
+        float vis = ls.sun ? sun_shadow(i.world, N, max(ndl, 0.05f), spin) : 1.0f;
+        diffuse += ls.energy * (vis * wrap / PI);
+        if (ndl > 0.0f) spec += ls.energy * (vis * ndl * schlick(max(dot(normalize(V + ls.dir), V), 0.0f), 0.045f) * min(ggx_lobe(N, V, ls.dir, rough), 60.0f));
+    }
+    float4 irr = g_irradiance.SampleLevel(g_clamp, N, 0.0f);
+    diffuse += irr.rgb * (ao * camera.w);
+    SkinTargets o;
+    o.diffuse = float4(diffuse * albedo * light, -view_depth(i.world));
+    o.specular = float4(spec * light * light, 1.0f);
+    o.albedo = float4(1.0f, 1.0f, 1.0f, 1.0f);
+    return o;
+}
+#endif
+
 [shader("fragment")]
 SkinTargets fs_eye(SurfaceOutput i) {
+#ifdef SKIN_PORTRAIT
+    if (head.w > 0.0f && i.bind.y < mouth.y + 0.022f * head.w / 0.25f) return shade_teeth(i);
+#endif
     uint k = distance(i.bind.xyz, ball[0].xyz) < distance(i.bind.xyz, ball[1].xyz) || ball[1].w <= 0.0f ? 0u : 1u;
     float3 p = i.bind.xyz - ball[k].xyz;
     float radius = ball[k].w;

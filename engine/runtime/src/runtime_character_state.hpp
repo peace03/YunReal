@@ -196,6 +196,9 @@ struct EngineRuntime::Impl::CharacterRuntime {
         u32 body = 0, eyes = 0;
         rhi::BufferHandle eye_vb, eye_ib;
         u32 eye_indices = 0;
+        u32 jaw_indices = 0;       ///< Phase J-4b: lower teeth, after the eyes and the upper ones
+        Vec3 jaw_pivot{0.0f};
+        f32 jaw_scale = 1.0f;
         // Phase J-3b.
         animation::WrinkleRecipe wrinkles;
         std::array<animation::EyeOpening, 2> openings; ///< half_width 0 = none
@@ -207,7 +210,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::string source; ///< component value it was built from
         std::shared_ptr<SkinSet> set; ///< null: the build failed (reported once)
         Mat4 pose{1.0f};
-        Mat4 prev_head{1.0f};
+        Mat4 prev_head{1.0f}, prev_jaw{1.0f};
         bool has_prev = false;
         // Phase J-3b: the expression of this frame (null = rest) and its strain per vertex.
         std::shared_ptr<const render::SkinFaceFrame> face;

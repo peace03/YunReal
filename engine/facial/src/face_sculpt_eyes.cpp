@@ -55,11 +55,15 @@ void Sculptor::place_eyes() {
         Vec3 d(0.0f);
         for (const Eye& k : e) {
             const Vec3 a = q - k.centre;
-            const f32 rho = std::sqrt(a.x * a.x / (1.44f * half * half) + a.y * a.y / (0.85f * half * half));
+            // Between the eyes the bridge narrows evenly down to the middle line; squeezed beside the eye only, it would fold.
+            const f32 in = std::abs(k.centre.x) - k.half, from_mid = q.x * k.side, dx = from_mid < in ? -k.half : a.x;
+            if (from_mid < 0.0f) continue;
+            const f32 rho = std::sqrt(dx * dx / (1.44f * half * half) + a.y * a.y / (0.85f * half * half));
             const f32 g = (1.0f - ramp(1.0f, 2.35f, rho)) * ramp(-48.0f * mm, -26.0f * mm, a.z);
             if (g <= 0.0f) continue;
             const f32 grow = half / k.half - 1.0f;
-            d += g * Vec3(k.side * at_x - k.centre.x + grow * a.x, y - k.centre.y + 0.6f * grow * a.y, w.depth_mm * mm);
+            const f32 inwards = from_mid < in ? q.x * ((at_x - half) / in - 1.0f) : k.side * at_x - k.centre.x + grow * a.x;
+            d += g * Vec3(inwards, (y - k.centre.y + 0.6f * grow * a.y) * (std::min)(1.0f, from_mid / in), w.depth_mm * mm); // the middle line keeps its height
         }
         return d;
     });
@@ -93,6 +97,28 @@ void Sculptor::lay_lids(u32 which) {
         if (q.y >= yu) return du.at(u) * (lat * bell(q.y - yu, 9.5f * mm));
         if (q.y <= yl) return dl.at(u) * (lat * bell(yl - q.y, 9.0f * mm));
         return glm::mix(dl.at(u), du.at(u), (q.y - yl) / (std::max)(yu - yl, 1e-6f)) * lat;
+    });
+}
+
+void Sculptor::clear_ball(u32 which, f32 gap) {
+    const Eye e = eye(which);
+    const f32 ball = r.eyes.ball_mm * mm;
+    f32 z = 0.0f; // of the ball centre: the margins lie on it
+    for (u32 k = 0; k < kSamples; ++k) {
+        for (const Margin* g : {&e.upper, &e.lower}) {
+            const Vec3 a = g->p[k] - e.centre;
+            z += (g->p[k].z - std::sqrt((std::max)(ball * ball - a.x * a.x - a.y * a.y, 0.16f * ball * ball))) / static_cast<f32>(2u * kSamples);
+        }
+    }
+    const Vec3 c(e.centre.x, e.centre.y, z);
+    move([&](const Vec3& q, usize i) {
+        if (i >= m.local.size() || inner(i) || q.z < c.z) return Vec3(0.0f);
+        const f32 u = std::clamp(e.u(q.x), -1.0f, 1.0f);
+        const f32 off = (std::max)({q.y - e.upper.at(u).y, e.lower.at(u).y - q.y, (std::abs(e.u(q.x)) - 1.0f) * e.half});
+        const Vec3 a = q - c;
+        const f32 far_ = glm::length(a), lack = ball + gap - far_, soft = 0.25f * mm;
+        if (off <= 0.0f || lack < -6.0f * soft) return Vec3(0.0f);
+        return a / far_ * (ramp(0.0f, 1.6f * mm, off) * (1.0f - ramp(0.98f, 1.2f, std::abs(e.u(q.x)))) * soft * std::log(1.0f + std::exp((std::min)(lack / soft, 30.0f))));
     });
 }
 

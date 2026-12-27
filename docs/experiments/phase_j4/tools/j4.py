@@ -1,6 +1,7 @@
 """Phase J-4 captures over the engine MCP (headless, no window): one player per run, a contact sheet at the end.
    python -P j4.py look --exe player.exe --out dir [--face f] [--skin s] [--hair h] [--poses rest,smile] [--cams CamFace,...] [--cell 640]
    python -P j4.py sheet --exe player.exe --out dir      the J-3b face against the J-4 face
+   python -P j4.py sheet3 --exe player.exe --out dir     J-4b: J-3b / J-4 / J-4b; `dir` already holds the captures of `sheet`
 Options of ../../phase_j3/tools/j3.py: --scene, --set (skin recipe values), --char, --scene-set, --validation."""
 import argparse
 import json
@@ -75,9 +76,24 @@ def sheet(a):
     grid(files, os.path.join(a.out, "j4_sheet.jpg"), len(shots), a.cell, [f"{t} · {n}" for t, _, ns in rows for n in ns])
 
 
+def sheet3(a):
+    """The J-3b and J-4 rows are the captures `sheet` made with the J-4 player (same scene, cameras, lens)."""
+    face = [("rest", "CamFace"), ("rest", "CamFace45"), ("rest", "CamSide"), ("smile", "CamFace"), ("surprise", "CamFace")]
+    bob = [("rest", "CamFront"), ("rest", "CamQuarter"), ("rest", "CamFace"), ("rest", "CamSide"), ("rest", "CamBack")]
+    names, hair_names = ["정면", "45도", "측면", "표정: 미소", "표정: 놀람"], ["정면", "45도", "얼굴", "측면", "뒤"]
+
+    def kept(tag, shots):
+        return [os.path.join(a.out, f"{tag}{p}_{c[3:].lower()}.png") for p, c in shots]
+    rows = [("J-3b", kept("old_", face), names), ("J-4", kept("new_", face), names),
+            ("J-4b", capture(a, "b_", a.face, a.skin, "", face, a.frames), names),
+            ("J-3b + 긴 머리", kept("oldhair_", bob), hair_names), ("J-4 + 단발", kept("newhair_", bob), hair_names),
+            ("J-4b + 단발", capture(a, "bhair_", a.face, a.skin, "hair/j4_layered_bob.hair.json", bob, a.frames), hair_names)]
+    grid([f for _, r, _ in rows for f in r], os.path.join(a.out, "j4b_sheet.jpg"), 5, a.cell, [f"{t} · {n}" for t, _, ns in rows for n in ns])
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["look", "sheet"])
+    ap.add_argument("what", choices=["look", "sheet", "sheet3"])
     ap.add_argument("--exe", default=os.path.join(j3.j1.REPO, "build", "windows-msvc-release", "apps", "yunreal_player", "yunreal_player.exe"))
     ap.add_argument("--scene", default=SCENE)
     ap.add_argument("--face", default="face/ea_youth_natural.face.json")
@@ -99,4 +115,4 @@ if __name__ == "__main__":
     args = ap.parse_args()
     args.scene = os.path.abspath(args.scene)
     os.makedirs(args.out, exist_ok=True)
-    {"look": look, "sheet": sheet}[args.what](args)
+    {"look": look, "sheet": sheet, "sheet3": sheet3}[args.what](args)

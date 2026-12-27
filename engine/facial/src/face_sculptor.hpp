@@ -92,8 +92,14 @@ public:
         nose();
         lips();
         if (r.mesh.smooth_passes > 0) smooth(r.mesh.smooth_passes);
+        if (r.mesh.fairing > 0.0f) fair(r.mesh.fairing);
         if (r.eyes.width_mm > 0.0f || r.lids.crease_mm > 0.0f || r.lids.pretarsal_mm > 0.0f) {
-            for (u32 e = 0; e < 2u; ++e) lid_folds(e);
+            const bool clear = r.mesh.fairing > 0.0f && r.eyes.width_mm > 0.0f;
+            for (u32 e = 0; e < 2u; ++e) {
+                if (clear) clear_ball(e, 1.3f * mm);
+                lid_folds(e);
+                if (clear) clear_ball(e, 0.5f * mm);
+            }
         }
         for (usize i = 0; i < m.local.size(); ++i) m.local[i] = p[i];
     }
@@ -227,10 +233,15 @@ private:
     void lay_lids(u32 which);
     /// Crease of the upper lid and the soft roll under the lower one.
     void lid_folds(u32 which);
+    /// Phase J-4b: skin round the opening stands at least `gap` in front of the eyeball.
+    void clear_ball(u32 which, f32 gap);
     void nose();
     void lips();
     /// Taubin smoothing (no shrinking) of the front of the face; margins, nostrils and ears keep their shape.
     void smooth(u32 passes);
+    /// Phase J-4b: thin-plate fairing, each part of the face with its own length.
+    void fair(f32 amount);
+    [[nodiscard]] std::vector<u32> joined() const; ///< per vertex the first one at its place
     [[nodiscard]] std::vector<Vec3> normals() const {
         const std::span<const Vec3> skin(p.data(), m.local.size());
         return smooth_mesh_normals(skin, tris, m.local_normal);

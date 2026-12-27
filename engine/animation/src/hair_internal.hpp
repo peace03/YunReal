@@ -84,6 +84,10 @@ f32 grow_strand(const BodySdf& body, const BodySdf& outer, const HeadFrame& head
 bool cover_ears(BodySdf& body, const SkinnedMeshData& mesh, u32 joint, const HeadFrame& head);
 /// Phase J-4: does this strand fall forward into the fringe?
 [[nodiscard]] bool in_bangs(const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, u32 key) noexcept;
+/// Phase J-4b: the wisp a fringe strand hangs in (for `bangs_wisps` > 0).
+[[nodiscard]] u32 wisp_index(const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, u32 key) noexcept;
+/// Side of the parting a strand falls to: 1 = +x, -1 = -x, 0 = no parting.
+[[nodiscard]] f32 parting_side(const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, u32 key) noexcept;
 [[nodiscard]] f32 length_at(const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, u32 key);
 
 /// Density of the strands plus body voxels, then ambient visibility.

@@ -25,12 +25,16 @@
     "layer_m": 0.055,
     "tuck": 0.55,
     "tuck_length_m": 0.06,
-    "bangs_length_m": 0.07,
-    "bangs_width_m": 0.05,
-    "bangs_depth_m": 0.016,
+    "bangs_length_m": 0.076,
+    "bangs_width_m": 0.054,
+    "bangs_depth_m": 0.015,
     "bangs_density": 0.7,
     "bangs_side": 0.8,
-    "over_ears": true
+    "over_ears": true,
+    "bangs_wisps": 15,
+    "bangs_curve_m": 0.01,
+    "parting_jitter_m": 0.006,
+    "crown_flat": 0.85
   },
   "clump": {
     "size_m": 0.011,

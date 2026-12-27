@@ -70,4 +70,13 @@ struct RefinedMesh {
 [[nodiscard]] RefinedMesh refine_mesh(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
                                       const std::function<f32(const Vec3&)>& limit, u32 passes);
 
+/// Phase J-4b (face_fairing.cpp): removes shape shorter than `length` (per vertex, 0 = the vertex stays). `same` = the
+/// first vertex at the place of each (seams move as one).
+struct FairingReport {
+    u32 vertices = 0, iterations = 0;
+    f32 max_move = 0.0f;
+};
+FairingReport fair_mesh(std::span<Vec3> positions, std::span<const u32> indices, std::span<const f32> length, std::span<const u32> same,
+                        u32 max_iterations = 500);
+
 } // namespace yr::facial::detail

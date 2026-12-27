@@ -50,6 +50,7 @@ cbuffer SkinConstants {
     float4 brow_line[2];      // x inner end, y outer end (dx, m), z height, w half thickness
     float4 brow_shape;        // rgb colour, w arch (m)
     float4 lid_heights[16];   // per eye 0 .. 3 upper, 4 .. 7 lower: 16 heights from corner to corner
+    float4 scalp;             // Phase J-4b: x shade of the hair roots, y head joint to crown (m), z skull axis z, w hairline shift; teeth: y how far the lips part
 };
 
 struct SkinBind {

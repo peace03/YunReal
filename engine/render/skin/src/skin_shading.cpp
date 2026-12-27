@@ -33,6 +33,7 @@ struct alignas(16) ConstantsGpu {
     std::array<F4, 2> brow_line{};
     F4 brow_shape{};
     std::array<F4, 16> lid_heights{}; ///< per eye: 16 upper, 16 lower
+    F4 scalp{};
 };
 static_assert(sizeof(ConstantsGpu) <= kSkinSlotBytes);
 
@@ -204,9 +205,15 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
         if (look.enabled) {
             c.flush = vec(look.flush_color, look.flush);
             c.lid_paint = {look.lid_tint, look.crease_m, look.crease_shade, look.limbus};
+            if (d.face && d.face->lids) { // the crease of a closing lid unfolds
+                f32 open = 0.0f;
+                for (usize i = 0; i < 2; ++i) open += 0.5f * (d.face->upper[i][0] - d.face->lower[i][0]) / (std::max)(m.eyes[i].upper[0] - m.eyes[i].lower[0], 1e-4f);
+                c.lid_paint[2] *= glm::mix(0.25f, 1.0f, std::clamp(open, 0.0f, 1.0f));
+            }
             c.lip_paint = {look.lip_gradient, look.lip_lines, look.lip_gloss, look.brow_tint};
             c.wet = {look.catchlight, look.tear, look.brow_drop, look.brow_tilt};
             c.brow_shape = vec(look.brow_color, look.brow_arch);
+            c.scalp = {d.scalp[0] > 0.0f ? look.scalp_shade : 0.0f, d.scalp[0], d.scalp[1], d.scalp[2]};
             for (usize i = 0; i < 2; ++i) {
                 c.brow_line[i] = {look.brow_inner[i], look.brow_outer[i], look.brow_height, look.brow_half};
                 // The skin is painted in its rest shape; only the eyeball sees the margins move.

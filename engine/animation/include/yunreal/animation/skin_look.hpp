@@ -92,6 +92,8 @@ struct SkinPortraitRecipe {
     f32 catchlight = 0.6f;     ///< softbox image of the strongest lights on the cornea
     f32 tear = 0.6f;           ///< wet line on the lower lid and at the inner corner
     f32 limbus = 0.6f;         ///< dark ring around the iris
+    bool teeth = false;        ///< Phase J-4b: a procedural denture behind the lips (needs eyes.enabled)
+    f32 scalp_shade = 0.0f;    ///< Phase J-4b: hair roots darken the scalp of a character that wears a groom
 };
 /// Phase J-4: brow hairs as strands (drawn like the lashes); far away a soft tint stands in.
 struct BrowStrandRecipe {
@@ -198,7 +200,14 @@ struct EyeMesh {
     std::vector<Vec3> positions, normals;
     std::vector<u32> indices;
 };
-[[nodiscard]] EyeMesh make_eye_mesh(std::span<const EyeOpening> eyes);
+/// `tuck` (Phase J-4b): the ball draws back under the lids, this share of its radius a few millimetres past the opening.
+[[nodiscard]] EyeMesh make_eye_mesh(std::span<const EyeOpening> eyes, f32 tuck = 0.0f);
+
+/// Phase J-4b: both rows of teeth with their gums in bind space; the lower one moves with the jaw.
+struct TeethMesh {
+    EyeMesh upper, lower;
+};
+[[nodiscard]] TeethMesh make_teeth(const Vec3& mouth_centre, f32 head_height);
 
 /// Distance through the body to the opposite side per vertex, at most `max_m` (larger = opaque).
 [[nodiscard]] std::vector<f32> skin_thickness(std::span<const Vec3> positions, std::span<const Vec3> normals,

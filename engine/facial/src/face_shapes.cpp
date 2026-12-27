@@ -197,6 +197,17 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
         return c > 0.0f ? ball_z[e] + std::sqrt(c) + 0.0011f * m.scale * std::exp(-(ball * ball - c) / (0.0002f * m.scale * m.scale)) : -1.0f;
     };
 
+    // Side of the mouth slit; a vertex added by a refinement follows its parents, or the lip edge would tear into teeth.
+    std::vector<f32> above_slit(n);
+    const usize source_n = n - (std::min)(n, params.refined_parents.size());
+    for (usize i = 0; i < n; ++i) {
+        above_slit[i] = f.above_slit(m.local[i], m.local_normal[i]);
+        if (i >= source_n && std::abs(m.local[i].y - f.slit(m.local[i].x)) < 0.004f * m.scale) {
+            const auto& of = params.refined_parents[i - source_n];
+            above_slit[i] = 0.5f * (above_slit[of[0]] + above_slit[of[1]]);
+        }
+    }
+
     BlendshapeSet set;
     set.vertex_count = static_cast<u32>(n);
     set.targets.resize(kArkitCount);
@@ -208,7 +219,7 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
         const f32 hw = std::clamp(head_weight[i], 0.0f, 1.0f);
         d.fill(Vec3(0.0f));
         // Jaw
-        const f32 above = f.above_slit(q, m.local_normal[i]);
+        const f32 above = above_slit[i];
         const f32 wj = f.jaw(q, above, hw);
         const Vec3 jaw_open = wj * (rotate_about_x(q, m.pivot, jaw_rad) - q);
         d[arkit::jawOpen] = jaw_open;
@@ -259,8 +270,11 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
             const u32 blink = left ? arkit::eyeBlinkLeft : arkit::eyeBlinkRight;
             const Vec2 close = f.closing(q, side);
             d[blink] = Vec3(0.0f, close.y, close.y < 0.0f ? 0.0012f * s * close.x : 0.0f);
-            if (params.lid_ball_m > 0.0f && close.x > 0.0f) {
-                d[blink].z = (std::max)(d[blink].z, lid_front(q + d[blink]) - q.z);
+            if (params.lid_ball_m > 0.0f && close.x > 0.0f && m.interior[i] == 0) {
+                const f32 round_ = cap(side, q), from_ball = q.z - ball_z[side] - (round_ > 0.0f ? std::sqrt(round_) : 0.0f);
+                const f32 outside = smoothstep(-0.004f * m.scale, -0.002f * m.scale, from_ball); // the socket wall stays behind the ball
+                const f32 lack = lid_front(q + d[blink]) - q.z - d[blink].z, soft = 0.0004f * m.scale * (std::min)(1.0f, 4.0f * close.x);
+                if (soft > 1e-6f && lack > -12.0f * soft) d[blink].z += outside * smoothstep(0.0f, 0.25f, close.x) * soft * std::log(1.0f + std::exp((std::min)(lack / soft, 40.0f))); // a hard maximum would leave a seam
             }
             d[left ? arkit::eyeSquintLeft : arkit::eyeSquintRight] = lo * Vec3(0.0f, 0.33f * g, 0.0004f * s) + up * Vec3(0.0f, -0.14f * g, 0.0f);
             d[left ? arkit::eyeWideLeft : arkit::eyeWideRight] = up * Vec3(0.0f, 0.32f * g, 0.0f) + lo * Vec3(0.0f, -0.08f * g, 0.0f);

@@ -7,15 +7,18 @@
 
 #include "yunreal/animation/hair_groom.hpp"
 #include "yunreal/animation/pose_correctives.hpp"
+#include "yunreal/animation/skin_look.hpp"
 #include "yunreal/facial/arkit.hpp"
 #include "yunreal/facial/blendshapes.hpp"
 #include "yunreal/facial/face_sculpt.hpp"
 
 #include <catch2/catch_approx.hpp>
 
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
 
 using namespace soft_test;
 using namespace yr::facial;
@@ -172,6 +175,174 @@ TEST_CASE("Face preset: ARKit shapes build on the sculpted face and the blink cl
         CHECK(finite);
         CHECK(far_ < 0.05f);
     }
+}
+
+TEST_CASE("Face preset: fairing takes the ridges out of nose, lips and chin", "[facial][j4b]") {
+    // Bend across the sharpest twentieth of the edges of a zone (95th percentile, radians).
+    const auto bend = [](const SculptedFace& f, const Vec3& at, f32 radius) {
+        std::map<std::pair<u32, u32>, Vec3> first;
+        std::vector<f32> all;
+        for (usize t = 0; t + 2 < f.indices.size(); t += 3) {
+            const std::array<u32, 3> v{f.indices[t], f.indices[t + 1], f.indices[t + 2]};
+            const Vec3 &a = f.positions[v[0]], &b = f.positions[v[1]], &c = f.positions[v[2]];
+            if (glm::length((a + b + c) / 3.0f - at) > radius) continue;
+            const Vec3 x = glm::cross(b - a, c - a);
+            const f32 l = glm::length(x);
+            if (l < 1e-12f) continue;
+            for (u32 k = 0; k < 3; ++k) {
+                const auto key = std::minmax(v[k], v[(k + 1) % 3]);
+                const auto [it, fresh] = first.try_emplace(key, x / l);
+                if (fresh) continue;
+                all.push_back(std::acos(std::clamp(glm::dot(it->second, x / l), -1.0f, 1.0f)));
+            }
+        }
+        REQUIRE(all.size() > 50u);
+        std::ranges::sort(all);
+        return all[all.size() * 95 / 100];
+    };
+    auto r = parse_face_recipe(sample_text("face/ea_youth_natural.face.json"));
+    REQUIRE(r.has_value());
+    r->mesh.fairing = 0.0f;
+    auto rough = sculpt(*r);
+    REQUIRE(rough.has_value());
+    const SculptedFace& smooth = youth();
+    CHECK(smooth.positions.size() == rough->positions.size());
+    const f32 top = smooth.after.brow_y, low = smooth.after.chin_y, base = smooth.after.nose_base_y;
+    f32 z = -1.0f;
+    for (const Vec3& p : smooth.positions) z = p.y > low && p.y < top ? (std::max)(z, p.z) : z;
+    const f32 bridge0 = bend(*rough, {0.0f, 0.3f * base + 0.7f * top, z - 0.018f}, 0.018f), bridge1 = bend(smooth, {0.0f, 0.3f * base + 0.7f * top, z - 0.018f}, 0.018f);
+    const f32 chin0 = bend(*rough, {0.0f, low + 0.008f, z - 0.03f}, 0.02f), chin1 = bend(smooth, {0.0f, low + 0.008f, z - 0.03f}, 0.02f);
+    std::printf("fairing: 95th percentile bend, bridge %.4f -> %.4f rad, chin %.4f -> %.4f rad\n", static_cast<double>(bridge0), static_cast<double>(bridge1),
+                static_cast<double>(chin0), static_cast<double>(chin1));
+    CHECK(bridge1 < 0.9f * bridge0);
+    CHECK(chin1 < 0.85f * chin0);
+    CHECK_FALSE(parse_face_recipe(R"({"mesh": {"fairing": 4}})").has_value());
+}
+
+TEST_CASE("Face preset: the 52 shapes of the refined face stay those of the source mesh", "[facial][j4b]") {
+    const SculptedFace& f = youth();
+    const auto& mesh = android()->rig.meshes[0];
+    const usize n = mesh.positions.size();
+    auto before = build_arkit_face_shapes(mesh.positions, mesh.normals, mesh.indices, source().head, source().params);
+    REQUIRE(before.has_value());
+    std::vector<f32> weight = source().head;
+    for (const auto& k : f.parents) weight.push_back(0.5f * (weight[k[0]] + weight[k[1]]));
+    FaceBuildParams p = source().params;
+    p.rest_normals = mesh.normals;
+    p.rest_indices = mesh.indices;
+    p.refined_parents = f.parents;
+    p.lid_ball_m = f.lid_ball_m;
+    auto after = build_arkit_face_shapes(f.positions, f.normals, f.indices, weight, p);
+    REQUIRE(after.has_value());
+    f64 all = 0.0;
+    f32 worst = 0.0f, worst_between = 0.0f;
+    u64 count = 0;
+    for (u32 c = 0; c < kArkitCount; ++c) {
+        ArkitWeights w{};
+        w[c] = 1.0f;
+        const auto a = apply_blendshapes_dense(*before, mesh.positions, w), b = apply_blendshapes_dense(*after, f.positions, w);
+        f64 sum = 0.0, moved = 0.0;
+        f32 far_ = 0.0f, between = 0.0f, size = 0.0f;
+        u32 active = 0;
+        for (usize v = 0; v < n; ++v) {
+            const Vec3 d0 = a[v] - mesh.positions[v], d1 = b[v] - f.positions[v];
+            if (glm::length(d0) < 1e-5f && glm::length(d1) < 1e-5f) continue;
+            const f32 e = glm::length(d1 - d0);
+            sum += static_cast<f64>(e);
+            moved += static_cast<f64>(glm::length(d0));
+            far_ = (std::max)(far_, e);
+            size = (std::max)(size, glm::length(d0));
+            ++active;
+        }
+        for (usize i = 0; i < f.parents.size(); ++i) {
+            const auto d = [&](usize v) { return b[v] - f.positions[v]; };
+            between = (std::max)(between, glm::length(d(n + i) - 0.5f * (d(f.parents[i][0]) + d(f.parents[i][1]))));
+        }
+        std::printf("morph %-20s source verts %5u  size %6.2f mm  mean %5.3f  max %5.2f mm  added verts off their parents' mean, max %5.2f mm\n",
+                    after->targets[c].name.c_str(), active, static_cast<double>(size * 1000.0f), active ? sum / active * 1000.0 : 0.0,
+                    static_cast<double>(far_ * 1000.0f), static_cast<double>(between * 1000.0f));
+        all += sum;
+        count += active;
+        worst = (std::max)(worst, far_);
+        worst_between = (std::max)(worst_between, between);
+        INFO(after->targets[c].name);
+        CHECK((active > 0u) == (size > 0.0f || far_ > 0.0f));
+    }
+    std::printf("morph transfer: mean %.3f mm, max %.2f mm on source vertices; added vertices max %.2f mm\n", all / static_cast<f64>(count) * 1000.0,
+                static_cast<double>(worst * 1000.0f), static_cast<double>(worst_between * 1000.0f));
+    CHECK(all / static_cast<f64>(count) < 0.0005);
+    CHECK(worst < 0.01f);
+}
+
+TEST_CASE("Teeth: two closed rows behind the lips, mirrored, normals outwards", "[facial][j4b]") {
+    const Vec3 mouth(0.0f, 1.55f, 0.1f);
+    const animation::TeethMesh t = animation::make_teeth(mouth, 0.25f);
+    for (const animation::EyeMesh* m : {&t.upper, &t.lower}) {
+        REQUIRE(m->positions.size() == m->normals.size());
+        REQUIRE(m->indices.size() % 3 == 0u);
+        Vec3 lo(1e9f), hi(-1e9f);
+        bool unit = true;
+        for (usize i = 0; i < m->positions.size(); ++i) {
+            lo = glm::min(lo, m->positions[i]);
+            hi = glm::max(hi, m->positions[i]);
+            unit &= std::abs(glm::length(m->normals[i]) - 1.0f) < 1e-3f;
+        }
+        CHECK(unit);
+        CHECK(hi.z < mouth.z - 0.003f);          // room for the lips
+        CHECK(std::abs(lo.x + hi.x) < 5e-4f);
+        CHECK(hi.x - lo.x < 0.07f);
+        u32 inwards = 0;
+        for (usize i = 0; i + 2 < m->indices.size(); i += 3) {
+            const u32 a = m->indices[i], b = m->indices[i + 1], c = m->indices[i + 2];
+            const Vec3 x = glm::cross(m->positions[b] - m->positions[a], m->positions[c] - m->positions[a]);
+            inwards += glm::dot(x, m->normals[a] + m->normals[b] + m->normals[c]) < -1e-12f ? 1u : 0u;
+        }
+        CHECK(inwards < m->indices.size() / 3u / 50u);
+    }
+    CHECK(animation::SkinPortraitRecipe{}.teeth == false);
+}
+
+TEST_CASE("Fringe wisps: off by default, on they gather the hair of the forehead", "[facial][hair][j4b]") {
+    const animation::HairStyleRecipe off;
+    CHECK(off.bangs_wisps == 0u);
+    CHECK(off.bangs_curve_m == 0.0f);
+    CHECK(off.parting_jitter_m == 0.0f);
+    CHECK(off.crown_flat == 0.0f);
+    const auto a = android();
+    const SkinnedMeshData mesh = a->rig.meshes[0];
+    auto r = animation::parse_hair_recipe(sample_text("hair/j4_layered_bob.hair.json"));
+    REQUIRE(r.has_value());
+    REQUIRE(r->style.bangs_wisps > 4u);
+    r->scalp.strands = 12000;
+    // Spread of the fringe tips inside a wisp against the spread of their roots.
+    auto g = animation::build_hair_groom(a->crig.joints(), a->crig.inverse_bind(), mesh, *r);
+    REQUIRE(g.has_value());
+    std::map<u32, std::vector<usize>> wisps;
+    f32 front = -1.0f;
+    for (usize i = 0; i < g->strands.size(); ++i) front = (std::max)(front, g->positions[i * g->points].z);
+    for (usize i = 0; i < g->strands.size(); ++i) {
+        const Vec3 root = g->positions[i * g->points], tip = g->positions[(i + 1) * g->points - 1];
+        if (root.z > front - 0.012f && std::abs(root.x) < 0.04f && tip.z > front - 0.02f && root.y - tip.y > 0.03f) wisps[g->strands[i].clump].push_back(i);
+    }
+    f64 at_root = 0.0, at_tip = 0.0;
+    u32 used = 0;
+    for (const auto& [k, ids] : wisps) {
+        if (ids.size() < 8u) continue;
+        std::vector<f32> x0, x1;
+        for (const usize i : ids) {
+            x0.push_back(g->positions[i * g->points].x);
+            x1.push_back(g->positions[(i + 1) * g->points - 1].x);
+        }
+        const auto spread = [](std::vector<f32>& x) { // middle half: a few loose hairs are wanted
+            std::ranges::sort(x);
+            return static_cast<f64>(x[x.size() * 3 / 4] - x[x.size() / 4]);
+        };
+        at_root += spread(x0);
+        at_tip += spread(x1);
+        ++used;
+    }
+    CHECK(used >= 5u);
+    CHECK(at_tip < 0.75 * at_root);
 }
 
 TEST_CASE("Layered bob: hair falls down from its root, nothing springs up over the ears", "[facial][hair][j4]") {

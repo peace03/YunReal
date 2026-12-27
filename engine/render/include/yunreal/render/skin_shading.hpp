@@ -27,7 +27,7 @@ struct SkinPortrait {
     std::array<f32, 3> flush_color{0.62f, 0.23f, 0.17f};
     f32 lid_tint = 0.0f, crease_m = 0.0f, crease_shade = 0.0f, limbus = 0.6f;
     f32 lip_gradient = 0.0f, lip_lines = 0.0f, lip_gloss = 0.0f;
-    f32 catchlight = 0.0f, tear = 0.0f;
+    f32 catchlight = 0.0f, tear = 0.0f, scalp_shade = 0.0f;
     // Brows: ends and middle line from the eye centre (m).
     std::array<f32, 3> brow_color{0.09f, 0.055f, 0.036f};
     f32 brow_tint = 0.0f, brow_opacity = 0.0f, brow_width_m = 0.00009f;
@@ -124,6 +124,7 @@ struct SkinDraw {
     // Phase J-3b.
     std::shared_ptr<const SkinFaceFrame> face; ///< null = rest expression
     u32 lashes = 0;                ///< add_lashes id, 0 = the painted lash line
+    std::array<f32, 3> scalp{};    ///< Phase J-4b: joint to crown (0 = wears no hair), z of the skull axis, hairline shift
     std::array<f32, 16> head{};    ///< bind space of the head -> space of the drawn vertices (lashes only)
 };
 

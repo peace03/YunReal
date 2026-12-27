@@ -68,7 +68,7 @@ Result<void> validate_skin_recipe(const SkinRecipe& r) {
     for (const auto& [what, v] : {std::pair{"portrait.flush", r.portrait.flush}, {"portrait.lid_tint", r.portrait.lid_tint},
                                   {"portrait.crease_shade", r.portrait.crease_shade}, {"portrait.lip_gradient", r.portrait.lip_gradient},
                                   {"portrait.lip_lines", r.portrait.lip_lines}, {"portrait.lip_gloss", r.portrait.lip_gloss},
-                                  {"portrait.tear", r.portrait.tear}, {"portrait.limbus", r.portrait.limbus},
+                                  {"portrait.tear", r.portrait.tear}, {"portrait.scalp_shade", r.portrait.scalp_shade}, {"portrait.limbus", r.portrait.limbus},
                                   {"brow_strands.opacity", r.brow_strands.opacity}, {"brow_strands.tint", r.brow_strands.tint}}) {
         in(what, v, 0.0f, 1.0f);
     }
@@ -219,7 +219,7 @@ Result<EyeOpening> fit_eye(std::span<const Vec3> positions, const SkinFaceInput&
     return e;
 }
 
-EyeMesh make_eye_mesh(std::span<const EyeOpening> eyes) {
+EyeMesh make_eye_mesh(std::span<const EyeOpening> eyes, f32 tuck) {
     constexpr u32 kRings = 20, kSides = 48;
     constexpr f32 kCap = 80.0f * std::numbers::pi_v<f32> / 180.0f;
     EyeMesh m;
@@ -230,7 +230,15 @@ EyeMesh make_eye_mesh(std::span<const EyeOpening> eyes) {
             for (u32 s = 0; s < kSides; ++s) {
                 const f32 a = 2.0f * std::numbers::pi_v<f32> * static_cast<f32>(s) / static_cast<f32>(kSides);
                 const Vec3 n(std::sin(t) * std::cos(a), std::sin(t) * std::sin(a), std::cos(t));
-                m.positions.push_back(e.ball + n * e.radius);
+                Vec3 p = e.ball + n * e.radius;
+                if (tuck > 0.0f) {
+                    const f32 dx = std::clamp(p.x - e.centre.x, -e.half_width, e.half_width), y2 = dx * dx;
+                    const f32 past = (std::max)({std::abs(p.x - e.centre.x) - e.half_width, p.y - (e.upper[0] + e.upper[1] * dx + e.upper[2] * y2),
+                                                 e.lower[0] + e.lower[1] * dx + e.lower[2] * y2 - p.y, 0.0f});
+                    const f32 k = std::clamp((past / e.half_width - 0.07f) / 0.2f, 0.0f, 1.0f);
+                    p = e.ball + n * (e.radius * (1.0f - tuck * k * k * (3.0f - 2.0f * k)));
+                }
+                m.positions.push_back(p);
                 m.normals.push_back(n);
             }
         }

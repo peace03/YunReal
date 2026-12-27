@@ -177,11 +177,7 @@ SkinTargets fs_skin(SurfaceOutput i) {
 #ifdef SKIN_PORTRAIT
     Paint face = paint_portrait(p, bn, albedo);
 #else
-#ifdef SKIN_PORTRAIT
-    Paint face = paint_portrait(p, bn, albedo);
-#else
     Paint face = paint_face(p, bn, albedo);
-#endif
 #endif
     albedo = clamp(face.albedo, 0.005f, 0.9f);
 
@@ -196,10 +192,6 @@ SkinTargets fs_skin(SurfaceOutput i) {
 #ifdef SKIN_WRINKLES
     dhx += ddx(crease.height);
     dhy += ddy(crease.height);
-#endif
-#ifdef SKIN_PORTRAIT
-    dhx += ddx(face.height);
-    dhy += ddy(face.height);
 #endif
 #ifdef SKIN_PORTRAIT
     dhx += ddx(face.height);

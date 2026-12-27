@@ -82,6 +82,7 @@ struct FaceMeshRecipe {
     f32 face_edge_mm = 2.8f;
     f32 head_edge_mm = 6.0f;
     f32 body_edge_mm = 0.0f;   ///< neck and shoulders down to 0.25 m under the chin, 0 = as they are
+    f32 fairing = 0.0f;        ///< Phase J-4b: 1 = smooth skin between the features (no facets, ridges or pits), 0 = off
     u32 smooth_passes = 0;     ///< evens out the facets of a coarse source mesh (lid and lip margins stay)
 };
 struct FaceSculptRecipe {

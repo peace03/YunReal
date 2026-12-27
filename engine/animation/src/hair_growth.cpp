@@ -36,14 +36,52 @@ bool in_bangs(const HeadFrame& head, const HairStyleRecipe& s, const Follicle& r
     if (!(s.bangs_length_m > 0.0f)) return false;
     const f32 x = std::abs(root.p.x - head.middle.x) / s.bangs_width_m;
     if (x > 1.0f || root.p.z < head.front - s.bangs_depth_m - 0.25f * s.bangs_width_m * x * x) return false;
+    if (s.bangs_wisps > 0u) return root.p.z > head.front - (s.bangs_depth_m + 0.25f * s.bangs_width_m * x * x) * (0.45f + 0.55f * curl_unit(key, 0xBCu)); // no sharp edge behind it
     const f32 back = (head.front - root.p.z) / (s.bangs_depth_m + 0.25f * s.bangs_width_m * x * x);
     return curl_unit(key, 0xB5u) < s.bangs_density * (1.0f - 0.35f * x * x) * (1.0f - 0.85f * smooth(1.6f * back - 0.6f));
 }
 
+f32 parting_side(const HeadFrame& head, const HairStyleRecipe& s, const Follicle& root, u32 key) noexcept {
+    if (s.parting == "whorl") return 0.0f;
+    const f32 at = head.middle.x + (s.parting == "left" ? s.parting_offset_m : s.parting == "right" ? -s.parting_offset_m : 0.0f);
+    const f32 z = root.p.z * 90.0f; // a parting drawn by hand is not a straight line
+    const f32 astray = s.parting_jitter_m > 0.0f ? s.parting_jitter_m * (curl_unit(key, 0xB7u) + curl_unit(key, 0xB8u) - 1.0f) : 0.0f;
+    return root.p.x + astray + 0.0012f * std::sin(z) + 0.0008f * std::sin(2.7f * z + 1.0f) >= at ? 1.0f : -1.0f;
+}
+
+u32 wisp_index(const HeadFrame& head, const HairStyleRecipe& s, const Follicle& root, u32 key) noexcept {
+    const f32 n = static_cast<f32>(s.bangs_wisps), wide = 2.0f * s.bangs_width_m / n;
+    const f32 pick = (root.p.x - head.middle.x + s.bangs_width_m) / wide + 0.5f * (curl_unit(key, 0xB9u) - 0.5f);
+    return static_cast<u32>(std::clamp(pick, 0.0f, n - 1.0f));
+}
+
+namespace {
+/// The wisp of a fringe hair: where it hangs (x from the middle of the head) after the share t of its length.
+struct Wisp {
+    f32 centre = 0.0f, own = 0.0f, swing = 0.0f, longer = 1.0f;
+    [[nodiscard]] f32 at(f32 t) const { return centre + own * glm::mix(1.0f, 0.24f, smooth(1.35f * t)) + swing * t * t; }
+};
+[[nodiscard]] Wisp wisp_of(const HeadFrame& head, const HairStyleRecipe& s, const Follicle& root, u32 key) {
+    const f32 n = static_cast<f32>(s.bangs_wisps), wide = 2.0f * s.bangs_width_m / n, x = root.p.x - head.middle.x;
+    const u32 k = wisp_index(head, s, root, key);
+    const u32 h = curl_hash(0x515Bu + k);
+    Wisp w;
+    w.centre = -s.bangs_width_m + wide * (static_cast<f32>(k) + 0.5f + 0.35f * (curl_unit(h, 1u) - 0.5f));
+    const bool loose = curl_unit(key, 0xBAu) < 0.28f; // single hairs between the wisps
+    w.own = (x - w.centre) * (loose ? 3.0f : 1.0f);
+    const f32 lean = w.centre / s.bangs_width_m;
+    w.centre *= 1.0f + 0.25f * s.bangs_side * std::abs(lean);
+    w.swing = s.bangs_curve_m * ((lean < 0.0f ? -1.0f : 1.0f) * (0.35f + 0.9f * std::abs(lean)) + 0.4f * (curl_unit(h, 2u) - 0.5f)) * (0.75f + 0.5f * curl_unit(key, 0xBBu));
+    w.longer = 0.84f + 0.24f * curl_unit(h, 3u);
+    return w;
+}
+} // namespace
+
 f32 length_at(const HeadFrame& head, const HairStyleRecipe& s, const Follicle& root, u32 key) {
     if (in_bangs(head, s, root, key)) {
         const f32 x = std::abs(root.p.x - head.middle.x) / s.bangs_width_m;
-        return (s.bangs_length_m * (1.0f + 0.9f * s.bangs_side * x * x) + (head.front - root.p.z)) * (1.0f - 0.7f * s.length_random * curl_unit(key, 0xB1u));
+        return (s.bangs_length_m * (1.0f + 0.9f * s.bangs_side * x * x) + (head.front - root.p.z)) * (1.0f - 0.7f * s.length_random * curl_unit(key, 0xB1u)) *
+               (s.bangs_wisps > 0u ? wisp_of(head, s, root, key).longer : 1.0f);
     }
     const f32 rel = (root.p.y - head.joint.y) / head.height;
     const f32 top = smooth((rel - 0.38f) / 0.5f);
@@ -55,12 +93,7 @@ f32 length_at(const HeadFrame& head, const HairStyleRecipe& s, const Follicle& r
 
 f32 grow_strand(const BodySdf& body, const BodySdf& outer, const HeadFrame& head, const HairStyleRecipe& s, const Follicle& root, f32 length, u32 key,
                 std::span<Vec3, kAxisPoints> axis) {
-    f32 side = 0.0f;
-    if (s.parting != "whorl") {
-        const f32 at = head.middle.x + (s.parting == "left" ? s.parting_offset_m : s.parting == "right" ? -s.parting_offset_m : 0.0f);
-        const f32 z = root.p.z * 90.0f; // a parting drawn by hand is not a straight line
-        side = root.p.x + 0.0012f * std::sin(z) + 0.0008f * std::sin(2.7f * z + 1.0f) >= at ? 1.0f : -1.0f;
-    }
+    f32 side = parting_side(head, s, root, key);
     // Hairs of one spot leave the skin a little differently and end up at different depths of the layer.
     const f32 depth = curl_unit(key, 0xB2u);
     const f32 lift = std::clamp(s.lift * (0.8f + 0.4f * curl_unit(key, 0xB3u)), 0.0f, 1.0f);
@@ -72,6 +105,8 @@ f32 grow_strand(const BodySdf& body, const BodySdf& outer, const HeadFrame& head
         cut_y = -1e9f;
         side = 0.0f;
     }
+    const bool gathered = fringe && s.bangs_wisps > 0u;
+    const Wisp wisp = gathered ? wisp_of(head, s, root, key) : Wisp{};
     // Any Phase J-4 style field on: the growth fixes below. Older recipes keep every strand as it was.
     const bool styled = s.layer_m > 0.0f || s.tuck > 0.0f || s.bangs_length_m > 0.0f || s.over_ears;
     // A fringe is combed to the face, its outer hairs to the temples.
@@ -109,13 +144,18 @@ f32 grow_strand(const BodySdf& body, const BodySdf& outer, const HeadFrame& head
         const f32 slope = 1.0f - std::clamp(n.y, 0.0f, 1.0f);
         // Past the widest part of the head the comb has nothing left to lay the hair on.
         const f32 below = smooth(0.5f - (n.y + 0.15f) / 0.5f);
-        const f32 pull = fringe ? 0.55f * s.gravity : s.gravity;
+        const f32 pull = gathered ? 0.95f * s.gravity : fringe ? 0.55f * s.gravity : s.gravity;
         const f32 hang = std::clamp(pull * (0.25f + 0.75f * slope + below + 1.0f - near_skin), 0.0f, 1.0f);
         Vec3 want = unit(glm::mix(field(p, n), kDown, hang), kDown);
         if (s.tuck > 0.0f && !fringe) { // the ends of a blunt cut curve in to the neck
             const f32 in = s.tuck * smooth((cut_y + s.tuck_length_m - p.y) / s.tuck_length_m);
             const Vec3 to(head.middle.x - p.x, 0.0f, head.middle.z - p.z);
             want = unit(want + unit(to, kDown) * (0.95f * in), want);
+        }
+        if (gathered) {
+            const f32 ahead = 0.012f, to = head.middle.x + wisp.at((std::min)((grown + ahead) / length, 1.0f));
+            want.x = 0.0f;
+            want = unit(unit(want, kDown) + Vec3(std::clamp((to - p.x) / ahead, -1.6f, 1.6f), 0.0f, 0.0f), want);
         }
         // Hair that lands on a shoulder slides off it to the front or to the back, not along the arm.
         const f32 shelf = near_skin * smooth((n.y - 0.2f) / 0.4f) * smooth((head.joint.y - 0.06f * head.height / 0.16f - p.y) / 0.02f);
@@ -124,14 +164,15 @@ f32 grow_strand(const BodySdf& body, const BodySdf& outer, const HeadFrame& head
             const Vec3 off = Vec3(0.15f * (p.x > head.middle.x ? -1.0f : 1.0f), -0.6f, front);
             want = unit(glm::mix(want, unit(off - n * glm::dot(off, n), off), shelf), want);
         }
-        const f32 room = s.clearance_m + s.thickness_m * depth * smooth(grown / (styled ? 0.06f : 0.03f));
+        const f32 thin = s.crown_flat > 0.0f ? 1.0f - s.crown_flat * smooth((n.y - 0.55f) / 0.35f) : 1.0f;
+        const f32 room = s.clearance_m + s.thickness_m * thin * depth * smooth(grown / (styled ? 0.06f : 0.03f));
         if (h < room) {
             want = unit(want - n * (std::min)(0.0f, glm::dot(want, n)), want); // slide along the layer below
         } else if (near_skin > 0.0f && grown > s.lift_length_m) {
             want = unit(want - n * (std::min)(0.9f, 1.4f * (h - room) / (std::max)(s.thickness_m, 1e-3f)) * near_skin * s.gravity, want);
         }
         const f32 free = smooth((grown - 0.5f * s.lift_length_m) / (std::max)(s.lift_length_m, 1e-4f));
-        d = unit(d + (want - d) * (std::min)(1.0f, free * ds / (std::max)(s.bend_length_m, 1e-3f)), want);
+        d = unit(d + (want - d) * (std::min)(1.0f, free * ds / (std::max)(gathered ? 0.45f * s.bend_length_m : s.bend_length_m, 1e-3f)), want);
         Vec3 q = p + d * ds;
         const f32 at = skin.distance(q);
         if (at < room) {

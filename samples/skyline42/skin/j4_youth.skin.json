@@ -44,7 +44,7 @@
       0.7,
       0.675
     ],
-    "iris_radius_mm": 6.5,
+    "iris_radius_mm": 7.1,
     "veins": 0.12,
     "roughness": 0.05
   },
@@ -76,8 +76,8 @@
     "enabled": true,
     "flush": 0.5,
     "lid_tint": 0.4,
-    "crease_mm": 3.4,
-    "crease_shade": 0.55,
+    "crease_mm": 4.2,
+    "crease_shade": 0.8,
     "lip_gradient": 0.6,
     "lip_lines": 0.5,
     "lip_gloss": 0.5,
@@ -88,7 +88,9 @@
       0.62,
       0.22,
       0.17
-    ]
+    ],
+    "teeth": true,
+    "scalp_shade": 0.75
   },
   "brow_strands": {
     "enabled": true,

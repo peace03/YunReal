@@ -68,9 +68,7 @@ void Sculptor::lips() {
 
 void Sculptor::smooth(u32 passes) {
     const usize n = m.local.size();
-    std::vector<u32> same(n); // vertices at one place move as one
-    std::map<std::array<f32, 3>, u32> first;
-    for (u32 i = 0; i < n; ++i) same[i] = first.try_emplace({p[i].x, p[i].y, p[i].z}, i).first->second;
+    const std::vector<u32> same = joined(); // vertices at one place move as one
     const std::array<Eye, 2> e{eye(0), eye(1)};
     const Vec3 t = p[tip], c = p[mouth], b = p[nose_base];
     const f32 lip_half = 0.5f * std::abs(p[corner[0]].x - p[corner[1]].x);
@@ -116,6 +114,51 @@ void Sculptor::smooth(u32 passes) {
         std::copy(to.begin(), to.end(), p.begin());
     }
     for (usize i = 0; i < n; ++i) p[i] = p[same[i]];
+}
+
+std::vector<u32> Sculptor::joined() const {
+    std::vector<u32> same(m.local.size());
+    std::map<std::array<f32, 3>, u32> first;
+    for (u32 i = 0; i < same.size(); ++i) same[i] = first.try_emplace({p[i].x, p[i].y, p[i].z}, i).first->second;
+    return same;
+}
+
+void Sculptor::fair(f32 amount) {
+    const usize n = m.local.size();
+    const std::vector<u32> same = joined();
+    const std::array<Eye, 2> e{eye(0), eye(1)};
+    const Vec3 t = p[tip], c = p[mouth], b = p[nose_base], root = p[nose_root], ch = p[chin];
+    const f32 lip_half = 0.5f * std::abs(p[corner[0]].x - p[corner[1]].x), eye_y = 0.5f * (e[0].centre.y + e[1].centre.y);
+    const f32 ear_x = 0.5f * cheek_width(eye_y) - 2.0f * mm;
+    std::vector<f32> length(n, 0.0f);
+    for (usize i = 0; i < n; ++i) {
+        if (same[i] != i || inner(i) || !m.in_head[i]) continue;
+        const Vec3 q = p[i];
+        const f32 ax = std::abs(q.x);
+        f32 l = glm::mix(8.0f, 13.0f, ramp(eye_y + 22.0f * mm, eye_y + 45.0f * mm, q.y)); // cheeks, then the forehead and the skull
+        l = glm::mix(l, 9.0f, blob(q - Vec3(0.0f, eye_y + 14.0f * mm, root.z), Vec3(16.0f, 14.0f, 20.0f) * mm)); // between the brows
+        const f32 up = ramp(t.y + 4.0f * mm, root.y, q.y);
+        const f32 nose = (1.0f - ramp(13.0f * mm, 24.0f * mm, ax)) * ramp(b.y - 6.0f * mm, b.y + 1.0f * mm, q.y) * (1.0f - ramp(root.y - 4.0f * mm, root.y + 10.0f * mm, q.y)) *
+                         ramp(root.z - 26.0f * mm, root.z - 16.0f * mm, q.z);
+        l = glm::mix(l, glm::mix(2.4f, 6.0f, up), nose);
+        const f32 wing = bell(q.y - b.y - 2.0f * mm, 7.0f * mm) * (1.0f - ramp(15.0f * mm, 21.0f * mm, ax)) * ramp(b.z - 26.0f * mm, b.z - 14.0f * mm, q.z);
+        l = glm::mix(l, 0.8f, wing); // nostrils
+        const f32 groove = (1.0f - ramp(9.0f * mm, 16.0f * mm, ax)) * ramp(c.y + 6.0f * mm, c.y + 9.0f * mm, q.y) * (1.0f - ramp(b.y - 5.0f * mm, b.y - 1.0f * mm, q.y));
+        l = glm::mix(l, 5.0f, groove);
+        for (const Eye& o : e) {
+            const f32 u = std::clamp(o.u(q.x), -1.0f, 1.0f);
+            const f32 out = (std::max)(q.y - o.upper.at(u).y, o.lower.at(u).y - q.y), beside = (std::abs(o.u(q.x)) - 1.0f) * o.half;
+            if (q.z > o.centre.z - 24.0f * mm) l *= ramp(0.4f * mm, 8.0f * mm, (std::max)(out, beside));
+        }
+        const f32 along = (std::min)(std::abs(q.x - c.x) / lip_half, 1.0f), high = 2.0f * mm * std::sqrt(1.0f - along * along);
+        const f32 lip = glm::length(Vec2((std::max)(std::abs(q.x - c.x) - lip_half, 0.0f), (std::max)(std::abs(q.y - c.y) - high, 0.0f)));
+        if (q.z > c.z - 22.0f * mm) l *= 0.22f * ramp(0.3f * mm, 3.0f * mm, lip) + 0.78f * ramp(4.0f * mm, 13.0f * mm, lip); // the lips keep their volume, their borders turn soft
+        const f32 ear = ramp(ear_x, ear_x + 2.0f * mm, ax) * ramp(eye_y - 62.0f * mm, eye_y - 52.0f * mm, q.y) * (1.0f - ramp(eye_y + 4.0f * mm, eye_y + 14.0f * mm, q.y));
+        l = glm::mix(l, 1.2f, ear);
+        l *= ramp(ch.y - 62.0f * mm, ch.y - 35.0f * mm, q.y); // the neck runs out into the body as it is
+        length[i] = l < 0.3f ? 0.0f : l * amount * mm;
+    }
+    (void)fair_mesh(std::span(p.data(), n), tris, length, same);
 }
 
 } // namespace yr::facial::detail
