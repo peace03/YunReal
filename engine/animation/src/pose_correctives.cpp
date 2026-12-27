@@ -178,6 +178,39 @@ void append_vertex_copies(PoseCorrectives& c, std::span<const u32> copy_of) {
     c = std::move(out);
 }
 
+void append_vertex_blends(PoseCorrectives& c, std::span<const std::array<u32, 2>> parents) {
+    const u32 first = c.vertex_count;
+    PoseCorrectives out = c;
+    out.vertex_count += static_cast<u32>(parents.size());
+    out.entry_vertex.clear();
+    out.entry_offset.clear();
+    std::vector<Vec3> offset(out.vertex_count, Vec3(0.0f)); // of the unit at hand
+    std::vector<u8> moved(out.vertex_count, 0);
+    std::vector<u32> touched;
+    for (usize u = 0; u + 1 < c.entry_begin.size(); ++u) {
+        out.entry_begin[u] = static_cast<u32>(out.entry_vertex.size());
+        const auto put = [&](u32 v, const Vec3& d) {
+            offset[v] = d;
+            moved[v] = 1;
+            touched.push_back(v);
+            out.entry_vertex.push_back(v);
+            out.entry_offset.push_back(d);
+        };
+        for (u32 e = c.entry_begin[u]; e < c.entry_begin[u + 1]; ++e) put(c.entry_vertex[e], c.entry_offset[e]);
+        for (usize i = 0; i < parents.size(); ++i) {
+            const auto [a, b] = parents[i];
+            if (moved[a] != 0 || moved[b] != 0) put(first + static_cast<u32>(i), 0.5f * (offset[a] + offset[b]));
+        }
+        for (const u32 v : touched) {
+            offset[v] = Vec3(0.0f);
+            moved[v] = 0;
+        }
+        touched.clear();
+    }
+    out.entry_begin.back() = static_cast<u32>(out.entry_vertex.size());
+    c = std::move(out);
+}
+
 CorrectiveStats evaluate_pose_correctives(const PoseCorrectives& c, std::span<const Mat4> palette, std::span<Vec3> offsets,
                                           CorrectiveScratch& scratch) {
     scratch.rotations.resize(c.slots.size());

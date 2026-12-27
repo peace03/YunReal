@@ -58,7 +58,38 @@ constexpr usize kMaxRecipeBytes = 64 * 1024;
     m.lash_color = r.lashes.color;
     m.lash_width_m = r.lashes.width_mm * 0.001f;
     m.lash_ao = r.lashes.enabled ? r.lashes.contact_ao : 0.0f;
+    const animation::SkinPortraitRecipe& p = r.portrait;
+    if (p.enabled) {
+        m.portrait = {.enabled = true, .flush = p.flush, .flush_color = p.flush_color, .lid_tint = p.lid_tint, .crease_m = p.crease_mm * 0.001f,
+                      .crease_shade = p.crease_shade, .limbus = p.limbus, .lip_gradient = p.lip_gradient, .lip_lines = p.lip_lines,
+                      .lip_gloss = p.lip_gloss, .catchlight = p.catchlight, .tear = p.tear};
+    }
+    const animation::BrowStrandRecipe& b = r.brow_strands;
+    if (b.enabled) {
+        m.portrait.brow_color = b.color;
+        m.portrait.brow_tint = b.tint;
+        m.portrait.brow_opacity = b.opacity;
+        m.portrait.brow_width_m = b.width_mm * 0.001f;
+    }
     return m;
+}
+
+/// Phase J-4: sizes that depend on the face: the crease and the brows' place for the shade under their strands.
+void place_portrait(render::SkinMaterial& m, const animation::SkinRecipe& r) {
+    render::SkinPortrait& p = m.portrait;
+    const f32 mm = 0.001f * m.head_height / 0.25f;
+    p.crease_m = r.portrait.crease_mm * mm;
+    if (!r.brow_strands.enabled) return;
+    const animation::BrowStrandRecipe& b = r.brow_strands;
+    p.brow_height = b.height_mm * mm;
+    p.brow_arch = b.arch_mm * mm;
+    p.brow_drop = b.tail_drop_mm * mm;
+    p.brow_tilt = b.tilt_mm * mm;
+    p.brow_half = 0.5f * b.thickness_mm * mm;
+    for (usize i = 0; i < 2; ++i) {
+        p.brow_inner[i] = b.inner * m.eyes[i].half_width;
+        p.brow_outer[i] = b.outer * m.eyes[i].half_width;
+    }
 }
 
 [[nodiscard]] Result<animation::SkinRecipe> read_recipe(const std::filesystem::path& file) {
@@ -136,9 +167,12 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
                 continue;
             }
             m.eyes[side] = {.centre = e->centre, .half_width = e->half_width, .upper = e->upper, .lower = e->lower, .ball = e->ball, .radius = e->radius};
+            const auto still = [](u32) { return Vec3(0.0f); };
+            m.eyes[side].curve = {animation::lid_curve(*e, mesh.positions, still, true), animation::lid_curve(*e, mesh.positions, still, false)};
             if (recipe->eyes.enabled) openings.push_back(*e);
             set->openings[side] = std::move(*e);
         }
+        place_portrait(m, *recipe);
         if (wrinkles) {
             set->wrinkles = recipe->wrinkles;
             folds = animation::wrinkle_mask(mesh.positions, mesh.normals, f);
@@ -146,11 +180,15 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
         }
     }
 
-    const std::vector<f32> thickness = animation::skin_thickness(mesh.positions, mesh.normals, std::span(a.indices).first(a.lod[0][1]));
+    // A refined face is measured on its source vertices: the search costs the square of their density.
+    const usize source_n = a.face_parents.empty() ? mesh.positions.size() : a.rest_normals.size();
+    std::vector<f32> thickness = animation::skin_thickness(std::span(mesh.positions).first(source_n), std::span(mesh.normals).first(source_n),
+                                                           a.face_parents.empty() ? std::span(a.indices).first(a.lod[0][1]) : std::span(a.rest_indices));
+    for (const auto& [i, j] : a.face_parents) thickness.push_back(0.5f * (thickness[i] + thickness[j]));
     auto body = skin_shading.add_surface(*device, mesh.positions, mesh.normals, thickness, folds);
     if (!body) return std::unexpected(body.error());
     set->body = *body;
-    if (auto r = skin_shading.prepare(*device, wrinkles, recipe->scatter.half_res); !r) return std::unexpected(r.error());
+    if (auto r = skin_shading.prepare(*device, wrinkles, recipe->scatter.half_res, recipe->portrait.enabled); !r) return std::unexpected(r.error());
     if (recipe->lashes.enabled) {
         const animation::LashSet l = animation::make_lashes(mesh.positions, set->openings, recipe->lashes);
         std::vector<render::SkinLash> strands, cards;
@@ -161,6 +199,11 @@ Result<std::shared_ptr<EngineRuntime::Impl::CharacterRuntime::SkinSet>> EngineRu
             };
             for (u32 i = 0; i < lid.count; ++i) put(l.strands[lid.first + i], strands);
             for (u32 i = 0; i < lid.card_columns; ++i) put(l.cards[lid.first_card + i], cards);
+        }
+        if (recipe->brow_strands.enabled) {
+            for (const auto& s : animation::make_brows(mesh.positions, mesh.normals, std::span(a.indices).first(a.lod[0][1]), set->openings, m.head_height, recipe->brow_strands)) {
+                strands.push_back({.a = s.a | 1u << 29u, .b = s.b, .t = s.t, .length_m = s.length_m, .fan = s.fan, .start = s.start, .curl = s.curl, .along = s.along});
+            }
         }
         if (!strands.empty()) {
             auto id = skin_shading.add_lashes(*device, {.strands = strands, .cards = cards, .columns = l.lids.front().card_columns, .per_lid = recipe->lashes.count});
@@ -237,6 +280,7 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_skin_face(Instance& i
         face->upper[i] = e.upper;
         face->lower[i] = e.lower;
         if (e.half_width > 0.0f) (void)animation::morph_lids(e, positions, delta, face->upper[i], face->lower[i]); // else the rest margins
+        if (s.material.portrait.enabled) face->curve[i] = {animation::lid_curve(e, positions, delta, true), animation::lid_curve(e, positions, delta, false)};
     }
     if (s.wrinkles.strength > 0.0f) {
         const facial::WrinkleWeights w = facial::wrinkle_weights(f.player.weights());

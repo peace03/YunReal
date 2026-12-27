@@ -109,6 +109,95 @@ LashSet make_lashes(std::span<const Vec3> positions, std::span<const EyeOpening>
     return out;
 }
 
+LidCurve lid_curve(const EyeOpening& rest, std::span<const Vec3> positions, const std::function<Vec3(u32)>& delta, bool upper) {
+    const std::vector<u32>& rim = upper ? rest.upper_rim : rest.lower_rim;
+    LidCurve out{};
+    out.fill(rest.centre.y);
+    if (rim.size() < 2 || !(rest.half_width > 0.0f)) return out;
+    std::vector<Vec2> at; // the chain, by increasing x
+    for (const u32 v : rim) {
+        const Vec3 p = positions[v] + delta(v);
+        if (at.empty() || p.x > at.back().x + 1e-6f) at.emplace_back(p.x, p.y);
+    }
+    usize i = 0;
+    for (usize k = 0; k < out.size(); ++k) {
+        const f32 x = rest.centre.x + rest.half_width * (2.0f * static_cast<f32>(k) / static_cast<f32>(out.size() - 1u) - 1.0f);
+        while (i + 2 < at.size() && at[i + 1].x < x) ++i;
+        if (at.size() < 2) break;
+        const f32 t = std::clamp((x - at[i].x) / (at[i + 1].x - at[i].x), 0.0f, 1.0f);
+        out[k] = glm::mix(at[i].y, at[i + 1].y, t);
+    }
+    LidCurve soft = out; // the chain has the steps of the mesh
+    for (usize k = 1; k + 1 < out.size(); ++k) soft[k] = 0.25f * out[k - 1] + 0.5f * out[k] + 0.25f * out[k + 1];
+    return soft;
+}
+
+std::vector<LashStrand> make_brows(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
+                                   std::span<const EyeOpening> eyes, f32 head_height, const BrowStrandRecipe& r) {
+    std::vector<LashStrand> out;
+    if (normals.size() != positions.size() || !(head_height > 0.0f)) return out;
+    const f32 mm = 0.001f * head_height / 0.25f;
+    for (u32 k = 0; k < eyes.size(); ++k) {
+        const EyeOpening& e = eyes[k];
+        if (!(e.half_width > 0.0f)) continue;
+        const f32 side = e.centre.x >= 0.0f ? 1.0f : -1.0f; // temple direction
+        const f32 x0 = e.centre.x + side * r.inner * e.half_width, span = (r.outer - r.inner) * e.half_width;
+        const auto line = [&](f32 t) { // middle line, metres over the eye centre
+            return (r.height_mm + r.tilt_mm * t + r.arch_mm * std::sin(std::numbers::pi_v<f32> * std::clamp(t / 1.3f, 0.0f, 1.0f)) - r.tail_drop_mm * ramp(0.6f, 1.05f, t) * 1.2f) * mm;
+        };
+        struct Edge {
+            u32 a, b;
+        };
+        std::vector<Edge> near_;
+        for (usize i = 0; i + 2 < indices.size(); i += 3) {
+            for (u32 j = 0; j < 3; ++j) {
+                const u32 a = indices[i + j], b = indices[i + (j + 1u) % 3u];
+                if (normals[a].z < 0.1f || normals[b].z < 0.1f || std::abs(positions[a].z - e.centre.z) > 40.0f * mm) continue;
+                const Vec3 c = 0.5f * (positions[a] + positions[b]);
+                const f32 t = (c.x - x0) * side / span;
+                if (t < -0.2f || t > 1.2f || std::abs(c.y - e.centre.y - r.height_mm * mm) > (r.thickness_mm + 6.0f) * mm) continue;
+                near_.push_back({a, b});
+            }
+        }
+        if (near_.empty()) continue;
+        for (u32 i = 0; i < r.count; ++i) {
+            const u32 key = r.seed * 9973u + k * 4001u + i * 11u;
+            const auto h = [&](u32 n) { return unit(key * 16u + n); };
+            const f32 t = std::clamp((static_cast<f32>(i) + 0.5f + 1.5f * (h(0) - 0.5f)) / static_cast<f32>(r.count), 0.0f, 1.0f);
+            const f32 half = 0.5f * r.thickness_mm * mm * (0.62f + 0.38f * ramp(0.0f, 0.25f, t)) * (1.0f - 0.8f * ramp(0.5f, 1.0f, t));
+            const f32 v = (h(1) + h(2) - 1.0f) * 1.15f; // denser towards the middle line
+            const Vec2 want(x0 + side * t * span, e.centre.y + line(t) + v * half);
+            f32 best = 1e9f, s = 0.0f;
+            Edge at{};
+            for (const Edge& q : near_) {
+                const Vec2 a(positions[q.a]), d = Vec2(positions[q.b]) - a;
+                const f32 u = std::clamp(glm::dot(want - a, d) / (std::max)(glm::dot(d, d), 1e-12f), 0.02f, 0.98f), far_ = glm::length(want - a - u * d);
+                if (far_ < best) best = far_, s = u, at = q;
+            }
+            if (best > 3.0f * mm) continue;
+            // Direction on the skin, seen from the front: up at the nose, along the brow after a third, down at the tail;
+            // upper hairs lean down and lower ones up, so both meet on the middle line.
+            const f32 slope = (line(t + 0.05f) - line(t - 0.05f)) / (0.1f * span);
+            f32 up = glm::mix(1.25f, 0.42f, ramp(0.0f, 0.3f, t)) - 0.3f * ramp(0.45f, 1.0f, t);
+            up += std::atan(slope) - 0.42f * v * ramp(0.08f, 0.35f, t) + 0.22f * (h(3) - 0.5f) + 0.12f * std::sin(23.0f * t + 5.0f * h(8));
+            const Vec3 n = glm::normalize(normals[at.a] + normals[at.b]);
+            Vec3 way(side * std::cos(up), std::sin(up), 0.0f);
+            way = glm::normalize(way - glm::dot(way, n) * n);
+            Vec3 along = positions[at.b] - positions[at.a];
+            along = glm::normalize(along - glm::dot(along, n) * n);
+            LashStrand hair{.a = at.a, .b = at.b, .t = s};
+            hair.length_m = r.length_mm * mm * (0.62f + 0.38f * ramp(0.0f, 0.25f, t)) * (1.0f - 0.35f * ramp(0.7f, 1.0f, t)) * (0.72f + 0.45f * h(4));
+            hair.fan = std::atan2(glm::dot(glm::cross(n, along), way), glm::dot(along, way));
+            hair.start = 0.30f + 0.18f * h(5);
+            hair.curl = -(0.42f + 0.2f * h(6));
+            hair.along = h(7); // shade
+            out.push_back(hair);
+            out.back().a |= k << 31u;
+        }
+    }
+    return out;
+}
+
 std::vector<u32> wrinkle_mask(std::span<const Vec3> positions, std::span<const Vec3> normals, const SkinFaceInput& f) {
     std::vector<u32> out(positions.size(), 0u);
     if (!(f.head_height > 0.0f) || normals.size() != positions.size()) return out;

@@ -97,6 +97,14 @@ Result<void> validate_hair_recipe(const HairRecipe& r) {
     in("style.bend_length_m", s.bend_length_m, 0.001f, 1.0f);
     in("style.thickness_m", s.thickness_m, 0.0f, 0.03f);
     in("style.clearance_m", s.clearance_m, 0.0002f, 0.01f);
+    in("style.layer_m", s.layer_m, 0.0f, 0.4f);
+    in("style.tuck", s.tuck, 0.0f, 1.0f);
+    in("style.tuck_length_m", s.tuck_length_m, 0.005f, 0.3f);
+    in("style.bangs_length_m", s.bangs_length_m, 0.0f, 0.3f);
+    in("style.bangs_width_m", s.bangs_width_m, 0.005f, 0.09f);
+    in("style.bangs_depth_m", s.bangs_depth_m, 0.004f, 0.08f);
+    in("style.bangs_density", s.bangs_density, 0.0f, 1.0f);
+    in("style.bangs_side", s.bangs_side, 0.0f, 1.5f);
     in("clump.size_m", r.clump.size_m, 0.0f, 0.1f);
     in("clump.strength", r.clump.strength, 0.0f, 1.0f);
     in("clump.start", r.clump.start, 0.0f, 0.95f);
@@ -148,6 +156,13 @@ Result<HairGroom> build_hair_groom(std::span<const JointDesc> joints, std::span<
     auto head = find_head(mesh, ji, Vec3(glm::inverse(inverse_bind[ji])[3]));
     if (!head) return std::unexpected(head.error());
 
+    if (r.style.over_ears) { // ears laid close to the head (a face preset's ear_out) are still no scalp
+        head->ear_side = -0.004f;
+        head->ear_top = 0.47f;
+        head->ear_front = 0.08f * head->height;
+        head->ear_back = 0.28f * head->height;
+    }
+
     HairGroom g;
     g.name = r.name;
     g.joint = std::string(joint);
@@ -156,6 +171,12 @@ Result<HairGroom> build_hair_groom(std::span<const JointDesc> joints, std::span<
     const std::vector<Follicle> roots = place_follicles(mesh, ji, *head, r.scalp, r.seed, g.qa.scalp_area_m2);
     if (roots.size() < r.scalp.strands) return make_error(ErrorCode::InvalidArgument, "Hair: no room for follicles on this scalp.");
     const u32 count = r.scalp.strands;
+    if (r.style.bangs_length_m > 0.0f) {
+        head->front = -1e9f;
+        for (const Follicle& f : roots) {
+            if (std::abs(f.p.x - head->middle.x) < 0.02f) head->front = (std::max)(head->front, f.p.z);
+        }
+    }
 
     // The field covers the head and as far down as the hair can hang.
     const f32 longest = (std::max)({r.style.length_top_m, r.style.length_side_m, r.style.length_back_m});
@@ -165,6 +186,13 @@ Result<HairGroom> build_hair_groom(std::span<const JointDesc> joints, std::span<
     body.build(mesh, Vec3(head->middle.x - 0.27f * scale, head->joint.y - below, head->middle.z - 0.27f * scale),
                Vec3(head->middle.x + 0.27f * scale, head->joint.y + head->height + 0.06f * scale, head->middle.z + 0.27f * scale),
                0.005f * scale);
+
+    BodySdf covered;
+    if (r.style.over_ears) {
+        covered = body;
+        (void)cover_ears(covered, mesh, ji, *head);
+    }
+    const BodySdf& outer = r.style.over_ears ? covered : body;
 
     // 1. Growth: every strand's axis (its reach shortened by the curl, which keeps the hair length).
     HairCurlRecipe curl = r.curl;
@@ -177,7 +205,7 @@ Result<HairGroom> build_hair_groom(std::span<const JointDesc> joints, std::span<
     parallel_for(count, 64, [&](usize i) {
         const u32 k = key_of(static_cast<u32>(i));
         const f32 len = length_at(*head, r.style, roots[i], k);
-        const f32 grown = grow_strand(body, *head, r.style, roots[i], len * reach, k, axis_of(axes, static_cast<u32>(i)));
+        const f32 grown = grow_strand(body, outer, *head, r.style, roots[i], len * reach, k, axis_of(axes, static_cast<u32>(i)));
         g.strands[i].length_m = grown / reach;
         g.strands[i].root_normal = roots[i].n;
     });
@@ -191,6 +219,9 @@ Result<HairGroom> build_hair_groom(std::span<const JointDesc> joints, std::span<
         own_axes = axes;
         const f32 part_x = head->middle.x + (r.style.parting == "left" ? r.style.parting_offset_m : r.style.parting == "right" ? -r.style.parting_offset_m : 0.0f);
         const bool parted = r.style.parting != "whorl";
+        const bool bangs = r.style.bangs_length_m > 0.0f;
+        std::vector<u8> fringe(bangs ? count : 0u, 0);
+        for (u32 i = 0; i < fringe.size(); ++i) fringe[i] = in_bangs(*head, r.style, roots[i], key_of(i)) ? 1 : 0;
         parallel_for(count, 64, [&](usize i) {
             const u32 k = key_of(static_cast<u32>(i));
             u32 best = 0;
@@ -199,7 +230,8 @@ Result<HairGroom> build_hair_groom(std::span<const JointDesc> joints, std::span<
             for (u32 c = 0; c < centres; ++c) {
                 const Vec3 d = roots[i].p + jitter - roots[c].p;
                 f32 d2 = glm::dot(d, d);
-                if (parted && (roots[i].p.x >= part_x) != (roots[c].p.x >= part_x)) d2 += 1.0f;
+                if (parted && !(bangs && fringe[i]) && (roots[i].p.x >= part_x) != (roots[c].p.x >= part_x)) d2 += 1.0f;
+                if (bangs && fringe[i] != fringe[c]) d2 += 1.0f;
                 if (d2 < best_d) {
                     best_d = d2;
                     best = c;

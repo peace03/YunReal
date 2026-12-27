@@ -12,6 +12,7 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/facial/blendshapes.hpp"
 
+#include <array>
 #include <span>
 #include <string>
 #include <vector>
@@ -26,6 +27,12 @@ struct FaceBuildParams {
     f32 jaw_open_deg = 18.0f;        ///< jawOpen = 1 rotation
     f32 strength = 1.0f;             ///< global displacement scale
     f32 min_delta_m = 1e-5f;         ///< smaller deltas are dropped from the sparse targets
+    /// Phase J-4, a refined mesh (face_sculpt.hpp): the openings are found on the mesh it was made from. Its vertices
+    /// come first; every later vertex i lies between refined_parents[i - rest_normals.size()].
+    std::span<const Vec3> rest_normals;
+    std::span<const u32> rest_indices;
+    std::span<const std::array<u32, 2>> refined_parents;
+    f32 lid_ball_m = 0.0f;           ///< eyeBlink slides over a ball of this radius; 0 = straight down
 };
 
 struct FaceLandmarks {

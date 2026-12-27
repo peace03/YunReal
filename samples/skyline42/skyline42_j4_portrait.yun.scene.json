@@ -1,0 +1,479 @@
+{
+  "$schema": "../../schemas/yun.scene.schema.json",
+  "version": "1.0",
+  "settings": {
+    "fixed_dt": 0.016666668,
+    "seed": 208,
+    "gravity": [
+      0.0,
+      -9.81,
+      0.0
+    ]
+  },
+  "entities": [
+    {
+      "id": "Systems",
+      "components": {
+        "PostProcessVolume": {
+          "bloom_enabled": true,
+          "bloom_intensity": 0.05,
+          "taa_enabled": true,
+          "exposure_ev": 0.25,
+          "gtao_radius": 0.25,
+          "gtao_intensity": 1.0,
+          "white_balance": [
+            1.07,
+            1.0,
+            0.9
+          ],
+          "tonemap_saturation": 1.08,
+          "tonemap_contrast": 1.06
+        }
+      }
+    },
+    {
+      "id": "KeySun",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            20,
+            0
+          ],
+          "rotation_euler_deg": [
+            -28,
+            30,
+            0
+          ]
+        },
+        "DirectionalLight": {
+          "color": [
+            1.0,
+            0.95,
+            0.9
+          ],
+          "intensity_lux": 16000.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": "Floor",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            -0.1,
+            0
+          ]
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [
+            8,
+            0.1,
+            8
+          ],
+          "friction": 0.8
+        }
+      }
+    },
+    {
+      "id": "FloorMesh",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            -0.1,
+            0
+          ],
+          "scale": [
+            16,
+            0.2,
+            16
+          ]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "materials/d1d_concrete.yun.mat.json",
+          "cast_shadows": false,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "Backdrop",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            2.0,
+            -6.1
+          ],
+          "scale": [
+            16,
+            4.4,
+            0.2
+          ]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "materials/d1c_wall.yun.mat.json",
+          "cast_shadows": false,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "BackdropSide",
+      "components": {
+        "Transform": {
+          "position": [
+            -6.1,
+            2.0,
+            0
+          ],
+          "scale": [
+            0.2,
+            4.4,
+            16
+          ]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "materials/d1c_wall.yun.mat.json",
+          "cast_shadows": false,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "Android",
+      "components": {
+        "Transform": {
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        "SkinnedCharacter": {
+          "character": "characters/skyline_android.character.json",
+          "path": [],
+          "loop": false,
+          "speed_mps": 1.2,
+          "lod": "full",
+          "base_color": [
+            0.52,
+            0.29,
+            0.2,
+            1.0
+          ],
+          "roughness": 0.48,
+          "metallic": 0.0,
+          "material": "",
+          "hair": "hair/j4_layered_bob.hair.json",
+          "skin": "skin/j4_youth.skin.json",
+          "face": "face/ea_youth_natural.face.json"
+        }
+      }
+    },
+    {
+      "id": "KeySoft",
+      "components": {
+        "Transform": {
+          "position": [
+            0.6,
+            2.0,
+            1.5
+          ]
+        },
+        "PointLight": {
+          "color": [
+            1,
+            0.95,
+            0.9
+          ],
+          "intensity_lumens": 1800,
+          "radius": 6
+        }
+      }
+    },
+    {
+      "id": "Fill",
+      "components": {
+        "Transform": {
+          "position": [
+            -1.15,
+            1.7,
+            1.1
+          ]
+        },
+        "PointLight": {
+          "color": [
+            1.0,
+            0.96,
+            0.92
+          ],
+          "intensity_lumens": 1700,
+          "radius": 6
+        }
+      }
+    },
+    {
+      "id": "Rim",
+      "components": {
+        "Transform": {
+          "position": [
+            -0.5,
+            2.3,
+            -1.7
+          ]
+        },
+        "PointLight": {
+          "color": [
+            0.95,
+            0.97,
+            1.0
+          ],
+          "intensity_lumens": 800,
+          "radius": 6
+        }
+      }
+    },
+    {
+      "id": "CamFront",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            1.655,
+            1.78
+          ],
+          "rotation_euler_deg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 14.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": true
+        }
+      }
+    },
+    {
+      "id": "CamQuarter",
+      "components": {
+        "Transform": {
+          "position": [
+            1.125,
+            1.655,
+            1.371
+          ],
+          "rotation_euler_deg": [
+            0,
+            40,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 14.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamSide",
+      "components": {
+        "Transform": {
+          "position": [
+            1.4,
+            1.655,
+            0.03
+          ],
+          "rotation_euler_deg": [
+            0,
+            90,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 12.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamBack",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            1.655,
+            -1.72
+          ],
+          "rotation_euler_deg": [
+            0,
+            180,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 14.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamFace",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            1.635,
+            1.38
+          ],
+          "rotation_euler_deg": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 10.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamFace45",
+      "components": {
+        "Transform": {
+          "position": [
+            0.903,
+            1.635,
+            1.033
+          ],
+          "rotation_euler_deg": [
+            0,
+            42,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 10.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamEye",
+      "components": {
+        "Transform": {
+          "position": [
+            0.076,
+            1.655,
+            0.708
+          ],
+          "rotation_euler_deg": [
+            0,
+            4,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 7.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamMouth",
+      "components": {
+        "Transform": {
+          "position": [
+            0.129,
+            1.585,
+            0.696
+          ],
+          "rotation_euler_deg": [
+            0,
+            12,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 7.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamBody",
+      "components": {
+        "Transform": {
+          "position": [
+            1.047,
+            1.2,
+            3.683
+          ],
+          "rotation_euler_deg": [
+            0,
+            16,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 30,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "CamNose",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            1.6,
+            0.72
+          ],
+          "rotation_euler_deg": [
+            0.5,
+            0,
+            0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 8.5,
+          "near_plane": 0.05,
+          "far_plane": 60,
+          "primary": false
+        }
+      }
+    }
+  ]
+}

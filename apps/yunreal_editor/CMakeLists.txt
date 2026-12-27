@@ -29,6 +29,10 @@ add_library(yr_editor_core STATIC
     src/editor_update_panel.cpp
     src/engine_update.cpp
 )
+if(MSVC)
+    # Reflection over every scene component passes the default section limit of a debug object (Phase J-4).
+    set_source_files_properties(src/editor_mcp_sync.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+endif()
 add_library(yr::editor_core ALIAS yr_editor_core)
 
 target_include_directories(yr_editor_core

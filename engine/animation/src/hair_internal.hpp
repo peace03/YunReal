@@ -37,6 +37,8 @@ class BodySdf {
 public:
     static constexpr f32 kBand = 0.04f;
     void build(const SkinnedMeshData& mesh, const Vec3& box_min, const Vec3& box_max, f32 cell);
+    /// Smooth union with an ellipsoid (Phase J-4).
+    void add_mound(const Vec3& centre, const Vec3& radius, f32 blend);
     [[nodiscard]] f32 distance(const Vec3& p) const noexcept;
     [[nodiscard]] Vec3 gradient(const Vec3& p) const noexcept;
 
@@ -54,6 +56,10 @@ struct HeadFrame {
     f32 height = 0.16f;     ///< head joint to crown
     Vec3 middle{0.0f};      ///< axis of the skull at the hairline
     f32 half_width = 0.08f; ///< above the ears
+    f32 ear_side = 0.0035f; ///< beside the head beyond half_width + this and below ear_top (of the height): ear, no scalp
+    f32 ear_top = 0.55f;
+    f32 ear_front = 1.0f, ear_back = 1.0f; ///< and at most this far before / behind the middle (m)
+    f32 front = 0.0f;       ///< z of the hairline over the forehead (Phase J-4, set for a fringe)
 };
 
 struct Follicle {
@@ -70,9 +76,14 @@ struct Follicle {
 /// Samples of every strand's axis curve.
 inline constexpr u32 kAxisPoints = 32;
 
-/// Grows one strand of `length` metres of reach; returns the reach grown (a cut may end it early).
-f32 grow_strand(const BodySdf& body, const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, f32 length,
+/// Grows one strand of `length` metres of reach; returns the reach grown (a cut may end it early). `outer` = the body
+/// as the hair away from its root meets it (the body itself, or with covered ears).
+f32 grow_strand(const BodySdf& body, const BodySdf& outer, const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, f32 length,
                 u32 key, std::span<Vec3, kAxisPoints> axis);
+/// Phase J-4: covers both ears with a smooth mound; false = no ears found.
+bool cover_ears(BodySdf& body, const SkinnedMeshData& mesh, u32 joint, const HeadFrame& head);
+/// Phase J-4: does this strand fall forward into the fringe?
+[[nodiscard]] bool in_bangs(const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, u32 key) noexcept;
 [[nodiscard]] f32 length_at(const HeadFrame& head, const HairStyleRecipe& style, const Follicle& root, u32 key);
 
 /// Density of the strands plus body voxels, then ambient visibility.

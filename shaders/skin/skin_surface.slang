@@ -5,6 +5,9 @@
 #ifdef SKIN_WRINKLES
 #include "skin_wrinkles.slang"
 #endif
+#ifdef SKIN_PORTRAIT
+#include "skin_portrait.slang"
+#endif
 
 [shader("vertex")]
 SurfaceOutput vs_surface(SurfaceInput i) {
@@ -24,19 +27,6 @@ SurfaceOutput vs_surface(SurfaceInput i) {
     o.tension = float2(packed & 0xFFFFu, packed >> 16u) * (0.5f / 65535.0f);
 #endif
     return o;
-}
-
-struct Paint {
-    float3 albedo;
-    float rough_scale;
-    float bump_scale;
-    float spec_scale;
-    float hair; // painted hairs lie on the skin: their colour does not take part in the scattering
-};
-
-float blob(float3 p, float3 c, float3 r) {
-    float3 d = (p - c) / r;
-    return exp(-dot(d, d));
 }
 
 // One layer of short tapered hairs: q.x along the lid or brow, q.y from root to tip, both in millimetres.
@@ -184,7 +174,15 @@ SkinTargets fs_skin(SurfaceOutput i) {
     float3 albedo = tone.rgb * pow(max(ratio, 0.05f), tone.w);
     float blotch = noise3(p * 38.0f) + 0.5f * noise3(p * 91.0f) - 0.75f;
     albedo *= 1.0f + detail.y * blotch * float3(0.09f, 0.17f, 0.19f);
+#ifdef SKIN_PORTRAIT
+    Paint face = paint_portrait(p, bn, albedo);
+#else
+#ifdef SKIN_PORTRAIT
+    Paint face = paint_portrait(p, bn, albedo);
+#else
     Paint face = paint_face(p, bn, albedo);
+#endif
+#endif
     albedo = clamp(face.albedo, 0.005f, 0.9f);
 
     // Bump from the slope without tangents (Mikkelsen 2010, surface gradient from screen derivatives).
@@ -198,6 +196,14 @@ SkinTargets fs_skin(SurfaceOutput i) {
 #ifdef SKIN_WRINKLES
     dhx += ddx(crease.height);
     dhy += ddy(crease.height);
+#endif
+#ifdef SKIN_PORTRAIT
+    dhx += ddx(face.height);
+    dhy += ddy(face.height);
+#endif
+#ifdef SKIN_PORTRAIT
+    dhx += ddx(face.height);
+    dhy += ddy(face.height);
 #endif
     float3 r1 = cross(dpy, N0), r2 = cross(N0, dpx);
     float det = dot(dpx, r1);
@@ -259,7 +265,15 @@ SkinTargets fs_skin(SurfaceOutput i) {
 
     SkinTargets o;
     float3 root = sqrt(albedo);
+#ifdef SKIN_PORTRAIT
+    float3 rest = root * (1.0f - face.hair);
+#else
+#ifdef SKIN_PORTRAIT
+    float3 rest = root * (1.0f - face.hair);
+#else
     float3 rest = lerp(root, min(brow.rgb / root, 1.0f), face.hair);
+#endif
+#endif
     o.diffuse = float4((diffuse + back) * root, view_depth(i.world));
     if (scatter.x <= 0.0f) o.diffuse.a = -o.diffuse.a;
     o.specular = float4(spec, 1.0f);

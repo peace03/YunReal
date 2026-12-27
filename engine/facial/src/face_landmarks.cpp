@@ -127,10 +127,8 @@ void finish_opening(FaceModel& m, Opening& o, const std::vector<std::vector<u32>
     o.lower.pts.push_back(Vec2(x1, o.corner_left.y));
 }
 
-} // namespace
-
-Result<FaceModel> analyse_face(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
-                               std::span<const f32> head_weight, const FaceBuildParams& params) {
+[[nodiscard]] Result<FaceModel> analyse_mesh(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
+                                             std::span<const f32> head_weight, const FaceBuildParams& params) {
     const usize n = positions.size();
     if (n == 0 || normals.size() != n || head_weight.size() != n || indices.size() % 3 != 0) {
         return make_error(ErrorCode::InvalidArgument, "Face analysis needs positions, normals and head weights of the same size.");
@@ -242,6 +240,65 @@ Result<FaceModel> analyse_face(std::span<const Vec3> positions, std::span<const 
     // above the mouth (anthropometric ratio, scaled by the head).
     m.pivot = Vec3(0.0f, m.mouth.center.y + 0.45f * (eye_y - m.mouth.center.y), m.mouth.center.z - 0.38f * m.head_height);
     return m;
+}
+
+/// Phase J-4: the vertices a refinement added join the openings their parents belong to.
+void extend_opening(FaceModel& m, Opening& o, std::span<const std::array<u32, 2>> parents, bool mouth) {
+    const usize first = m.local.size() - parents.size();
+    std::vector<u8> side(m.local.size(), 0); // 1 upper, 2 lower rim
+    for (const u32 v : o.rim_upper) side[v] = 1;
+    for (const u32 v : o.rim_lower) side[v] = 2;
+    for (usize k = 0; k < parents.size(); ++k) {
+        const u32 v = static_cast<u32>(first + k);
+        const u8 a = side[parents[k][0]], b = side[parents[k][1]];
+        if (a == 0 || b == 0) continue;
+        side[v] = a == b ? a : (mouth ? m.local_normal[v].y < 0.0f : m.local[v].y >= o.center.y) ? u8{1} : u8{2};
+        o.rim.push_back(v);
+        (side[v] == 1 ? o.rim_upper : o.rim_lower).push_back(v);
+    }
+    if (o.upper.pts.empty()) return;
+    const Vec2 a = o.upper.pts.front(), b = o.upper.pts.back();
+    for (const bool upper : {true, false}) {
+        Polyline& line = upper ? o.upper : o.lower;
+        line = make_curve(m, upper ? o.rim_upper : o.rim_lower, a.x, b.x, 24u);
+        line.pts.insert(line.pts.begin(), a);
+        line.pts.push_back(b);
+    }
+}
+
+} // namespace
+
+Result<FaceModel> analyse_face(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
+                               std::span<const f32> head_weight, const FaceBuildParams& params) {
+    const std::span<const std::array<u32, 2>> parents = params.refined_parents;
+    if (parents.empty()) return analyse_mesh(positions, normals, indices, head_weight, params);
+    const usize n = positions.size(), first = params.rest_normals.size();
+    if (first == 0 || first + parents.size() != n || normals.size() != n || head_weight.size() != n) {
+        return make_error(ErrorCode::InvalidArgument, "A refined face needs its source normals and two parents per added vertex.");
+    }
+    for (usize k = 0; k < parents.size(); ++k) {
+        if (parents[k][0] >= first + k || parents[k][1] >= first + k) return make_error(ErrorCode::InvalidArgument, "A refined vertex must follow its parents.");
+    }
+    auto base = analyse_mesh(positions.first(first), params.rest_normals, params.rest_indices, head_weight.first(first), params);
+    if (!base) return base;
+    FaceModel& m = *base;
+    m.local.resize(n);
+    m.local_normal.resize(n);
+    m.head.assign(head_weight.begin(), head_weight.end());
+    m.in_head.resize(n, 0);
+    m.interior.resize(n, 0);
+    for (usize i = 0; i < n; ++i) {
+        m.local[i] = m.frame.to_local(positions[i]);
+        m.local_normal[i] = {glm::dot(normals[i], m.frame.left), glm::dot(normals[i], m.frame.up), glm::dot(normals[i], m.frame.fwd)};
+        if (i < first) continue;
+        const auto& p = parents[i - first];
+        m.in_head[i] = head_weight[i] >= params.head_weight_min ? 1 : 0;
+        m.interior[i] = m.interior[p[0]] != 0 && m.interior[p[1]] != 0 ? 1 : 0;
+    }
+    extend_opening(m, m.mouth, parents, true);
+    extend_opening(m, m.eye[0], parents, false);
+    extend_opening(m, m.eye[1], parents, false);
+    return base;
 }
 
 } // namespace yr::facial::detail

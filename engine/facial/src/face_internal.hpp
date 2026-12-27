@@ -5,6 +5,9 @@
 
 #include "yunreal/facial/face_shapes.hpp"
 
+#include <array>
+#include <functional>
+#include <span>
 #include <vector>
 
 namespace yr::facial::detail {
@@ -56,5 +59,15 @@ struct FaceModel {
 /// eye cavities in front of the head joint.
 [[nodiscard]] Result<FaceModel> analyse_face(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
                                              std::span<const f32> head_weight, const FaceBuildParams& params);
+
+/// Phase J-4 (face_refine.cpp): splits the edges longer than `limit(midpoint)` until none is left (at most `passes`
+/// rounds). New vertices lie on a curved patch through both ends; vertices at one place stay at one place.
+struct RefinedMesh {
+    std::vector<Vec3> positions, normals;
+    std::vector<u32> indices;
+    std::vector<std::array<u32, 2>> parents;
+};
+[[nodiscard]] RefinedMesh refine_mesh(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
+                                      const std::function<f32(const Vec3&)>& limit, u32 passes);
 
 } // namespace yr::facial::detail

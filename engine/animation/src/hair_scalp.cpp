@@ -135,6 +135,22 @@ void BodySdf::build(const SkinnedMeshData& mesh, const Vec3& box_min, const Vec3
     }
 }
 
+void BodySdf::add_mound(const Vec3& centre, const Vec3& radius, f32 blend) {
+    for (u32 z = 0; z < n_.z; ++z) {
+        for (u32 y = 0; y < n_.y; ++y) {
+            for (u32 x = 0; x < n_.x; ++x) {
+                const Vec3 q = origin_ + Vec3(x, y, z) * cell_ - centre;
+                const f32 a = glm::length(q / radius), b = glm::length(q / (radius * radius));
+                const f32 e = b > 1e-6f ? a * (a - 1.0f) / b : -(std::min)({radius.x, radius.y, radius.z});
+                if (e > kBand) continue;
+                f32& d = d_[at(x, y, z)];
+                const f32 h = std::clamp(0.5f + 0.5f * (d - e) / blend, 0.0f, 1.0f);
+                d = glm::mix(d, e, h) - blend * h * (1.0f - h);
+            }
+        }
+    }
+}
+
 f32 BodySdf::distance(const Vec3& p) const noexcept {
     const Vec3 g = (p - origin_) / cell_;
     if (!(g.x >= 0.0f && g.y >= 0.0f && g.z >= 0.0f) || g.x >= static_cast<f32>(n_.x - 1u) || g.y >= static_cast<f32>(n_.y - 1u) ||
@@ -190,6 +206,28 @@ Result<HeadFrame> find_head(const SkinnedMeshData& mesh, u32 joint, const Vec3& 
     return h;
 }
 
+bool cover_ears(BodySdf& body, const SkinnedMeshData& mesh, u32 joint, const HeadFrame& head) {
+    bool any = false;
+    for (const f32 side : {-1.0f, 1.0f}) {
+        Vec3 lo(1e9f), hi(-1e9f);
+        u32 n = 0;
+        for (u32 v = 0; v < mesh.positions.size(); ++v) {
+            const Vec3& p = mesh.positions[v];
+            const f32 rel = (p.y - head.joint.y) / head.height;
+            if ((p.x - head.middle.x) * side < head.half_width + head.ear_side || rel > head.ear_top || rel < -0.3f || joint_weight(mesh, v, joint) < 0.5f) continue;
+            lo = glm::min(lo, p);
+            hi = glm::max(hi, p);
+            ++n;
+        }
+        if (n < 8) continue;
+        const f32 inner = head.half_width - 0.02f, out = (side > 0.0f ? hi.x - head.middle.x : head.middle.x - lo.x) - inner + 0.004f;
+        const Vec3 c = 0.5f * (lo + hi), r = 0.5f * (hi - lo);
+        body.add_mound({head.middle.x + side * inner, c.y, c.z}, {out, 1.7f * r.y + 0.006f, 2.0f * r.z + 0.008f}, 0.012f);
+        any = true;
+    }
+    return any;
+}
+
 std::vector<Follicle> place_follicles(const SkinnedMeshData& mesh, u32 joint, const HeadFrame& head, const HairScalpRecipe& r, u32 seed,
                                       f32& area) {
     std::vector<std::array<u32, 3>> tris;
@@ -231,7 +269,7 @@ std::vector<Follicle> place_follicles(const SkinnedMeshData& mesh, u32 joint, co
         const f32 wobble = 0.012f * std::sin(azimuth * 0.55f + 3.0f * std::sin(azimuth * 0.17f));
         const f32 shift = r.hairline_shift * smooth(1.0f - azimuth / 110.0f);
         const f32 inside = (rel - hairline_height(azimuth) - wobble - shift) * head.height; // m above the hairline
-        const bool ear = std::abs(d.x) > head.half_width + 0.0035f && rel < 0.55f;
+        const bool ear = std::abs(d.x) > head.half_width + head.ear_side && rel < head.ear_top && d.z < head.ear_front && d.z > -head.ear_back;
         const bool inner = glm::dot(f.n, unit(Vec3(d.x, (std::max)(d.y, 0.0f), d.z), f.n)) < 0.15f; // folds, ear backs
         if (ear || inner || inside <= -0.5f * r.hairline_soft_m) return false;
         const f32 density = r.hairline_soft_m > 0.0f ? smooth((inside + 0.5f * r.hairline_soft_m) / r.hairline_soft_m) : 1.0f;

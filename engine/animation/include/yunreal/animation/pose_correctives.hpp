@@ -9,6 +9,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <array>
 #include <span>
 #include <string>
 #include <vector>
@@ -50,6 +51,9 @@ struct PoseCorrectives {
 [[nodiscard]] Result<void> write_pose_correctives(const std::string& path, const PoseCorrectives& c);
 /// New vertices after the existing ones: vertex vertex_count + i repeats copy_of[i] (UV seam splits).
 void append_vertex_copies(PoseCorrectives& c, std::span<const u32> copy_of);
+
+/// Phase J-4: vertex vertex_count + i moves by the mean of its two parents (mesh refinement; parents come first).
+void append_vertex_blends(PoseCorrectives& c, std::span<const std::array<u32, 2>> parents);
 
 struct CorrectiveStats {
     u32 active_units = 0;

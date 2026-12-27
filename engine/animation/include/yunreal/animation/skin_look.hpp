@@ -78,6 +78,38 @@ struct LashRecipe {
     f32 contact_ao = 0.8f;    ///< shade of the lashes on the eyeball
     u32 seed = 1;
 };
+/// Phase J-4: colour zones of a lived-in face, lips with a gradient and wet eyes, from the fitted lid margins.
+struct SkinPortraitRecipe {
+    bool enabled = false;
+    f32 flush = 0.6f;                                     ///< cheeks, under the eyes, bridge and tip of the nose, ears
+    std::array<f32, 3> flush_color{0.62f, 0.23f, 0.17f};  ///< linear reflectance the zones tend to
+    f32 lid_tint = 0.4f;       ///< warm shade of the upper lid up to its crease
+    f32 crease_mm = 0.0f;      ///< height of the eyelid crease over the margin (the face preset's lids.crease_mm), 0 = none
+    f32 crease_shade = 0.6f;
+    f32 lip_gradient = 0.6f;   ///< full colour at the mouth line, fading towards the skin
+    f32 lip_lines = 0.5f;      ///< fine vertical relief
+    f32 lip_gloss = 0.5f;
+    f32 catchlight = 0.6f;     ///< softbox image of the strongest lights on the cornea
+    f32 tear = 0.6f;           ///< wet line on the lower lid and at the inner corner
+    f32 limbus = 0.6f;         ///< dark ring around the iris
+};
+/// Phase J-4: brow hairs as strands (drawn like the lashes); far away a soft tint stands in.
+struct BrowStrandRecipe {
+    bool enabled = false;
+    u32 count = 260;           ///< of one brow, 60 .. 600
+    f32 height_mm = 19.0f;     ///< middle line over the eye centre
+    f32 arch_mm = 1.5f;        ///< rise at two thirds of the way; 0 = straight
+    f32 tail_drop_mm = 2.0f;
+    f32 tilt_mm = 0.0f;        ///< outer end over the inner one
+    f32 inner = -1.0f, outer = 1.4f; ///< ends, in half eye widths from the eye centre towards the temple
+    f32 thickness_mm = 5.0f;
+    f32 length_mm = 6.5f;
+    f32 width_mm = 0.09f;
+    f32 opacity = 0.85f;
+    f32 tint = 0.25f;          ///< soft shade of the skin under the hairs
+    std::array<f32, 3> color{0.09f, 0.055f, 0.036f};
+    u32 seed = 1;
+};
 struct SkinRecipe {
     u32 version = 1;
     std::string name;
@@ -89,6 +121,8 @@ struct SkinRecipe {
     EyeRecipe eyes;
     WrinkleRecipe wrinkles;
     LashRecipe lashes;
+    SkinPortraitRecipe portrait;
+    BrowStrandRecipe brow_strands;
 };
 
 [[nodiscard]] Result<SkinRecipe> parse_skin_recipe(std::string_view json);
@@ -122,6 +156,12 @@ struct SkinFaceInput {
 [[nodiscard]] bool morph_lids(const EyeOpening& rest, std::span<const Vec3> positions, const std::function<Vec3(u32)>& delta,
                               std::array<f32, 3>& upper, std::array<f32, 3>& lower);
 
+/// Phase J-4: heights of both margins at even steps from centre.x - half_width to centre.x + half_width.
+inline constexpr usize kLidSamples = 16;
+using LidCurve = std::array<f32, kLidSamples>;
+/// `delta(vertex)` moves the margin vertices (an expression); the rest margins with a zero delta.
+[[nodiscard]] LidCurve lid_curve(const EyeOpening& rest, std::span<const Vec3> positions, const std::function<Vec3(u32)>& delta, bool upper);
+
 /// One eyelash. The root lies between two margin vertices and moves with them.
 struct LashStrand {
     u32 a = 0, b = 0;       ///< margin vertices (a at smaller x)
@@ -144,6 +184,11 @@ struct LashSet {
     std::vector<Lid> lids;
 };
 [[nodiscard]] LashSet make_lashes(std::span<const Vec3> positions, std::span<const EyeOpening> eyes, const LashRecipe& recipe);
+
+/// Phase J-4: brow hairs rooted on mesh edges over the eyes. As a LashStrand, but `fan` is the angle in the skin's plane
+/// from the edge a -> b (rad), `start` the angle off the skin and `curl` how far the hair turns back to it.
+[[nodiscard]] std::vector<LashStrand> make_brows(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
+                                                 std::span<const EyeOpening> eyes, f32 head_height, const BrowStrandRecipe& recipe);
 
 /// Phase J-3b: where the face folds, RGBA8 per vertex: forehead, glabella, eye corners, nasolabial.
 [[nodiscard]] std::vector<u32> wrinkle_mask(std::span<const Vec3> positions, std::span<const Vec3> normals, const SkinFaceInput& face);

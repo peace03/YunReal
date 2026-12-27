@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "j4_youth",
+  "maps": {
+    "color": "soft_porcelain_v1/color.jpg",
+    "gray": "soft_porcelain_v1/gray.jpg",
+    "normal": "soft_porcelain_v1/normal.jpg",
+    "tile_m": 0.09
+  },
+  "tone": {
+    "color": [
+      0.66,
+      0.42,
+      0.315
+    ],
+    "map_strength": 0.6,
+    "blotches": 0.35,
+    "redness": 0.5,
+    "lips": [
+      0.46,
+      0.105,
+      0.1
+    ],
+    "lips_strength": 0.85
+  },
+  "brows": {
+    "strength": 0.0,
+    "lash_line": 1.0
+  },
+  "eyes": {
+    "iris": [
+      0.026,
+      0.012,
+      0.006
+    ],
+    "iris_inner": [
+      0.055,
+      0.026,
+      0.011
+    ],
+    "pupil": 0.36,
+    "sclera": [
+      0.74,
+      0.7,
+      0.675
+    ],
+    "iris_radius_mm": 6.5,
+    "veins": 0.12,
+    "roughness": 0.05
+  },
+  "scatter": {
+    "strength": 1.0,
+    "width": 1.0,
+    "transmission": 1.0,
+    "half_res": true
+  },
+  "wrinkles": {
+    "strength": 0.7
+  },
+  "lashes": {
+    "enabled": true,
+    "count": 48,
+    "length_mm": 7.5,
+    "lower_length_mm": 3.4,
+    "curl_deg": 75,
+    "width_mm": 0.13
+  },
+  "surface": {
+    "roughness": 0.5,
+    "roughness_map": 0.6,
+    "bump": 0.6,
+    "oil": 0.3,
+    "specular": 0.9
+  },
+  "portrait": {
+    "enabled": true,
+    "flush": 0.5,
+    "lid_tint": 0.4,
+    "crease_mm": 3.4,
+    "crease_shade": 0.55,
+    "lip_gradient": 0.6,
+    "lip_lines": 0.5,
+    "lip_gloss": 0.5,
+    "catchlight": 0.6,
+    "tear": 0.6,
+    "limbus": 0.6,
+    "flush_color": [
+      0.62,
+      0.22,
+      0.17
+    ]
+  },
+  "brow_strands": {
+    "enabled": true,
+    "count": 420,
+    "height_mm": 17.0,
+    "arch_mm": 1.4,
+    "tail_drop_mm": 1.0,
+    "inner": -1.0,
+    "outer": 1.4,
+    "thickness_mm": 7.5,
+    "length_mm": 6.5,
+    "width_mm": 0.12,
+    "opacity": 1.0,
+    "tint": 0.5,
+    "color": [
+      0.055,
+      0.034,
+      0.023
+    ],
+    "tilt_mm": 1.7
+  }
+}

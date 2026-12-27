@@ -10,9 +10,12 @@ cbuffer LashConstants {
     float4 lash_color;    // rgb, w width (m)
     float4 lash_params;   // x strand opacity, y card opacity, z metres per pixel at 1 m, w card columns
     float4 lash_card;     // x first card column in the buffer, y layers, z lashes of a layer (upper lid), w width / spacing
+    float4 brow_hair;     // Phase J-4: rgb, w width (m)
+    float4 brow_look;     // x opacity
 };
+static const uint kBrowBit = 0x20000000u;
 struct Lash {
-    uint a, b;            // a: bit 31 eye, bit 30 lower lid
+    uint a, b;            // a: bit 31 eye, bit 30 lower lid, bit 29 brow hair
     float t, length_m, fan, start, curl, along;
 };
 [[vk::binding(14, 0)]] StructuredBuffer<Lash> g_lashes;
@@ -38,6 +41,25 @@ struct LashPoint {
 
 float3 fetch(uint v) { return asfloat(g_vertices.Load3(v * 48u)); }
 
+float3 fetch_normal(uint v) { return asfloat(g_vertices.Load3(v * 48u + 12u)); }
+
+// Phase J-4: a brow hair leaves the skin at `start`, turned by `fan` in the skin's plane, and bends back to it.
+LashPoint brow_point(Lash l, float s) {
+    uint a = l.a & 0x1FFFFFFFu;
+    float3 pa = fetch(a), pb = fetch(l.b);
+    float3 N = normalize(lerp(fetch_normal(a), fetch_normal(l.b), l.t));
+    float3 E = pb - pa;
+    E = normalize(E - dot(E, N) * N);
+    float3 D = E * cos(l.fan) + cross(N, E) * sin(l.fan);
+    float at = l.start + l.curl * s;
+    float2 way = float2(sin(at) - sin(l.start), cos(l.start) - cos(at)) / l.curl;
+    LashPoint o;
+    o.p = lerp(pa, pb, l.t) + (D * way.x + N * way.y) * l.length_m + N * 0.00015f;
+    o.along = D * cos(at) + N * sin(at);
+    o.out_ = N;
+    return o;
+}
+
 LashPoint lash_point(Lash l, float s, float curl_scale, float length_scale) {
     uint a = l.a & 0x3FFFFFFFu;
     float3 pa = fetch(a), pb = fetch(l.b);
@@ -57,16 +79,16 @@ LashPoint lash_point(Lash l, float s, float curl_scale, float length_scale) {
     return o;
 }
 
-float3 lash_light(float3 world, float3 along, float3 out_, float s) {
+float3 lash_light(float3 world, float3 along, float3 out_, float s, float3 tint) {
     float3 v = view_vector(world);
-    float3 c = g_irradiance.SampleLevel(g_clamp, out_, 0.0f).rgb * lash_color.rgb * (camera.w * lerp(0.35f, 0.9f, s));
+    float3 c = g_irradiance.SampleLevel(g_clamp, out_, 0.0f).rgb * tint * (camera.w * lerp(0.35f, 0.9f, s));
     uint count = min(uint(csm_params.z), kMaxSkinLights);
     for (uint i = 0; i < count; ++i) {
         LightSample l = get_light(i, world);
         float facing = saturate(dot(out_, l.dir) * 0.6f + 0.4f);
         if (l.sun) facing *= sun_shadow(world + out_ * 0.004f, out_, 0.5f, 0.0f);
         float tl = dot(along, l.dir), th = dot(along, normalize(v + l.dir));
-        c += l.energy * facing * (lash_color.rgb * (sqrt(saturate(1.0f - tl * tl)) / PI) + 0.012f * pow(sqrt(saturate(1.0f - th * th)), 80.0f));
+        c += l.energy * facing * (tint * (sqrt(saturate(1.0f - tl * tl)) / PI) + 0.012f * pow(sqrt(saturate(1.0f - th * th)), 80.0f));
     }
     return c;
 }
@@ -76,11 +98,15 @@ LashOutput vs_strand(uint vid : SV_VulkanVertexID, uint iid : SV_VulkanInstanceI
     const uint2 kCorner[6] = {uint2(0, 0), uint2(0, 1), uint2(1, 0), uint2(1, 0), uint2(0, 1), uint2(1, 1)};
     uint2 c = kCorner[vid % 6u];
     float s = float(vid / 6u + c.x) / float(kSegments);
-    LashPoint q = lash_point(g_lashes[iid], s, 1.0f, 1.0f);
+    Lash hair = g_lashes[iid];
+    bool brow_ = (hair.a & kBrowBit) != 0u;
+    LashPoint q;
+    if (brow_) q = brow_point(hair, s);
+    else q = lash_point(hair, s, 1.0f, 1.0f);
     float3 world = mul(model, float4(q.p, 1.0f)).xyz, along = normalize(mul((float3x3)model, q.along));
     float3 to = camera.xyz - world;
     float px = lash_params.z * (screen.w > 0.5f ? 1.0f : view_depth(world));
-    float width_px = lash_color.w * (1.0f - 0.88f * s * s) / px;
+    float width_px = (brow_ ? brow_hair.w * min(1.0f, 0.55f + 2.5f * s) : lash_color.w) * (1.0f - 0.88f * s * s) / px;
     float half_px = 0.5f * width_px + 0.5f;
     float3 across = cross(along, to);
     across = dot(across, across) > 1e-12f ? normalize(across) : float3(1.0f, 0.0f, 0.0f);
@@ -88,10 +114,11 @@ LashOutput vs_strand(uint vid : SV_VulkanVertexID, uint iid : SV_VulkanInstanceI
     LashOutput o;
     o.position = mul(view_proj, float4(world + across * (side * half_px * px), 1.0f));
     o.position.z *= 1.0008f; // reversed Z: roots lie on the lid
-    o.color = lash_light(world, along, normalize(mul((float3x3)model, q.out_)), s);
+    float3 tint = brow_ ? brow_hair.rgb * (0.7f + 0.6f * hair.along) : lash_color.rgb;
+    o.color = lash_light(world, along, normalize(mul((float3x3)model, q.out_)), s, tint);
     o.side_px = side * half_px;
     o.width_px = width_px;
-    o.card = 0.0f;
+    o.card = float2(brow_ ? brow_look.x : 1.0f, 0.0f);
     o.layer = 0u;
     return o;
 }
@@ -99,7 +126,7 @@ LashOutput vs_strand(uint vid : SV_VulkanVertexID, uint iid : SV_VulkanInstanceI
 [shader("fragment")]
 float4 fs_strand(LashOutput i) : SV_Target0 {
     float half_w = 0.5f * i.width_px;
-    float a = saturate(min(i.side_px + 0.5f, half_w) - max(i.side_px - 0.5f, -half_w)) * lash_params.x;
+    float a = saturate(min(i.side_px + 0.5f, half_w) - max(i.side_px - 0.5f, -half_w)) * lash_params.x * i.card.x;
     return float4(i.color * a, a);
 }
 
@@ -117,7 +144,7 @@ LashOutput vs_card(uint vid : SV_VulkanVertexID, uint iid : SV_VulkanInstanceID)
     LashOutput o;
     o.position = mul(view_proj, float4(world, 1.0f));
     o.position.z *= 1.0008f;
-    o.color = lash_light(world, normalize(mul((float3x3)model, q.along)), normalize(mul((float3x3)model, q.out_)), s);
+    o.color = lash_light(world, normalize(mul((float3x3)model, q.along)), normalize(mul((float3x3)model, q.out_)), s, lash_color.rgb);
     o.side_px = 0.0f;
     o.width_px = 0.0f;
     o.card = float2(l.along * lash_card.z * ((l.a & 0x40000000u) != 0u ? 0.5f : 1.0f), s);

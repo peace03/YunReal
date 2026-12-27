@@ -49,6 +49,26 @@ Result<void> SkinShading::Impl::ensure_folds(rhi::IRhiDevice& device) {
     return surface_pipeline(device, *vs, *fs, true, "skin_surface_folds", folds_pipe);
 }
 
+Result<void> SkinShading::Impl::ensure_portrait(rhi::IRhiDevice& device, bool folds) {
+    constexpr const char* kPortrait = "SKIN_PORTRAIT";
+    for (const bool with_folds : {false, true}) { // a face at rest is drawn without folds
+        rhi::PipelineHandle& skin = with_folds ? portrait_folds_pipe : portrait_pipe;
+        if (skin.is_valid() || (with_folds && !folds)) continue;
+        const char* also = with_folds ? "SKIN_WRINKLES" : nullptr;
+        auto vs = compile(device, "skin_surface.slang", "vs_surface", S::Vertex, kPortrait, also);
+        if (!vs) return std::unexpected(vs.error());
+        auto fs = compile(device, "skin_surface.slang", "fs_skin", S::Fragment, kPortrait, also);
+        if (!fs) return std::unexpected(fs.error());
+        if (auto r = surface_pipeline(device, *vs, *fs, with_folds, "skin_portrait", skin); !r) return r;
+    }
+    if (portrait_eye_pipe.is_valid()) return {};
+    auto vs = compile(device, "skin_surface.slang", "vs_surface", S::Vertex);
+    if (!vs) return std::unexpected(vs.error());
+    auto fs = compile(device, "eye_surface.slang", "fs_eye", S::Fragment, kPortrait);
+    if (!fs) return std::unexpected(fs.error());
+    return surface_pipeline(device, *vs, *fs, false, "eye_portrait", portrait_eye_pipe);
+}
+
 Result<void> SkinShading::Impl::ensure_half(rhi::IRhiDevice& device) {
     if (half_resolve_pipe.is_valid()) return {};
     auto vs = compile(device, "skin_scatter.slang", "vs_fullscreen", S::Vertex);
@@ -95,10 +115,13 @@ Result<void> SkinShading::Impl::ensure_lashes(rhi::IRhiDevice& device) {
     return {};
 }
 
-Result<void> SkinShading::prepare(rhi::IRhiDevice& device, bool folds, bool half_res_scatter) {
+Result<void> SkinShading::prepare(rhi::IRhiDevice& device, bool folds, bool half_res_scatter, bool portrait) {
     if (!impl_->ready) return make_error(ErrorCode::InvalidArgument, "Add a skin surface before its optional passes.");
     if (folds) {
         if (auto r = impl_->ensure_folds(device); !r) return r;
+    }
+    if (portrait) {
+        if (auto r = impl_->ensure_portrait(device, folds); !r) return r;
     }
     return half_res_scatter ? impl_->ensure_half(device) : Result<void>{};
 }

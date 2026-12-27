@@ -48,6 +48,16 @@ struct HairStyleRecipe {
     f32 bend_length_m = 0.03f;      ///< distance over which a strand turns to the field (stiffness)
     f32 thickness_m = 0.012f;       ///< depth of the hair layer over the skin
     f32 clearance_m = 0.0015f;
+    // Phase J-4 (all off = the J-1 field).
+    bool over_ears = false;         ///< long hair glides over the ears instead of parting around their folds
+    f32 layer_m = 0.0f;             ///< cut_height_m of the hair of the crown is this much higher: a layered cut
+    f32 tuck = 0.0f;                ///< 0 .. 1 how far the ends turn in towards the neck
+    f32 tuck_length_m = 0.05f;      ///< over this height above the cut
+    f32 bangs_length_m = 0.0f;      ///< 0 = no fringe
+    f32 bangs_width_m = 0.045f;     ///< half width at the hairline
+    f32 bangs_depth_m = 0.03f;      ///< how far back it is taken from
+    f32 bangs_density = 0.35f;      ///< share of the hair there that falls forward (see-through fringe)
+    f32 bangs_side = 0.5f;          ///< outer hairs grow longer and lean to the temples
 };
 
 /// Locks: strands of a cell of the scalp converge on their centre strand.

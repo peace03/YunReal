@@ -61,8 +61,16 @@ namespace {
 } // namespace
 
 Result<EngineRuntime::Impl::CharacterRuntime::Asset*> EngineRuntime::Impl::CharacterRuntime::asset(
-const std::filesystem::path& scene_dir, const std::string& rel) {
-    const std::string key = key_of(scene_dir / from_utf8(rel));
+const std::filesystem::path& scene_dir, const std::string& rel, const std::string& face) {
+    const std::string file_key = key_of(scene_dir / from_utf8(rel));
+    std::string key = file_key;
+    std::filesystem::path face_file;
+    if (!face.empty()) { // still a name in the character's folder: other files are looked up next to it
+        face_file = detail::resolve_scene_asset_path(scene_dir, face);
+        std::string name = key_of(face_file);
+        std::ranges::replace_if(name, [](char c) { return c == '/' || c == '\\' || c == ':'; }, '_');
+        key += "#" + name;
+    }
     if (auto it = assets.find(key); it != assets.end()) return &it->second;
     if (auto it = failed_assets.find(key); it != failed_assets.end()) return std::unexpected(it->second);
     const auto l0 = std::chrono::steady_clock::now();
@@ -72,11 +80,15 @@ const std::filesystem::path& scene_dir, const std::string& rel) {
         std::chrono::steady_clock::time_point t0;
         ~Timer() { acc += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
     } timer{load_ms, l0};
-    const bool ready = prefetched != nullptr && prefetched->contains(key);
-    auto a = ready ? prefetched->at(key) : animation::load_character_asset(from_utf8(key));
+    const bool ready = prefetched != nullptr && prefetched->contains(file_key);
+    auto a = ready ? prefetched->at(file_key) : animation::load_character_asset(from_utf8(file_key));
     if (!a) return std::unexpected(failed_assets.emplace(key, a.error()).first->second);
-    const animation::SkinnedMeshData& m = (*a)->rig.meshes.front();
     Asset out{.asset = *a};
+    if (!face.empty()) {
+        if (auto r = sculpt(out, face_file, key); !r) return std::unexpected(failed_assets.emplace(key, r.error()).first->second);
+        a = out.asset;
+    }
+    const animation::SkinnedMeshData& m = (*a)->rig.meshes.front();
     // Item 211: YR_SKINNED_LOD=1 builds the LODs from the qa_* pose displacements (bone-weight
     // aware) instead of positions only; unset = the position-only LODs below, unchanged.
     std::vector<animation::ClipDesc> lod_poses;
@@ -196,7 +208,11 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             cr.skip(e.id(), r.error());
             return;
         }
-        auto a = cr.asset(active_scene_dir, c.character);
+        auto a = cr.asset(active_scene_dir, c.character, c.face);
+        if (!a && !c.face.empty()) { // drawn with its own face: a bad preset must not hide the character
+            cr.skip(e.id(), a.error());
+            a = cr.asset(active_scene_dir, c.character);
+        }
         if (!a) {
             cr.skip(e.id(), a.error());
             return;

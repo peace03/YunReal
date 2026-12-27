@@ -2,6 +2,8 @@
 
 #include "runtime_character_state.hpp"
 
+#include "yunreal/facial/face_sculpt.hpp"
+
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "yunreal/animation/character_limits.hpp"
 #endif
@@ -53,6 +55,12 @@ struct HairInfo { ///< Phase J-1
     bool qa_passed = false;
 };
 
+struct FaceInfo { ///< Phase J-4, millimetres (heights in metres)
+    facial::FaceMeasures before, after;
+    u32 vertices = 0, added_vertices = 0;
+    f64 build_ms = 0.0;
+};
+
 struct Character {
     std::string entity;
     std::string state;
@@ -71,6 +79,7 @@ struct Character {
     f64 garment_ms = 0.0;     ///< solver step + display mesh of the last update
     u32 garment_resets = 0;   ///< restarts from the drape (first frame, teleport, long step)
     std::optional<HairInfo> hair;
+    std::optional<FaceInfo> face;
     u32 corrective_units = 0;            ///< Phase J-2b: active pose corrective units (0 = off)
     f32 corrective_max_offset_m = 0.0f;
     f64 correctives_ms = 0.0;
@@ -131,6 +140,7 @@ struct DriveParams {
     std::optional<std::string> garments;
     std::optional<std::string> hair;
     std::optional<std::string> skin;
+    std::optional<std::string> face;
     std::optional<f32> pose_correctives;
     std::optional<bool> joint_limits;
     std::optional<bool> self_collision;
@@ -231,6 +241,12 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
                                                                .build_ms = g.qa.build_ms, .qa_passed = g.qa.passed};
             }
             const auto asset_it = std::ranges::find_if(cr.assets, [&](const auto& kv) { return kv.second.asset->path == inst.key; });
+            if (asset_it != cr.assets.end() && !asset_it->second.face_parents.empty()) {
+                const CharacterRuntime::Asset& fa = asset_it->second;
+                st.list.back().face = character_json::FaceInfo{.before = fa.face_before, .after = fa.face_after,
+                                                               .vertices = static_cast<u32>(fa.asset->rig.meshes.front().positions.size()),
+                                                               .added_vertices = static_cast<u32>(fa.face_parents.size()), .build_ms = fa.sculpt_ms};
+            }
             for (usize r = 0; r < inst.soft_regions.size() && asset_it != cr.assets.end(); ++r) {
                 const animation::SoftTissueMesh& m = asset_it->second.soft[inst.soft_regions[r]];
                 const animation::SoftTissueStepStats& q = inst.soft_stats[r];
@@ -310,6 +326,7 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
         if (p.garments) c.garments = *p.garments;
         if (p.hair) c.hair = *p.hair;
         if (p.skin) c.skin = *p.skin;
+        if (p.face) c.face = *p.face;
         if (p.pose_correctives) c.pose_correctives = std::clamp(*p.pose_correctives, 0.0f, 1.0f);
         if (p.joint_limits) c.joint_limits = *p.joint_limits;
         if (p.self_collision) c.self_collision = *p.self_collision;

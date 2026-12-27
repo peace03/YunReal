@@ -670,6 +670,8 @@ export interface SkinnedCharacter {
     hair?: string;
     /** Phase J-3 skin and eyes: "" (plain material) | .skin.json recipe */
     skin?: string;
+    /** Phase J-4 face shape: "" (the mesh as it is) | .face.json preset */
+    face?: string;
     /** Phase J-2b pose correctives of the character's .correctives.bin: strength 0..1 (0 = off) */
     pose_correctives?: number;
     /** Phase J-2b: clamp poses to anatomical joint ranges */

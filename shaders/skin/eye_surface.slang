@@ -28,7 +28,11 @@ float3 iris_colour(float2 q, float r, float side) {
     float3 c = lerp(iris_inner.rgb, iris.rgb, smoothstep(frill - 0.1f, frill + 0.24f, r));
     c *= 0.55f + 0.95f * fibre * fibre + 0.25f * ring(r, frill, 0.05f);
     c *= 1.0f - 0.45f * crypt;
+#ifdef SKIN_PORTRAIT
+    c *= 1.0f - 0.92f * lid_paint.w * smoothstep(0.62f, 0.95f, r);
+#else
     c *= 1.0f - 0.88f * smoothstep(0.70f, 0.98f, r); // limbal ring
+#endif
     return c;
 }
 
@@ -83,10 +87,14 @@ SkinTargets fs_eye(SurfaceOutput i) {
 
     // Lids: distance to the margins (m), and how far they stand in front of the eye.
     float s = max(eye[k].w / 0.0124f, 0.3f);
-    float to_up = lid_y(lid_upper[k], d.x) - i.bind.y, to_low = i.bind.y - lid_y(lid_lower[k], d.x);
+    float to_up = lid_margin(k, true, d.x) - i.bind.y, to_low = i.bind.y - lid_margin(k, false, d.x);
     const float kStand = 0.0016f; // lid margin thickness plus lashes
     float occ_up = 1.0f - 0.80f * exp(-max(to_up, 0.0f) / (0.0030f * s)), occ_low = 1.0f - 0.45f * exp(-max(to_low, 0.0f) / (0.0009f * s));
     float occ_side = 1.0f - 0.6f * smoothstep(0.5f, 1.0f, corner);
+#ifdef SKIN_PORTRAIT
+    occ_up = 1.0f - 0.72f * exp(-max(to_up, 0.0f) / (0.0021f * s));
+    occ_side = 1.0f - 0.4f * smoothstep(0.7f, 1.05f, corner);
+#endif
     float lids = lerp(1.0f, occ_up * occ_low * occ_side, eye_look.y);
     // Phase J-3b: the row of lashes over the margin keeps light from the eyeball under it.
     float lash = eye_look.w * exp(-max(to_up, 0.0f) / (0.0028f * s));
@@ -120,6 +128,27 @@ SkinTargets fs_eye(SurfaceOutput i) {
         float ndl = dot(N, ls.dir);
         if (ndl > 0.0f) spec += ls.energy * (vis * ndl * schlick(max(dot(normalize(V + ls.dir), V), 0.0f), f0) * min(ggx_lobe(N, V, ls.dir, max(rough, 0.05f)), 400.0f));
     }
+#ifdef SKIN_PORTRAIT
+    // The two strongest lights as softboxes: their rounded window in the mirror direction of the cornea.
+    float3 mirror = reflect(-V, N);
+    for (uint b = 0; b < min(count, 2u); ++b) {
+        LightSample ls = get_light(b, i.world);
+        float3 across = normalize(cross(float3(0.0f, 1.0f, 0.0f), ls.dir)), up = cross(ls.dir, across);
+        float2 at = float2(dot(mirror, across), dot(mirror, up)) / max(dot(mirror, ls.dir), 0.05f);
+        float2 half_size = b == 0u ? float2(0.21f, 0.28f) : float2(0.12f, 0.15f);
+        float2 e = abs(at) - half_size + 0.05f;
+        float box = smoothstep(0.075f, 0.02f, length(max(e, 0.0f))) * step(0.0f, dot(mirror, ls.dir));
+        float open = smoothstep(0.0f, 0.0006f * s, to_up - 0.0004f * s);
+        spec += ls.energy * (wet.x * (b == 0u ? 1.6f : 0.55f) * box * open * (0.35f + 0.65f * limbus));
+    }
+    // Tears: a bead along the lower lid and at the inner corner that mirrors the lights from above.
+    float bead = exp(-pow((to_low - 0.00035f * s) / (0.00028f * s), 2.0f)) + 0.6f * smoothstep(0.8f, 0.95f, inner);
+    float3 lifted = normalize(N0 + 0.55f * mul(rot, float3(0.0f, 1.0f, 0.0f)));
+    for (uint t2 = 0; t2 < count; ++t2) {
+        LightSample ls = get_light(t2, i.world);
+        spec += ls.energy * (wet.y * bead * 0.9f * pow(saturate(dot(reflect(-V, lifted), ls.dir)), 14.0f));
+    }
+#endif
     float4 irr = g_irradiance.SampleLevel(g_clamp, N0, 0.0f);
     diffuse += irr.rgb * (lids * min(ao + 0.25f, 1.0f) * camera.w);
     float3 R = reflect(-V, N);

@@ -38,12 +38,13 @@ struct SkinShading::Impl {
         rhi::BufferHandle vertices;
         struct alignas(16) Gpu {
             std::array<std::array<f32, 4>, 2> ball{};
-            std::array<f32, 4> color{}, params{}, card{};
+            std::array<f32, 4> color{}, params{}, card{}, brow{}, brow_look{};
         } c;
     };
     std::unordered_map<u32, Lashes> lashes;
     std::shared_ptr<asset::IShaderCompiler> compiler;
     rhi::PipelineHandle folds_pipe, half_across_pipe, half_down_pipe, half_resolve_pipe, strand_pipe, card_pipe;
+    rhi::PipelineHandle portrait_pipe, portrait_folds_pipe, portrait_eye_pipe; ///< Phase J-4
     rhi::BufferHandle no_tension;
     rhi::SamplerHandle clamp, repeat, shadow_cmp;
     rhi::TextureHandle no_shadow, flat_white, flat_color, flat_gray, flat_normal;
@@ -52,10 +53,11 @@ struct SkinShading::Impl {
     [[nodiscard]] Result<void> create(rhi::IRhiDevice& device);
     /// One entry point of shaders/skin (created shaders are kept in `shaders`).
     [[nodiscard]] Result<rhi::ShaderHandle> compile(rhi::IRhiDevice& device, const char* file, const char* entry, rhi::ShaderStage stage,
-                                                    const char* define = nullptr);
+                                                    const char* define = nullptr, const char* define2 = nullptr);
     [[nodiscard]] Result<void> surface_pipeline(rhi::IRhiDevice& device, rhi::ShaderHandle vs, rhi::ShaderHandle fs, bool folds, const char* name,
                                                 rhi::PipelineHandle& out);
     [[nodiscard]] Result<void> ensure_folds(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<void> ensure_portrait(rhi::IRhiDevice& device, bool folds);
     [[nodiscard]] Result<void> ensure_half(rhi::IRhiDevice& device);
     [[nodiscard]] Result<void> ensure_lashes(rhi::IRhiDevice& device);
     [[nodiscard]] Result<void> draw_lashes(rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx, const HairSunShadow& s, std::span<const LashJob> jobs);

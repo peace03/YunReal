@@ -76,14 +76,13 @@ void EngineRuntime::Impl::CharacterRuntime::build_face(Asset& a) {
         return;
     }
     const animation::SkinnedMeshData& mesh = rig.meshes.front();
-    std::vector<f32> head_weight(mesh.positions.size(), 0.0f);
-    for (usize v = 0; v < head_weight.size(); ++v) {
-        for (u32 q = 0; q < 4; ++q) {
-            if (mesh.joints[v][q] == static_cast<u32>(head)) head_weight[v] += mesh.weights[v][static_cast<glm::length_t>(q)];
-        }
-    }
+    const std::vector<f32> head_weight = character_detail::head_weights(rig, static_cast<u32>(head));
     facial::FaceBuildParams params;
     params.head_joint = Vec3(glm::inverse(rig.skin.inverse_bind_matrices[static_cast<usize>(head)])[3]);
+    params.rest_normals = a.rest_normals;
+    params.rest_indices = a.rest_indices;
+    params.refined_parents = a.face_parents;
+    params.lid_ball_m = a.lid_ball_m;
     auto set = facial::build_arkit_face_shapes(mesh.positions, mesh.normals, mesh.indices, head_weight, params, &a.face_report,
                                                &a.face_regions);
     if (set) {

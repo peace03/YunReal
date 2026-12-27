@@ -94,6 +94,11 @@ TEST_CASE("MCP character.drive rejects NaN-like speeds and huge paths (item 207)
     CHECK(walker(reg).skin == "a.skin.json");
     REQUIRE(ok(rpc(reg, "character.drive", R"({"skin": ""})")));
     CHECK(walker(reg).skin.empty());
+    CHECK(walker(reg).face.empty()); // Phase J-4: off unless asked for
+    REQUIRE(ok(rpc(reg, "character.drive", R"({"face": "a.face.json"})")));
+    CHECK(walker(reg).face == "a.face.json");
+    REQUIRE(ok(rpc(reg, "character.drive", R"({"face": ""})")));
+    CHECK(walker(reg).face.empty());
     std::error_code ec;
     fs::remove_all(dir, ec);
 }

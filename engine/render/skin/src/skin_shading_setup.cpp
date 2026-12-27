@@ -79,7 +79,7 @@ std::array<std::array<f32, 4>, kSkinKernelTaps> skin_scatter_kernel() noexcept {
 }
 
 Result<rhi::ShaderHandle> SkinShading::Impl::compile(rhi::IRhiDevice& device, const char* file, const char* entry, rhi::ShaderStage stage,
-                                                     const char* define) {
+                                                     const char* define, const char* define2) {
     auto dir = shader_dir();
     if (!dir) return std::unexpected(dir.error());
     if (!compiler) {
@@ -88,7 +88,9 @@ Result<rhi::ShaderHandle> SkinShading::Impl::compile(rhi::IRhiDevice& device, co
         compiler = std::move(*made);
     }
     std::vector<std::string> defines{"YR_REVERSED_Z"};
-    if (define != nullptr) defines.emplace_back(define);
+    for (const char* d : {define, define2}) {
+        if (d != nullptr) defines.emplace_back(d);
+    }
     auto c = compiler->compile({.source_path = utf8(*dir / file),
                                 .entry_point = entry,
                                 .target = asset::ShaderTarget::SpirV,
@@ -204,7 +206,8 @@ void SkinShading::Impl::release(rhi::IRhiDevice& device) {
         if (b.is_valid()) device.destroy_buffer(b);
     }
     for (const auto s : shaders) device.destroy_shader(s);
-    for (const auto p : {skin_pipe, eye_pipe, blur_pipe, resolve_pipe, folds_pipe, half_across_pipe, half_down_pipe, half_resolve_pipe, strand_pipe, card_pipe}) {
+    for (const auto p : {skin_pipe, eye_pipe, blur_pipe, resolve_pipe, folds_pipe, half_across_pipe, half_down_pipe, half_resolve_pipe, strand_pipe, card_pipe,
+                         portrait_pipe, portrait_folds_pipe, portrait_eye_pipe}) {
         if (p.is_valid()) device.destroy_pipeline(p);
     }
     for (const auto s : {clamp, repeat, shadow_cmp}) {

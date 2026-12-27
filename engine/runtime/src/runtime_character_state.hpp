@@ -15,6 +15,7 @@
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/facial/blendshapes.hpp"
 #include "yunreal/facial/expression.hpp"
+#include "yunreal/facial/face_sculpt.hpp"
 #include "yunreal/facial/face_shapes.hpp"
 #include "yunreal/facial/facial_player.hpp"
 #include "yunreal/render/character_skinning.hpp"
@@ -55,6 +56,9 @@ namespace character_detail {
     return a;
 }
 
+/// Influence of the head joint per vertex.
+[[nodiscard]] std::vector<f32> head_weights(const animation::GltfRig& rig, u32 head);
+
 [[nodiscard]] inline u64 mix(u64 x) {
     x ^= x >> 33u;
     x *= 0xff51afd7ed558ccdull;
@@ -82,6 +86,13 @@ struct EngineRuntime::Impl::CharacterRuntime {
         u32 mesh_id = 0;
         LodTable lod{};
         std::vector<u32> indices;
+        // Phase J-4: the mesh is a refined copy shaped by a .face.json (empty = the character's own mesh).
+        std::vector<Vec3> rest_normals;                ///< of the source vertices
+        std::vector<u32> rest_indices;
+        std::vector<std::array<u32, 2>> face_parents;  ///< per added vertex
+        facial::FaceMeasures face_before, face_after;
+        f32 lid_ball_m = 0.0f;                         ///< 0 = the eyes keep their source shape
+        f64 sculpt_ms = 0.0;
         // Item 204: soft tissue preset regions, built on the first request (load_ms).
         std::vector<animation::SoftTissueMesh> soft;
         bool soft_built = false;
@@ -304,7 +315,10 @@ struct EngineRuntime::Impl::CharacterRuntime {
     }
 
     /// Cached; a failed load is remembered (failed_assets) and returned again without reloading.
-    Result<Asset*> asset(const std::filesystem::path& scene_dir, const std::string& rel);
+    /// `face`: a .face.json preset ("" = none); each (character, preset) pair is an asset of its own.
+    Result<Asset*> asset(const std::filesystem::path& scene_dir, const std::string& rel, const std::string& face = {});
+    /// Phase J-4 (runtime_character_face.cpp): replaces out.asset by a copy with the sculpted head.
+    Result<void> sculpt(Asset& out, const std::filesystem::path& face_file, const std::string& key);
     /// Item 204: soft tissue of one skinned instance this frame (embedding, solver steps, offsets).
     Result<void> update_soft(Instance& inst, const ecs::SkinnedCharacter& c, Asset& a, f32 dt, const Mat4& model,
                              u32 lod_interval);

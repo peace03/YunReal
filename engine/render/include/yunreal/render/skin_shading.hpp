@@ -20,6 +20,21 @@
 
 namespace yr::render {
 
+/// Phase J-4: the portrait look (animation::SkinPortraitRecipe, BrowStrandRecipe).
+struct SkinPortrait {
+    bool enabled = false;
+    f32 flush = 0.0f;
+    std::array<f32, 3> flush_color{0.62f, 0.23f, 0.17f};
+    f32 lid_tint = 0.0f, crease_m = 0.0f, crease_shade = 0.0f, limbus = 0.6f;
+    f32 lip_gradient = 0.0f, lip_lines = 0.0f, lip_gloss = 0.0f;
+    f32 catchlight = 0.0f, tear = 0.0f;
+    // Brows: ends and middle line from the eye centre (m).
+    std::array<f32, 3> brow_color{0.09f, 0.055f, 0.036f};
+    f32 brow_tint = 0.0f, brow_opacity = 0.0f, brow_width_m = 0.00009f;
+    f32 brow_height = 0.0f, brow_arch = 0.0f, brow_drop = 0.0f, brow_tilt = 0.0f, brow_half = 0.0f;
+    std::array<f32, 2> brow_inner{}, brow_outer{};
+};
+
 /// One eye, bind space. Lid margins: y = c[0] + c[1] dx + c[2] dx^2, dx = x - centre.x.
 struct SkinEye {
     Vec3 centre{0.0f};
@@ -27,6 +42,7 @@ struct SkinEye {
     std::array<f32, 3> upper{}, lower{};
     Vec3 ball{0.0f};
     f32 radius = 0.0f;
+    std::array<std::array<f32, 16>, 2> curve{}; ///< Phase J-4: upper, lower margin sampled from corner to corner
 };
 
 struct SkinMaterial {
@@ -69,6 +85,7 @@ struct SkinMaterial {
     std::array<f32, 3> lash_color{0.018f, 0.011f, 0.008f};
     f32 lash_width_m = 0.00012f;
     f32 lash_ao = 0.0f;            ///< shade of the lashes on the eyeball
+    SkinPortrait portrait;         ///< Phase J-4
 };
 
 /// Phase J-3b: what one character's expression changes this frame.
@@ -80,11 +97,12 @@ struct SkinFaceFrame {
     rhi::BufferHandle tension;     ///< u32 per vertex: unorm16 compression, stretch (1 = 50 %); invalid = none
     bool lids = false;             ///< the margins below replace those of SkinMaterial::eyes
     std::array<std::array<f32, 3>, 2> upper{}, lower{};
+    std::array<std::array<std::array<f32, 16>, 2>, 2> curve{}; ///< SkinEye::curve of this frame, per eye
 };
 
 /// Phase J-3b: one eyelash, rooted between two vertices of the drawn mesh (animation::LashStrand).
 struct SkinLash {
-    u32 a = 0, b = 0;              ///< vertex ids; a: bit 31 = second eye, bit 30 = lower lid
+    u32 a = 0, b = 0;              ///< vertex ids; a: bit 31 = second eye, bit 30 = lower lid, bit 29 = brow hair (animation::make_brows)
     f32 t = 0.0f, length_m = 0.0f, fan = 0.0f, start = 0.0f, curl = 0.0f, along = 0.0f;
 };
 struct SkinLashes {
@@ -132,7 +150,7 @@ public:
     [[nodiscard]] Result<u32> add_lashes(rhi::IRhiDevice& device, const SkinLashes& lashes);
     void remove_lashes(rhi::IRhiDevice& device, u32 lashes);
     /// Compiles what draws with folds / a half-size blur need; without it they are drawn plain.
-    [[nodiscard]] Result<void> prepare(rhi::IRhiDevice& device, bool folds, bool half_res_scatter);
+    [[nodiscard]] Result<void> prepare(rhi::IRhiDevice& device, bool folds, bool half_res_scatter, bool portrait = false);
     /// Level of detail of the lashes by the width of an eye on screen: x strands, y cards, z painted line (0 .. 1).
     [[nodiscard]] static std::array<f32, 3> lash_lod(f32 eye_px) noexcept;
     /// Adds "skin_shading" + "skin_scatter" (+ "skin_lashes") right after the opaque lighting (none = nothing).

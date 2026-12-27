@@ -29,6 +29,10 @@ struct alignas(16) ConstantsGpu {
     std::array<F4, 2> eye{}, lid_upper{}, lid_lower{}, ball{};
     F4 iris{}, iris_inner{}, sclera{}, eye_look{}, gaze{};
     F4 fold_left{}, fold_right{}, fold{};
+    F4 flush{}, lid_paint{}, lip_paint{}, wet{};
+    std::array<F4, 2> brow_line{};
+    F4 brow_shape{};
+    std::array<F4, 16> lid_heights{}; ///< per eye: 16 upper, 16 lower
 };
 static_assert(sizeof(ConstantsGpu) <= kSkinSlotBytes);
 
@@ -196,6 +200,20 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
             c.fold_right = d.face->fold_right;
             c.fold = {d.face->fold_strength, d.face->tension.is_valid() ? d.face->fold_tension : 0.0f, 0.0f, 0.0f};
         }
+        const SkinPortrait& look = m.portrait;
+        if (look.enabled) {
+            c.flush = vec(look.flush_color, look.flush);
+            c.lid_paint = {look.lid_tint, look.crease_m, look.crease_shade, look.limbus};
+            c.lip_paint = {look.lip_gradient, look.lip_lines, look.lip_gloss, look.brow_tint};
+            c.wet = {look.catchlight, look.tear, look.brow_drop, look.brow_tilt};
+            c.brow_shape = vec(look.brow_color, look.brow_arch);
+            for (usize i = 0; i < 2; ++i) {
+                c.brow_line[i] = {look.brow_inner[i], look.brow_outer[i], look.brow_height, look.brow_half};
+                // The skin is painted in its rest shape; only the eyeball sees the margins move.
+                const auto& curve = d.eye && d.face && d.face->lids ? d.face->curve[i] : m.eyes[i].curve;
+                std::memcpy(&c.lid_heights[8 * i], curve.data(), sizeof(curve));
+            }
+        }
         if (d.lashes != 0 || (d.eye && m.lash_ao > 0.0f)) {
             const f32 scale = glm::length(Vec3(model[0]));
             const f32 depth = glm::dot(Vec3(model * Vec4(m.head, 1.0f)) - Vec3(camera.position[0], camera.position[1], camera.position[2]), fwd);
@@ -203,8 +221,9 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
             const f32 px = per_px * (camera.orthographic() ? 1.0f : (std::max)(depth, 0.02f));
             const auto lod = lash_lod(2.0f * (std::max)(m.eyes[0].half_width, m.eyes[1].half_width) * scale / px);
             c.eye_look[3] = m.lash_ao * (1.0f - lod[2]);
+            if (look.enabled) c.lip_paint[3] = glm::mix((std::max)(look.brow_tint, 0.8f * look.brow_opacity), look.brow_tint, lod[0]); // far away the shade is the brow
             if (d.lashes != 0 && depth > 0.0f) {
-                c.scatter[3] = m.lash_line * glm::mix(0.35f, 1.0f, lod[2]); // the strands replace the painted ones
+                c.scatter[3] = m.lash_line * glm::mix(look.enabled ? 0.85f : 0.35f, 1.0f, lod[2]); // the strands replace the painted ones
                 const auto set = impl->lashes.find(d.lashes);
                 if (lod[2] < 1.0f && set != impl->lashes.end()) {
                     Impl::LashJob lash{.lashes = d.lashes, .skin_slot = job.slot, .slot = impl->take_slot(), .vertices = d.vertex_buffer, .c = {}};
@@ -218,6 +237,8 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
                     lash.c.color = vec(m.lash_color, m.lash_width_m * scale);
                     lash.c.params = {lod[0], lod[1], per_px, 0.0f};
                     lash.c.card[3] = m.lash_width_m / lid;
+                    lash.c.brow = vec(look.brow_color, look.brow_width_m * scale);
+                    lash.c.brow_look[0] = look.brow_opacity;
                     if (lod[0] > 0.0f) impl->stats.lash_strands += set->second.strands;
                     if (lod[1] > 0.0f) impl->stats.lash_cards += set->second.cards / set->second.columns * 3u;
                     lash_jobs.push_back(lash);
@@ -282,7 +303,9 @@ Result<bool> SkinShading::register_with_rdg(RenderGraph& graph, const PbrCameraD
         for (const Job& job : jobs) {
             const SkinMaterial& m = *job.draw.material;
             const bool folds = !job.draw.eye && job.c.fold[0] > 0.0f && impl->folds_pipe.is_valid();
-            cmd.set_pipeline(job.draw.eye ? impl->eye_pipe : folds ? impl->folds_pipe : impl->skin_pipe);
+            const rhi::PipelineHandle portrait = !m.portrait.enabled ? rhi::PipelineHandle{} : job.draw.eye ? impl->portrait_eye_pipe
+                                                 : folds ? impl->portrait_folds_pipe : impl->portrait_pipe;
+            cmd.set_pipeline(portrait.is_valid() ? portrait : job.draw.eye ? impl->eye_pipe : folds ? impl->folds_pipe : impl->skin_pipe);
             if (folds) cmd.set_storage_buffer(0, 13, job.draw.face->tension.is_valid() ? job.draw.face->tension : impl->no_tension);
             cmd.set_uniform_buffer(0, 0, impl->ubo, job.slot, kSkinSlotBytes);
             cmd.set_storage_buffer(0, 1, impl->surfaces.at(job.draw.surface).bind);

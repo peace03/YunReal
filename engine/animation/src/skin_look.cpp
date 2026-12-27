@@ -64,6 +64,28 @@ Result<void> validate_skin_recipe(const SkinRecipe& r) {
     in("lashes.width_mm", r.lashes.width_mm, 0.03f, 0.3f);
     colour("lashes.color", r.lashes.color);
     in("lashes.contact_ao", r.lashes.contact_ao, 0.0f, 1.0f);
+    colour("portrait.flush_color", r.portrait.flush_color);
+    for (const auto& [what, v] : {std::pair{"portrait.flush", r.portrait.flush}, {"portrait.lid_tint", r.portrait.lid_tint},
+                                  {"portrait.crease_shade", r.portrait.crease_shade}, {"portrait.lip_gradient", r.portrait.lip_gradient},
+                                  {"portrait.lip_lines", r.portrait.lip_lines}, {"portrait.lip_gloss", r.portrait.lip_gloss},
+                                  {"portrait.tear", r.portrait.tear}, {"portrait.limbus", r.portrait.limbus},
+                                  {"brow_strands.opacity", r.brow_strands.opacity}, {"brow_strands.tint", r.brow_strands.tint}}) {
+        in(what, v, 0.0f, 1.0f);
+    }
+    in("portrait.crease_mm", r.portrait.crease_mm, 0.0f, 8.0f);
+    in("portrait.catchlight", r.portrait.catchlight, 0.0f, 2.0f);
+    const BrowStrandRecipe& b = r.brow_strands;
+    in("brow_strands.count", static_cast<f32>(b.count), 60.0f, 600.0f);
+    in("brow_strands.height_mm", b.height_mm, 10.0f, 32.0f);
+    in("brow_strands.arch_mm", b.arch_mm, -2.0f, 6.0f);
+    in("brow_strands.tail_drop_mm", b.tail_drop_mm, -2.0f, 8.0f);
+    in("brow_strands.tilt_mm", b.tilt_mm, -4.0f, 8.0f);
+    in("brow_strands.inner", b.inner, -1.6f, 0.0f);
+    in("brow_strands.outer", b.outer, 0.5f, 2.2f);
+    in("brow_strands.thickness_mm", b.thickness_mm, 1.0f, 12.0f);
+    in("brow_strands.length_mm", b.length_mm, 2.0f, 14.0f);
+    in("brow_strands.width_mm", b.width_mm, 0.03f, 0.3f);
+    colour("brow_strands.color", b.color);
     for (const f32 g : r.eyes.gaze_deg) in("eyes.gaze_deg", g, -35.0f, 35.0f);
     if (!bad.empty()) return make_error(ErrorCode::InvalidArgument, "Skin recipe value out of range.", bad);
     return {};

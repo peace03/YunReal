@@ -181,6 +181,21 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
     const f32 s = m.scale * params.strength;
     const f32 jaw_rad = glm::radians(params.jaw_open_deg);
     const usize n = positions.size();
+    // Phase J-4: how far forward a closing lid must be at (x, y) to stay in front of the eyeball its margins lie on.
+    std::array<f32, 2> ball_z{};
+    const f32 ball = params.lid_ball_m;
+    const auto cap = [&](u32 e, const Vec3& q) {
+        const Vec2 a(q.x - m.eye[e].center.x, q.y - m.eye[e].center.y);
+        return ball * ball - glm::dot(a, a);
+    };
+    for (u32 e = 0; e < 2u && ball > 0.0f; ++e) {
+        for (const u32 v : m.eye[e].rim) ball_z[e] += (m.local[v].z - std::sqrt((std::max)(cap(e, m.local[v]), 0.0f))) / static_cast<f32>(m.eye[e].rim.size());
+    }
+    const auto lid_front = [&](const Vec3& at) {
+        const u32 e = at.x * m.eye[0].center.x > 0.0f ? 0u : 1u;
+        const f32 c = cap(e, at);
+        return c > 0.0f ? ball_z[e] + std::sqrt(c) + 0.0011f * m.scale * std::exp(-(ball * ball - c) / (0.0002f * m.scale * m.scale)) : -1.0f;
+    };
 
     BlendshapeSet set;
     set.vertex_count = static_cast<u32>(n);
@@ -244,6 +259,9 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
             const u32 blink = left ? arkit::eyeBlinkLeft : arkit::eyeBlinkRight;
             const Vec2 close = f.closing(q, side);
             d[blink] = Vec3(0.0f, close.y, close.y < 0.0f ? 0.0012f * s * close.x : 0.0f);
+            if (params.lid_ball_m > 0.0f && close.x > 0.0f) {
+                d[blink].z = (std::max)(d[blink].z, lid_front(q + d[blink]) - q.z);
+            }
             d[left ? arkit::eyeSquintLeft : arkit::eyeSquintRight] = lo * Vec3(0.0f, 0.33f * g, 0.0004f * s) + up * Vec3(0.0f, -0.14f * g, 0.0f);
             d[left ? arkit::eyeWideLeft : arkit::eyeWideRight] = up * Vec3(0.0f, 0.32f * g, 0.0f) + lo * Vec3(0.0f, -0.08f * g, 0.0f);
             d[left ? arkit::eyeLookUpLeft : arkit::eyeLookUpRight] = up * Vec3(0.0f, 0.16f * g, 0.0f) + lo * Vec3(0.0f, 0.10f * g, 0.0f);
@@ -307,16 +325,22 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
             rep.max_delta_m = std::max(rep.max_delta_m, mx);
         }
         // Symmetry: delta of a Left target at v vs the mirrored delta of the Right target at the
-        // vertex nearest to mirror(v) (brute force over the union, build-time only).
+        // vertex nearest to mirror(v): outwards from its height in y order, the lowest index wins a tie.
         const std::vector<u32>& uv = set.union_vertices;
-        std::vector<u32> mirror(uv.size(), 0);
+        std::vector<u32> mirror(uv.size(), 0), order(uv.size());
+        for (usize a = 0; a < uv.size(); ++a) order[a] = static_cast<u32>(a);
+        const auto height = [&](u32 a) { return m.local[uv[a]].y; };
+        std::ranges::sort(order, {}, height);
         for (usize a = 0; a < uv.size(); ++a) {
             const Vec3 mq = m.local[uv[a]] * Vec3(-1.0f, 1.0f, 1.0f);
             f32 best = 1e9f;
-            for (usize b = 0; b < uv.size(); ++b) {
+            const auto offer = [&](u32 b) {
                 const f32 dd = glm::length(m.local[uv[b]] - mq);
-                if (dd < best) best = dd, mirror[a] = static_cast<u32>(b);
-            }
+                if (dd < best || (dd == best && b < mirror[a])) best = dd, mirror[a] = b;
+            };
+            const usize from = static_cast<usize>(std::ranges::lower_bound(order, mq.y, {}, height) - order.begin());
+            for (usize k = from; k < order.size() && height(order[k]) - mq.y <= best; ++k) offer(order[k]);
+            for (usize k = from; k > 0 && mq.y - height(order[k - 1]) <= best; --k) offer(order[k - 1]);
         }
         f32 sym = 0.0f;
         std::vector<Vec3> dense_l(uv.size()), dense_r(uv.size());

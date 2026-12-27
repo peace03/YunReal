@@ -1078,6 +1078,8 @@ struct SkinnedCharacter {
     std::string hair;
     /// Phase J-3 skin and eyes: "" = none (default, the plain material), or a .skin.json recipe relative to the scene.
     std::string skin;
+    /// Phase J-4 face shape: "" = none (default, the mesh as it is), or a .face.json preset relative to the scene.
+    std::string face;
     /// Phase J-2b, all off by default. pose_correctives: strength 0..1 of the character's .correctives.bin
     /// (muscle and fold shapes, near characters only); joint_limits: clamp poses to anatomical ranges;
     /// self_collision: push arms out of the torso, pelvis and thighs.

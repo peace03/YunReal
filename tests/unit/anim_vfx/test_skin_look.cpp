@@ -171,3 +171,51 @@ TEST_CASE("Skin blur kernel: energy kept, red reaches furthest", "[skin][j3]") {
     CHECK(spread[0] > 5.0f * spread[1]);
     CHECK(spread[1] > spread[2]);
 }
+
+TEST_CASE("Portrait look: lid curves follow the margin, brows grow over the eyes, off by default", "[skin][j4]") {
+    CHECK_FALSE(SkinRecipe{}.portrait.enabled);
+    CHECK_FALSE(SkinRecipe{}.brow_strands.enabled);
+    CHECK_FALSE(parse_skin_recipe(R"({"brow_strands": {"count": 9000}})").has_value());
+    CHECK_FALSE(parse_skin_recipe(R"({"portrait": {"flush": 9}})").has_value());
+    std::ifstream in(std::string(YR_SAMPLES_DIR) + "/skyline42/skin/j4_youth.skin.json", std::ios::binary);
+    auto r = parse_skin_recipe(std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()));
+    REQUIRE(r.has_value());
+    CHECK(r->portrait.enabled);
+
+    const Vec3 ball(0.032f, 1.65f, 0.1f);
+    std::vector<Vec3> rim = margin(ball, 0.0125f, 0.0105f, 0.0045f, 0.0035f);
+    std::vector<u32> ids(rim.size());
+    std::iota(ids.begin(), ids.end(), 0u);
+    const SkinFaceInput face{.eye = {ball + Vec3(0.0f, 0.0f, 0.0125f), Vec3(-0.032f, 1.65f, 0.1125f)}, .eye_half_width = 0.0105f, .rims = ids};
+    auto e = fit_eye(rim, face, 0);
+    REQUIRE(e.has_value());
+    const auto still = [](u32) { return Vec3(0.0f); };
+    const LidCurve up = lid_curve(*e, rim, still, true), low = lid_curve(*e, rim, still, false);
+    for (usize i = 0; i < kLidSamples; ++i) {
+        const f32 x = 2.0f * static_cast<f32>(i) / static_cast<f32>(kLidSamples - 1) - 1.0f, open = 1.0f - x * x;
+        CHECK(up[i] == Catch::Approx(ball.y + 0.0045f * open).margin(6e-4));
+        CHECK(low[i] == Catch::Approx(ball.y - 0.0035f * open).margin(6e-4));
+    }
+    const LidCurve down = lid_curve(*e, rim, [](u32) { return Vec3(0.0f, -0.003f, 0.0f); }, true);
+    CHECK(down[8] == Catch::Approx(up[8] - 0.003f).margin(1e-5));
+
+    // Brows on a flat grid in front of the eye.
+    std::vector<Vec3> p, n;
+    std::vector<u32> tris;
+    for (u32 y = 0; y < 31; ++y) {
+        for (u32 x = 0; x < 41; ++x) {
+            p.push_back(ball + Vec3(-0.03f + 0.0015f * static_cast<f32>(x), -0.01f + 0.0015f * static_cast<f32>(y), 0.0125f));
+            n.push_back({0.0f, 0.0f, 1.0f});
+            if (x < 40 && y < 30) {
+                const u32 a = y * 41 + x;
+                tris.insert(tris.end(), {a, a + 1, a + 42, a, a + 42, a + 41});
+            }
+        }
+    }
+    const auto brow = make_brows(p, n, tris, std::span(&*e, 1), 0.25f, r->brow_strands);
+    REQUIRE(brow.size() > r->brow_strands.count / 2);
+    for (const LashStrand& s : brow) {
+        const Vec3 root = glm::mix(p[s.a], p[s.b], s.t);
+        CHECK((root.y > ball.y + 0.008f && root.y < ball.y + 0.03f));
+    }
+}

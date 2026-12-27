@@ -36,6 +36,7 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_correctives(Instance&
             if (c) {
                 if (auto ok = animation::validate_pose_correctives(*c, a.asset->crig.joint_count()); !ok) c = std::unexpected(ok.error());
             }
+            if (c && !a.face_parents.empty() && c->vertex_count == a.rest_normals.size()) animation::append_vertex_blends(*c, a.face_parents);
             if (!c) {
                 a.correctives_error = describe(c.error());
             } else if (c->vertex_count != mesh.positions.size()) {

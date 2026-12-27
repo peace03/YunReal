@@ -19,3 +19,8 @@ target_link_libraries(yr_scene
         glaze::glaze
         yr_compiler_options
 )
+
+if(MSVC)
+    # Reflection over every scene component passes the default section limit of a debug object (Phase J-4).
+    set_source_files_properties(src/prefab_loader.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+endif()

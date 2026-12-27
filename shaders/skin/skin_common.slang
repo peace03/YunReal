@@ -42,6 +42,14 @@ cbuffer SkinConstants {
     float4 fold_left;         // +x half of the face: forehead, glabella, eye corner, nasolabial 0 .. 1
     float4 fold_right;
     float4 fold;              // x strength, y share steered by compression / stretch
+    // Phase J-4 (SKIN_PORTRAIT).
+    float4 flush;             // rgb colour of the blood zones, w strength
+    float4 lid_paint;         // x tint, y crease height (m), z crease shade, w limbal ring
+    float4 lip_paint;         // x gradient, y lines, z gloss, w brow tint
+    float4 wet;               // x catchlight, y tear line, z drop of the brow tail, w rise of its outer end (m)
+    float4 brow_line[2];      // x inner end, y outer end (dx, m), z height, w half thickness
+    float4 brow_shape;        // rgb colour, w arch (m)
+    float4 lid_heights[16];   // per eye 0 .. 3 upper, 4 .. 7 lower: 16 heights from corner to corner
 };
 
 struct SkinBind {
@@ -170,5 +178,33 @@ float ggx_lobe(float3 n, float3 v, float3 l, float rough) {
 }
 float schlick(float c, float f0) { return f0 + (1.0f - f0) * pow(saturate(1.0f - c), 5.0f); }
 
+struct Paint {
+    float3 albedo;
+    float rough_scale;
+    float bump_scale;
+    float spec_scale;
+    float hair; // painted hairs lie on the skin: their colour does not take part in the scattering
+#ifdef SKIN_PORTRAIT
+    float height; // extra relief (m)
+#endif
+};
+
+float blob(float3 p, float3 c, float3 r) {
+    float3 d = (p - c) / r;
+    return exp(-dot(d, d));
+}
+
 float lid_y(float4 c, float dx) { return c.x + dx * (c.y + dx * c.z); }
+
+// Height of a lid margin of eye k: the fitted parabola, or with SKIN_PORTRAIT the sampled margin.
+float lid_margin(uint k, bool upper, float dx) {
+#ifdef SKIN_PORTRAIT
+    float x = clamp(dx / max(eye[k].w, 1e-4f) * 0.5f + 0.5f, 0.0f, 1.0f) * 15.0f;
+    uint i = min(uint(x), 14u), base = k * 8u + (upper ? 0u : 4u);
+    float a = lid_heights[base + i / 4u][i % 4u], b = lid_heights[base + (i + 1u) / 4u][(i + 1u) % 4u];
+    return lerp(a, b, x - float(i));
+#else
+    return lid_y(upper ? lid_upper[k] : lid_lower[k], dx);
+#endif
+}
 #endif

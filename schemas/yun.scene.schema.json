@@ -1089,6 +1089,10 @@
             "ray_traced": { "type": "boolean", "default": true },
             "pose_clip": { "type": "string" },
             "pose_time_s": { "type": "number", "minimum": 0.0 },
+            "garments": { "type": "string" },
+            "hair": { "type": "string" },
+            "skin": { "type": "string" },
+            "face": { "type": "string", "$comment": "Phase J-4: .face.json preset relative to the scene; empty = the mesh as it is" },
             "state": { "type": "string", "enum": ["idle", "walk", "stop", "reach"], "default": "idle" },
             "waypoint": { "type": "integer", "minimum": 0 },
             "state_time_s": { "type": "number", "description": "live" }

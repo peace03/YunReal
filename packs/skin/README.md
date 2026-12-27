@@ -16,5 +16,6 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Preset win
 - 레시피의 모든 값과 범위: `engine/animation/include/yunreal/animation/skin_look.hpp`, `validate_skin_recipe`.
 
 - 표정 주름·속눈썹·반해상도 번짐(Phase J-3b)은 `skin/j3b_expressive.skin.json`이 예입니다. `wrinkles.strength`(0~2), `lashes.enabled`·`count`(30~60), `scatter.half_res`. 모두 기본 꺼짐입니다.
+- 인물 룩(Phase J-4)은 `skin/j4_youth.skin.json`이 예입니다. `portrait`(혈색·눈꺼풀·입술·눈빛)와 `brow_strands`(눈썹 가닥)를 켭니다. 모두 기본 꺼짐이고 새 그림 파일은 없습니다.
 
-측정·한계: `docs/experiments/phase_j3/`, `docs/experiments/phase_j3b/`.
+측정·한계: `docs/experiments/phase_j3/`, `docs/experiments/phase_j3b/`, `docs/experiments/phase_j4/`.
