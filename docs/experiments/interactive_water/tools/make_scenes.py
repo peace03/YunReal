@@ -35,7 +35,7 @@ def pond_textures():
     rng = np.random.default_rng(3)
     size, cells = 512, 16
     pts = rng.random((cells, cells, 2)) * 0.8 + 0.1
-    tone = rng.random((cells, cells, 1)) * 0.22 + 0.78
+    tone = rng.random((cells, cells, 1)) * 0.10 + 0.88
     tint = np.array([[[0.80, 0.74, 0.62]]]) + (rng.random((cells, cells, 3)) - 0.5) * 0.03
     v, u = np.mgrid[0:size, 0:size] / size * cells
     iu, iv = u.astype(int), v.astype(int)
@@ -49,7 +49,7 @@ def pond_textures():
             f2 = np.where(near, f1, np.minimum(f2, d))
             color[near] = (tone * tint)[cy, cx][near]
             f1 = np.where(near, d, f1)
-    shade = np.clip((f2 - f1) * 3.0, 0, 1)[..., None] * 0.3 + 0.7
+    shade = np.clip((f2 - f1) * 3.0, 0, 1)[..., None] * 0.12 + 0.88
     Image.fromarray((np.clip(color * shade, 0, 1) * 255).astype("uint8")).save(SCENES / "terrain/pebbles.png")
 
 
@@ -116,7 +116,7 @@ def flooded():
              "absorption_rgb": [0.7, 0.25, 0.22], "scatter_color": [0.015, 0.06, 0.055], "scatter_strength": 0.4, "edge_fade_m": 0.01,
              "shore_foam_intensity": 0.0, "crest_foam_intensity": 0.0, "clipmap_levels": 7, "clipmap_cell_m": 0.0625,
              "caustics_intensity": 0.4, "caustics_scale_m": 1.0, "wet_runup_m": 0.0, "wet_band_m": 0.05, "edge_softness_m": 0.0}
-    room = {**water, "bounds_xz": [-3.5, -18.2, 3.5, -11.0], "ripple_area_m": 12.0, "ripple_caustics_depth_m": 0.42, **RIPPLES, "ripple_strength": 1.5}
+    room = {**water, "bounds_xz": [-3.5, -18.2, 3.5, -11.0], "ripple_area_m": 12.0, "ripple_caustics_depth_m": 0.42, **RIPPLES}
     hall = {**water, "bounds_xz": [-1.2, -11.0, 1.2, -7.1]}
     scene["entities"] = [
         entity("cam", Transform=pose((2.6, 1.9, -11.6), (-27, 26, 0)), Camera={"fov_deg": 62, "near_plane": 0.05, "far_plane": 100, "primary": True}),

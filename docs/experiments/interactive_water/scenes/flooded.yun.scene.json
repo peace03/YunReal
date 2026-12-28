@@ -2874,7 +2874,7 @@
      ],
      "ripple_area_m": 12.0,
      "ripple_caustics_depth_m": 0.42,
-     "ripple_strength": 1.5,
+     "ripple_strength": 1.0,
      "ripple_decay_s": 2.5,
      "ripple_caustics": 1.0
     }

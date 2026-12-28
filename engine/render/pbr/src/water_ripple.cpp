@@ -15,9 +15,10 @@ namespace {
 constexpr f32 kWaveSpeed = 1.4f;       ///< m/s, about the speed of 0.5-1 m gravity ripples
 constexpr f32 kQuietDecays = 7.0f;     ///< calm (stops computing) after this many decay times
 constexpr f32 kMaxFrameSeconds = 0.25f; ///< longer frames drop the rest instead of piling up steps
-constexpr f32 kPushSeconds = 0.06f;    ///< bow wave: height per m/s of horizontal speed (before spreading)
-constexpr f32 kLiftSeconds = 0.05f;    ///< same for vertical speed
-constexpr f32 kImpactShare = 0.30f;    ///< share of the entry speed given to the water surface
+constexpr f32 kPushSeconds = 0.12f;    ///< bow wave: height per m/s of horizontal speed (before spreading);
+                                       ///< wading at 1.2 m/s peaks at about 5 cm (v^2 / 2g = 7 cm)
+constexpr f32 kLiftSeconds = 0.10f;    ///< same for vertical speed
+constexpr f32 kImpactShare = 0.50f;    ///< share of the entry speed given to the water surface
 constexpr f32 kMaxContactSpeed = 3.0f; ///< m/s used for the forces
 
 [[nodiscard]] f32 positive_or(f32 v, f32 lo, f32 hi, f32 fallback) noexcept {
