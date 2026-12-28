@@ -1,0 +1,81 @@
+"""Second look for a sculpted head: heals the skin under the ear lobe, breaks the symmetry a little, paints zone masks
+(blood, sallow, shine, pores, fine lines, wet lid edge) and grows peach fuzz. The first look stays reproducible with sculpt.py alone.
+python -I look2.py <work> <in> <out> [params json]"""
+import json, sys
+import numpy as np
+from scipy import sparse
+from scipy.spatial import cKDTree
+
+WORK, IN, OUT = sys.argv[1:4]
+P = {"seed": 5, "fuzz": 30000, "asym_mm": 0.55, "lobe_its": 500, "wing_mm": 0.0}
+if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]))
+rng = np.random.default_rng(P["seed"])
+sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+G = lambda x, s: np.exp(-0.5 * (x / s) ** 2)
+unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
+z = dict(np.load(WORK + "/" + IN + ".npz")); v = z["v"].astype("f8"); f = z["f"]; L = z["lm"]; N = len(v)
+quad = f[f[:, 3] >= 0]; tris = np.concatenate([f[:, :3], quad[:, [0, 2, 3]]])
+
+
+def normals(v):
+    fn = np.cross(v[tris[:, 1]] - v[tris[:, 0]], v[tris[:, 2]] - v[tris[:, 0]]); n = np.zeros_like(v)
+    for k in range(3): np.add.at(n, tris[:, k], fn)
+    return unit(n), np.linalg.norm(fn, axis=1) / 2
+
+
+e = np.concatenate([quad[:, [0, 1]], quad[:, [1, 2]], quad[:, [2, 3]], quad[:, [3, 0]]])
+A = sparse.csr_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (N, N)); A.data[:] = 1
+avg = sparse.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+
+
+def heal(v, w, its):
+    """Diffuses the surface inside the mask; the rim of the mask holds it."""
+    ids = np.where(w > 1e-3)[0]; M = avg[ids]; ww = w[ids][:, None]; v = v.copy()
+    for _ in range(its): v[ids] += ww * (M @ v - v[ids])
+    return v
+
+
+ax, y, d = np.abs(v[:, 0]), v[:, 1], v[:, 2]
+lobe = np.array([P.get("lobe_y", -0.079), P.get("lobe_z", -0.064)])
+r = np.hypot((y - lobe[0]) / P.get("lobe_ry", 0.026), (d - lobe[1]) / P.get("lobe_rz", 0.030)); w = sm(1.0, 0.45, r) * (ax > 0.035) * sm(P.get("lobe_top", -0.0600), P.get("lobe_top", -0.0600) - 0.005, y)
+v = heal(v, w, P["lobe_its"])
+jaw = np.concatenate([np.linspace(L[a], L[a + 1], 12) for a in (3, 4, 5, 6, 9, 10, 11, 12)]); w = sm(0.015, 0.004, cKDTree(jaw).query(v)[0]) * (np.abs(v[:, 0]) < 0.068)
+v = heal(v, 0.8 * w, P.get("jaw_its", 14))
+for s in (48, 54): v[:, 1] += P.get("smile_mm", 0.9) * 1e-3 * np.exp(-0.5 * ((v - L[s]) ** 2).sum(1) / 0.0075 ** 2)
+# wing of the nose: the step to the cheek a little shallower
+n, _ = normals(v); wing = np.array([0.0175, -0.0375]); g = np.exp(-0.5 * (((ax - wing[0]) / 0.0035) ** 2 + ((y - wing[1]) / 0.008) ** 2)) * (d > 0.0)
+v = v + n * (g * P["wing_mm"] * 1e-3)[:, None]
+# nobody is symmetric: smooth offsets away from the lids and the lip line
+c = rng.uniform([-0.07, -0.10, 0.0], [0.07, 0.06, 0.04], (14, 3)); a = rng.normal(0, 1, (14, 3)); F = np.zeros((N, 3))
+for ci, ai in zip(c, a): F += np.exp(-0.5 * ((v - ci) ** 2).sum(1) / 0.017 ** 2)[:, None] * ai
+eyes = z["eye"]; ed = np.min([np.linalg.norm(v - q[:3], axis=1) for q in eyes], 0)
+lipd = cKDTree(L[60:68]).query(v)[0]
+v += F * P["asym_mm"] * 1e-3 * (sm(0.022, 0.036, ed) * sm(0.004, 0.014, lipd) * sm(-0.045, -0.01, v[:, 2]))[:, None]
+n, area = normals(v); front = sm(0.0, 0.35, n[:, 2]) * (v[:, 2] > -0.03)
+x, y, d = v.T; ax = np.abs(x)
+B = lambda cx, cy, sx, sy, s=(1, -1): sum(G(x - q * cx, sx) * G(y - cy, sy) for q in s)
+tip, chin = L[30], L[8]
+wob = sum(np.sin(v @ rng.normal(0, 90, 3) + rng.uniform(0, 6)) for _ in range(6)) / 6
+O = {}
+O["blood"] = np.clip((0.75 * B(0.036, -0.026, 0.015, 0.011) + 0.55 * B(0.047, -0.012, 0.012, 0.010) + 0.75 * G(x, 0.009) * G(y - tip[1], 0.008) + 0.40 * B(0.0155, -0.040, 0.0045, 0.006)
+                      + 0.45 * G(x, 0.013) * G(y - chin[1] - 0.010, 0.010) + 0.22 * G(x, 0.030) * G(y - 0.05, 0.018)) * front + 0.8 * sm(0.066, 0.073, ax) * G(y + 0.018, 0.028) * (d < -0.01) + 0.10 * wob * front, 0, 1)
+O["sallow"] = np.clip((0.55 * B(0.018, -0.056, 0.012, 0.010) + 0.4 * G(x, 0.045) * G(y - 0.045, 0.02) + 0.35 * B(0.042, -0.065, 0.014, 0.014)) * front, 0, 1)
+O["under"] = np.clip(B(0.028, -0.0145, 0.0125, 0.0042) * front, 0, 1)
+O["shine"] = np.clip((G(x, 0.009) * sm(-0.048, -0.030, y) * sm(0.03, 0.0, y) + 0.8 * G(x, 0.032) * G(y - 0.045, 0.018) + 0.55 * B(0.037, -0.018, 0.011, 0.007) + 0.6 * G(x, 0.010) * G(y - chin[1] - 0.012, 0.008) + 0.5 * G(x, 0.006) * G(y + 0.054, 0.004)) * front, 0, 1)
+O["pores"] = np.clip(0.30 + (0.75 * B(0.026, -0.030, 0.013, 0.013) + 0.9 * G(x, 0.012) * G(y - tip[1], 0.013) + 0.35 * G(x, 0.03) * G(y - 0.045, 0.02) + 0.35 * G(x, 0.014) * G(y - chin[1] - 0.012, 0.010)) * front, 0, 1) * sm(0.0165, 0.023, ed)
+O["lines"] = np.clip(0.85 * B(0.030, -0.0125, 0.013, 0.004) * front + 0.30 * G(x, 0.035) * G(y - 0.045, 0.02) * front + 0.45 * sm(-0.105, -0.125, y) * sm(-0.20, -0.17, y), 0, 1)
+low = np.concatenate([z[k] for k in z if k.startswith("margin")]); O["wet"] = sm(0.0013, 0.0003, cKDTree(low).query(v)[0])
+O["slit"] = sm(0.0011, 0.0002, cKDTree(np.concatenate([np.linspace(L[a], L[b], 20) for a, b in ((60, 61), (61, 62), (62, 63), (63, 64), (60, 67), (67, 66), (66, 65), (65, 64))])).query(v)[0])
+sock = z["a_inner"] * (ed < 0.022); O["wet"] = np.maximum(O["wet"], sm(0.0, 0.5, sock)); z["a_inner"] = np.where(ed < 0.022, 0, z["a_inner"]).astype("f4"); z["a_liner"] = z["a_liner"] * (1 - 0.8 * sm(0.5, 0.0, np.min([np.abs(v[:, 0] - m[np.argmin(np.abs(m[:, 0])), 0]) for m in (z["margin0"], z["margin1"])], 0) / 0.005))
+for k, q in O.items(): z["a_" + k] = q.astype("f4")
+z["v"] = v.astype("f4")
+# peach fuzz: short, pale, lying down and out; none on lips, lids and under the hair
+c3 = v[tris].mean(1); q = z["a_lip"][tris].mean(1); qe = ed[tris].mean(1); w = area * (q < 0.05) * sm(0.016, 0.021, qe) * (c3[:, 2] > -0.055) * (c3[:, 1] > -0.115) * (c3[:, 1] < 0.078) * (z["a_inner"][tris].mean(1) < 0.05)
+w *= 0.45 + 0.9 * sm(0.03, 0.06, np.abs(c3[:, 0])) + 0.5 * G(c3[:, 1] + 0.055, 0.006) * (np.abs(c3[:, 0]) < 0.022); K = P["fuzz"]
+t = rng.choice(len(tris), K, p=w / w.sum()); b = rng.dirichlet([1, 1, 1], K); root = (v[tris[t]] * b[..., None]).sum(1); nn = unit((n[tris[t]] * b[..., None]).sum(1))
+flow = np.stack([0.5 * np.sign(root[:, 0]) * sm(0.0, 0.03, np.abs(root[:, 0])), np.where(root[:, 1] > 0.03, 0.3, -1.0), np.full(K, -0.25)], 1) + rng.normal(0, 0.28, (K, 3)); flow = unit(flow - nn * (flow * nn).sum(1)[:, None])
+ln = rng.uniform(0.0007, 0.0021, K) * (1 + 0.6 * sm(0.045, 0.065, np.abs(root[:, 0]))); s = np.linspace(0, 1, 5)[None, :, None]
+z["fuzz"] = (root[:, None] + (flow[:, None] * s + nn[:, None] * (0.55 * s - 0.30 * s * s)) * ln[:, None, None]).astype("f4"); z["fuzz_r"] = (4.5e-6 * (1 - 0.8 * s[..., 0]) * np.ones((K, 1))).astype("f4")
+# brows: looser towards the head, thinner tail
+nl = int(z["n_lash"]); h, hr = z["hair"], z["hair_r"].copy(); h = h.copy(); h[:nl] = h[:nl, :1] + (h[:nl] - h[:nl, :1]) * P.get("lash", 1.22); hr[:nl] *= 1.2; keep = np.ones(len(h), bool); keep[nl:] = rng.uniform(size=len(h) - nl) < 0.88; hr[nl:] *= rng.uniform(0.6, 1.0, (len(h) - nl, 1)); z["hair"], z["hair_r"] = h[keep], hr[keep]
+np.savez(WORK + "/" + OUT + ".npz", **z); print(OUT, "fuzz", K, "masks", {k: round(float(q.max()), 2) for k, q in O.items()})

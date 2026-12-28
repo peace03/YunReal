@@ -196,3 +196,27 @@
 - MPFB 출처: `makehumancommunity/mpfb2` 커밋 `232321450cb8f1090efb30dd70465c6749dc94d6`. `LICENSE.ASSETS.md` 원문이 "The base mesh and proxies", "Targets and modifiers", "Textures"를 CC0 1.0 Universal로 명시해 **메시까지 CC0임을 확인**했습니다.
 - **ICT 후보는 순수 MIT 결과물이 아닙니다.** 얼굴형을 GNM의 동아시아 여성 평균에 맞췄기 때문에, 이 형태를 채택하면 Apache-2.0 고지도 함께 넣는 것이 안전합니다.
 - 렌더의 피부·눈·머리카락 무늬는 전부 절차적 노드이며 외부 텍스처를 쓰지 않았습니다.
+
+## 9. v2 추가 확인 (2026-12-29)
+
+**새로 내려받아 쓴 에셋은 없습니다.** v2의 피부·머리·눈·속눈썹은 직접 만든 절차적 결과이고, 형태는 GNM Head v4(Apache-2.0)에서 나왔습니다.
+
+| 후보 | 확인 내용 | 판정 |
+|---|---|---|
+| [3dtextures.me](https://3dtextures.me/about/) 피부 재질 | 원문: "All textures on this site are licensed as CC0", "You can redistribute them" | 라이선스는 통과. 얼굴 스캔이 아닌 일반 반복 재질이라 쓰지 않음 |
+| [ShareTextures](https://www.sharetextures.com/p/license) | 원문: "custom CC0-based license", "No asset redistribution on other websites, in plugins, or as part of collections without our written permission" | **제외**. 이름은 CC0지만 재배포 제한 |
+| [Ten24 무료 여성 머리 스캔](https://www.cgchannel.com/2023/09/download-ten24s-free-hi-res-3d-scan-of-a-female-human-head/) | 검색 결과에 비상업용으로 안내됨. 원문은 읽지 않음 | 제외 |
+| [TextureCan 얼굴 피부](https://www.texturecan.com/details/574/) | 페이지가 406으로 열리지 않음. 우회하지 않음 | 미확인, 쓰지 않음 |
+| MakeHuman CC0 스킨 팩(이미 받은 것) | 열어 보니 전신 2048 색 맵뿐이고 노멀·변위 맵이 없음 | 얼굴 해상도가 부족해 쓰지 않음 |
+
+저장소에 넣은 것은 직접 만든 `maps_v2/skin_micro_normal.png`와 `maps_v2/lash_cards.png`뿐입니다. GNM UV에 구운 4096 맵과 GNM 형태가 든 `v2_parts.glb`는 크기 때문에 `%LOCALAPPDATA%\YunReal\face_source\`에만 두었습니다. 이 둘을 배포할 때는 Apache-2.0 고지와 변경 표시가 필요합니다.
+
+| 로컬 산출물 | SHA-256 |
+|---|---|
+| `v2_maps/lash_cards.png` | `401f4515bec73a9afca1120a6e71f560eb41113d1751601c1267927178003b90` |
+| `v2_maps/skin_albedo.png` | `f32bff888f7525376faae744967ee63677df4ca81db30b7ff41e6cdc440c0426` |
+| `v2_maps/skin_micro_normal.png` | `8911836d2eacf0c4634c392b3de58c815e4032c26ceb68b36d1da1a793800a4f` |
+| `v2_maps/skin_normal.png` | `8c7683fbb87bc8740fbe6cc8ff6f62618d2a9d61f6abe5e8379ad1f3150e94e3` |
+| `v2_maps/skin_rsc.png` | `ae59dddbea636fe9ed1a2f2f2d6d79caa402da7a4680371ec531857fe95393eb` |
+| `v2_maps/skin_zones.png` | `748df5c6d19ba792aeabf14af233e8a0e77b9bb52787fc3fd26a393a1e1b51de` |
+| `v2_parts.glb` | `cbc0dc55014d4bc01b3dee505e5cd0d9b105e36f276a707127d0a283022188c2` |

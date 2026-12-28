@@ -1,0 +1,30 @@
+{
+ "tile_px": 160,
+ "skin_tiles": 36,
+ "relief_contrast_pct": [
+  0.5204642713069916,
+  0.7614420652389526
+ ],
+ "blood_variation": [
+  0.39643438160419464,
+  0.35733599960803986
+ ],
+ "tiles_with_more_relief": 0.8611111111111112,
+ "washed_out_pixels_mouth": [
+  398,
+  82
+ ],
+ "clipped": [
+  0.0,
+  0.0
+ ],
+ "checks": {
+  "relief_up_25pct": true,
+  "blood_up_25pct": false,
+  "detector_sees_old_fault": true,
+  "mouth_not_blue": true,
+  "no_clipping": true,
+  "enough_tiles": true
+ },
+ "pass": false
+}

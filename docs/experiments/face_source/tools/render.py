@@ -24,6 +24,11 @@ S.render.resolution_x, S.render.resolution_y = O["size"]
 S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"; S.view_settings.exposure = O.get("exposure", 0.3)
 S.render.image_settings.file_format = "PNG"
 S.render.use_persistent_data = True
+if O.get("grain"):  # the denoiser wipes out pores: mix part of the untouched samples back in
+    S.view_layers[0].cycles.denoising_store_passes = True
+    g = bpy.data.node_groups.new("grain", "CompositorNodeTree"); g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); S.compositing_node_group = g
+    rl, mx, go = g.nodes.new("CompositorNodeRLayers"), g.nodes.new("ShaderNodeMix"), g.nodes.new("NodeGroupOutput"); mx.data_type = "RGBA"
+    mx.inputs[0].default_value = O["grain"]; g.links.new(rl.outputs["Image"], mx.inputs[6]); g.links.new(rl.outputs["Noisy Image"], mx.inputs[7]); g.links.new(mx.outputs[2], go.inputs[0]); S.render.use_compositing = True
 
 
 def mat(name, **kw):
@@ -79,11 +84,11 @@ def aim(view):
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import shading  # noqa: E402  (same folder)
+import shading, shading2  # noqa: E402  (same folder)
 
 for name in NAMES:
     z = np.load(os.path.join(WORK, name + ".npz"))
-    objs = shading.build(name, z, O, mesh, mat, S)
+    objs = (shading2 if "fuzz" in z.files and O["mode"] == "skin" else shading).build(name, z, O, mesh, mat, S)
     for view in O["views"]:
         aim(view); S.render.filepath = os.path.join(OUT, "%s_%s%s.png" % (name, view, O["tag"]))
         bpy.ops.render.render(write_still=True)

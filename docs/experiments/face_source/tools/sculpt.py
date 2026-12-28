@@ -4,6 +4,7 @@ no photo is measured. python -I sculpt.py <face_source> <work> <in> <out> [param
 import json, sys
 import numpy as np
 from scipy.ndimage import label
+from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 from scipy.spatial.distance import cdist
@@ -225,6 +226,8 @@ def main():
             n, _ = normals(v, f); a, b = L[ids[0]], L[ids[3]]; u = np.clip((v[:, 0] - a[0]) / (b[0] - a[0]), -0.6, 1.6)
             top = np.interp(u, [0, 0.36, 0.76, 1], [L[ids[0]][1], L[ids[1]][1], L[ids[2]][1], L[ids[3]][1]])
             bot = np.interp(u, [0, 0.33, 0.74, 1], [L[ids[0]][1], L[ids[5]][1], L[ids[4]][1], L[ids[3]][1]])
+            if P.get("smooth_crease"):  # one curve instead of three straight pieces
+                top = PchipInterpolator([0, 0.36, 0.76, 1], [L[ids[k]][1] for k in range(4)])(np.clip(u, 0, 1)); top = 0.5 * top + 0.5 * CubicSpline([0, 0.36, 0.76, 1], [L[ids[k]][1] for k in range(4)])(np.clip(u, 0, 1))
             along = sm(-0.12, 0.2, u) * sm(1.2, 0.92, u); front = (v[:, 2] > e[2]) & (n[:, 2] > 0.0)
             h = (P["crease_h"] * (0.42 + 0.58 * sm(-0.05, 0.42, u))) * 1e-3; y = v[:, 1] - top - h
             dv = -P["crease"] * G(y, 0.00042) + 0.45 * P["crease"] * G(y - 0.0014, 0.0011)

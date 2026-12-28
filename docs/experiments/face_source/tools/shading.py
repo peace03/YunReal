@@ -84,9 +84,10 @@ def eyeball(O):
     comb = g.n("ShaderNodeCombineXYZ", X=g.math("MULTIPLY", g.math("SINE", ph), 5.0), Y=g.math("MULTIPLY", g.math("COSINE", ph), 5.0), Z=g.math("MULTIPLY", a, 0.05))
     fib = g.noise(comb.outputs[0], 5.0, 5, 0.65)
     c = g.mix(g.rng(a, 8, 20), (0.075, 0.035, 0.016), (0.034, 0.015, 0.0075)); c = g.mix(g.rng(fib, 0.38, 0.7), c, (0.13, 0.062, 0.028))
+    c = g.mix(O.get("iris_dark", 0.0), c, (0.022, 0.012, 0.008))
     c = g.mix(g.rng(a, iris - 6, iris - 0.5), c, (0.010, 0.006, 0.005)); c = g.mix(g.rng(a, 8.8, 7.8), c, (0.002, 0.002, 0.002))
     veins = g.math("MULTIPLY", g.rng(g.math("ABSOLUTE", g.math("SUBTRACT", g.noise(co, 420, 4, 0.7), 0.5)), 0.018, 0.0), g.rng(a, 42, 75))
-    s = g.mix(g.rng(a, 26, 70), (0.60, 0.57, 0.545), (0.50, 0.33, 0.29)); s = g.mix(g.math("MULTIPLY", veins, 0.35), s, (0.5, 0.1, 0.08))
+    s = g.mix(g.rng(a, 26, O.get("sclera_deg", 70)), O.get("sclera_a", (0.60, 0.57, 0.545)), O.get("sclera_b", (0.50, 0.33, 0.29))); s = g.mix(g.math("MULTIPLY", veins, 0.35), s, (0.5, 0.1, 0.08))
     g.set(b.inputs["Base Color"], g.mix(g.rng(a, iris - 1.2, iris + 1.6), c, s)); g.set(b.inputs["Roughness"], 0.35); g.set(b.inputs["Specular IOR Level"], 0.2)
     g.set(b.inputs["Subsurface Weight"], g.math("MULTIPLY", g.rng(a, iris, iris + 3), 0.5)); g.set(b.inputs["Subsurface Scale"], 0.001)
     return g.m
