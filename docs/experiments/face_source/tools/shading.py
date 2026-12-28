@@ -99,9 +99,9 @@ def film(name="film", rough=0.015):
     g.set(m.inputs[0], f); g.set(m.inputs[1], t.outputs[0]); g.set(m.inputs[2], r.outputs[0]); g.t.links.new(m.outputs[0], g.out.inputs[0]); return g.m
 
 
-def hair_mat(name, color, rough=0.32):
+def hair_mat(name, color, rough=0.32, ior=1.55):
     g = G(name); h = g.n("ShaderNodeBsdfHairPrincipled", {"model": "CHIANG", "parametrization": "COLOR"}); h.inputs["Color"].default_value = (*color, 1)
-    h.inputs["Roughness"].default_value = rough; h.inputs["Radial Roughness"].default_value = 0.45; [setattr(i, "default_value", 0.15) for i in h.inputs if i.name in ("Random Color", "Random Roughness")]; g.t.links.new(h.outputs[0], g.out.inputs[0]); return g.m
+    h.inputs["Roughness"].default_value = rough; h.inputs["IOR"].default_value = ior; h.inputs["Radial Roughness"].default_value = 0.45; [setattr(i, "default_value", 0.15) for i in h.inputs if i.name in ("Random Color", "Random Roughness")]; g.t.links.new(h.outputs[0], g.out.inputs[0]); return g.m
 
 
 def strands(name, p, r, material, S):

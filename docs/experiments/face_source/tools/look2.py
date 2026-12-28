@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 
 WORK, IN, OUT = sys.argv[1:4]
 P = {"seed": 5, "fuzz": 30000, "asym_mm": 0.55, "lobe_its": 500, "wing_mm": 0.0}
-if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]))
+if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]) if sys.argv[4].startswith("{") else json.load(open(sys.argv[4])))
 rng = np.random.default_rng(P["seed"])
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 G = lambda x, s: np.exp(-0.5 * (x / s) ** 2)
@@ -59,6 +59,7 @@ wob = sum(np.sin(v @ rng.normal(0, 90, 3) + rng.uniform(0, 6)) for _ in range(6)
 O = {}
 O["blood"] = np.clip((0.75 * B(0.036, -0.026, 0.015, 0.011) + 0.55 * B(0.047, -0.012, 0.012, 0.010) + 0.75 * G(x, 0.009) * G(y - tip[1], 0.008) + 0.40 * B(0.0155, -0.040, 0.0045, 0.006)
                       + 0.45 * G(x, 0.013) * G(y - chin[1] - 0.010, 0.010) + 0.22 * G(x, 0.030) * G(y - 0.05, 0.018)) * front + 0.8 * sm(0.066, 0.073, ax) * G(y + 0.018, 0.028) * (d < -0.01) + 0.10 * wob * front, 0, 1)
+O["peach"] = np.clip((B(0.036, -0.027, 0.0165, 0.0125) + 0.30 * G(x, 0.010) * G(y - tip[1], 0.008) + 0.25 * G(x, 0.013) * G(y - chin[1] - 0.010, 0.010)) * front, 0, 1)
 O["sallow"] = np.clip((0.55 * B(0.018, -0.056, 0.012, 0.010) + 0.4 * G(x, 0.045) * G(y - 0.045, 0.02) + 0.35 * B(0.042, -0.065, 0.014, 0.014)) * front, 0, 1)
 O["under"] = np.clip(B(0.028, -0.0145, 0.0125, 0.0042) * front, 0, 1)
 O["shine"] = np.clip((G(x, 0.009) * sm(-0.048, -0.030, y) * sm(0.03, 0.0, y) + 0.8 * G(x, 0.032) * G(y - 0.045, 0.018) + 0.55 * B(0.037, -0.018, 0.011, 0.007) + 0.6 * G(x, 0.010) * G(y - chin[1] - 0.012, 0.008) + 0.5 * G(x, 0.006) * G(y + 0.054, 0.004)) * front, 0, 1)
@@ -78,4 +79,5 @@ ln = rng.uniform(0.0007, 0.0021, K) * (1 + 0.6 * sm(0.045, 0.065, np.abs(root[:,
 z["fuzz"] = (root[:, None] + (flow[:, None] * s + nn[:, None] * (0.55 * s - 0.30 * s * s)) * ln[:, None, None]).astype("f4"); z["fuzz_r"] = (4.5e-6 * (1 - 0.8 * s[..., 0]) * np.ones((K, 1))).astype("f4")
 # brows: looser towards the head, thinner tail
 nl = int(z["n_lash"]); h, hr = z["hair"], z["hair_r"].copy(); h = h.copy(); h[:nl] = h[:nl, :1] + (h[:nl] - h[:nl, :1]) * P.get("lash", 1.22); hr[:nl] *= 1.2; keep = np.ones(len(h), bool); keep[nl:] = rng.uniform(size=len(h) - nl) < 0.88; hr[nl:] *= rng.uniform(0.6, 1.0, (len(h) - nl, 1)); z["hair"], z["hair_r"] = h[keep], hr[keep]
+if "look" in P: z["look"] = np.array(json.dumps(P["look"]))
 np.savez(WORK + "/" + OUT + ".npz", **z); print(OUT, "fuzz", K, "masks", {k: round(float(q.max()), 2) for k, q in O.items()})

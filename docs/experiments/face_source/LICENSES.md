@@ -220,3 +220,29 @@
 | `v2_maps/skin_rsc.png` | `ae59dddbea636fe9ed1a2f2f2d6d79caa402da7a4680371ec531857fe95393eb` |
 | `v2_maps/skin_zones.png` | `748df5c6d19ba792aeabf14af233e8a0e77b9bb52787fc3fd26a393a1e1b51de` |
 | `v2_parts.glb` | `cbc0dc55014d4bc01b3dee505e5cd0d9b105e36f276a707127d0a283022188c2` |
+
+## 10. v3: GNM Head Prediction과 AnyHair (2026-12-29)
+
+원문(LICENSE, README, 모델 카드, 매니페스트)을 읽고 정리했습니다. 로그인·약관 동의·토큰이 필요한 것은 없었고, 비상업 조건도 나오지 않았습니다.
+
+| 항목 | 원문에서 확인한 것 | 판정 |
+|---|---|---|
+| [GNM Head Prediction](https://github.com/google/GNM) 코드, 커밋 `69a73d4e70c0daacdb2af9e71cc8e52260868781` | Apache-2.0. LICENSE 안에 혀 메시(Salvador Medina)의 MIT 고지가 함께 있음 | 사용 가능. 배포 시 두 고지 모두 필요 |
+| 가중치 [gmr-v4](https://huggingface.co/google/gmr-v4), [glr-v4](https://huggingface.co/google/glr-v4) | 모델 카드 Apache-2.0, 게이트 없음 | 사용 가능. **커밋 금지** |
+| 학습 데이터 | README: "consented and synthetic data only" | 제작사 설명이며 독립적으로 검증할 수 없음 |
+| 백본 TIPSv2 | 소프트웨어 Apache-2.0, 그 밖의 자료 CC-BY 4.0 | 사용 가능. 배포 시 출처 표시 |
+| 파이썬 의존성(ai-edge-litert, jax, optax, chex, opencv, mitsuba 등) | Apache-2.0 / MIT / BSD | 통과. 로컬 도구로만 쓰고 배포하지 않음 |
+| [AnyHair](https://github.com/baitouwuya/any-hair) v1.4.3, 커밋 `cfd680dd1da5a62a3569797bcbf784ca81d98ef0` | README·매니페스트·pyproject 모두 Apache-2.0. 필수 의존성은 numpy뿐 | 사용 가능. 아래 주의 참고 |
+| AnyHair 가중치 | **없음**. 기하 알고리즘만으로 가닥을 만듦. 선택 기능인 ONNX "neural flow"는 배포되지 않으며 쓰지 않음 | 해당 없음 |
+| AnyHair 예제 머리 메시 27개 | 작성자·라이선스 표기가 없음 | **쓰지 않음**. 1개로 빌드 검증만 했고 결과물에는 들어가지 않음 |
+
+**AnyHair LICENSE 주의**: 파일 문구가 Apache-2.0 표준문과 조금 다릅니다(4(d)의 NOTICE 문단, 6·7·9조). GitHub도 자동으로 Apache-2.0이라고 판정하지 않습니다. 권리를 주는 2조와 3조는 표준문과 같아 Apache-2.0으로 봤습니다. 제품에 넣기 전에 제작자에게 확인하는 편이 안전합니다. 법률 검토는 아닙니다.
+
+| 로컬 파일(`%LOCALAPPDATA%\YunReal\face_source\`) | 크기(B) | SHA-256 |
+|---|---|---|
+| `gnm_prediction/gmr/model.tflite` | 1872660656 | `6ad55f8ce0404940b7ac1da758ec7a663f7b433de20f6d3146c41506ddf7e877` |
+| `gnm_prediction/glr/model.tflite` | 1587717808 | `78a9d416fa61f290d0c1a22be8a60626e0b6ce4befab048b8f8ba0e5039459cc` |
+| `gnm_prediction/glr_small/model.tflite` | 33359088 | `3bc19356b095dd4973e9781c771eb0838787f7dc5c3e1544b56c7670d01cb174` |
+| `anyhair/src/LICENSE` | - | `9baf1e4d186096d8bb4e4b45391d883c403dd07b93e3f3e68129021b71136a1b` |
+
+모델 세 개의 해시는 제작사의 `checksums.sha256`과 일치합니다.

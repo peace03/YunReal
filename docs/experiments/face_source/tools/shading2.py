@@ -1,4 +1,6 @@
 """Second skin, eye and hair look. Procedural only, as shading.py, whose node builder and helpers it shares."""
+import json
+
 import bpy
 import numpy as np
 from shading import G, eyeball, film, hair_mat, strands, tube, uv_ball
@@ -25,18 +27,19 @@ def skin(O):
     base = g.mix(m("MULTIPLY", sallow, 0.35), base, (0.735, 0.500, 0.345))
     patch = g.rng(g.noise(co0, 210, 4, 0.7), 0.36, 0.68); red = m("MULTIPLY", blood, m("MULTIPLY_ADD", patch, 0.65, 0.35))
     base = g.mix(m("MULTIPLY", red, O.get("blood", 0.62)), base, (0.665, 0.250, 0.195))
+    if O.get("peach"): base = g.mix(m("MULTIPLY", g.attr("peach"), m("MULTIPLY", m("MULTIPLY_ADD", patch, 0.25, 0.75), O["peach"])), base, (0.745, 0.335, 0.230))  # warm, soft, centred on the cheek
     base = g.mix(m("MULTIPLY", g.rng(n3, 0.52, 0.72), 0.20), base, (0.665, 0.300, 0.225))
     base = g.mix(m("MULTIPLY", lid, 0.40), base, (0.53, 0.275, 0.215)); base = g.mix(m("MULTIPLY", under, 0.20), base, (0.50, 0.275, 0.245))
     v = g.n("ShaderNodeTexVoronoi", {"feature": "F1"}, Vector=co, Scale=240.0); s = g.n("ShaderNodeSeparateColor"); g.set(s.inputs[0], v.outputs["Color"])
     spot = m("MULTIPLY", g.rng(v.outputs["Distance"], 0.20, 0.05), g.rng(s.outputs[1], 0.80, 0.97)); base = g.mix(m("MULTIPLY", spot, 0.36), base, (0.38, 0.185, 0.115))
     base = g.mix(m("MULTIPLY", m("MULTIPLY", m("MAXIMUM", p1, m("MULTIPLY", p2, 0.6)), pores), 0.34), base, (0.45, 0.225, 0.155))
     base = g.mix(m("MULTIPLY", m("SUBTRACT", 1.0, f1), 0.10), base, (0.50, 0.26, 0.19))
-    lipc = g.mix(g.rng(n8, 0.35, 0.65), (0.500, 0.175, 0.160), (0.590, 0.250, 0.220)); lipc = g.mix(m("MULTIPLY", g.rng(n3, 0.45, 0.7), 0.35), lipc, (0.44, 0.135, 0.13))
+    lipc = g.mix(g.rng(n8, 0.35, 0.65), O.get("lip_a", (0.500, 0.175, 0.160)), O.get("lip_b", (0.590, 0.250, 0.220))); lipc = g.mix(m("MULTIPLY", g.rng(n3, 0.45, 0.7), 0.35), lipc, (0.44, 0.135, 0.13))
     edge = g.rng(m("ADD", lip, m("MULTIPLY_ADD", n3, 0.30, -0.15)), 0.05, 0.98); base = g.mix(m("MULTIPLY", edge, 0.84), base, lipc)
     base = g.mix(m("MULTIPLY", wet, 0.65), base, (0.60, 0.285, 0.245))
     ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.006).outputs["AO"]; cave = g.rng(ao, 0.22, 0.04)
     dark = m("MAXIMUM", m("MAXIMUM", inner, cave), m("MULTIPLY", slit, 0.75)); base = g.mix(dark, base, (0.105, 0.026, 0.022))
-    base = g.mix(m("MULTIPLY", g.attr("liner"), 0.55), base, (0.10, 0.045, 0.035)); base = g.mix(m("MULTIPLY", g.attr("scalp"), O.get("scalp", 0.40)), base, (0.25, 0.170, 0.135))
+    base = g.mix(m("MULTIPLY", g.attr("liner"), O.get("liner", 0.55)), base, (0.10, 0.045, 0.035)); base = g.mix(m("MULTIPLY", g.attr("scalp"), O.get("scalp", 0.40)), base, (0.25, 0.170, 0.135))
     g.set(b.inputs["Base Color"], base)
     # ---- shine: oily centre over dry sides, broken up by the relief
     ro = m("MULTIPLY_ADD", shine, -0.13, O.get("rough", 0.50)); ro = m("ADD", ro, m("MULTIPLY_ADD", n3, 0.36, -0.18)); ro = m("ADD", ro, m("MULTIPLY_ADD", n1, 0.22, -0.11)); ro = m("MULTIPLY_ADD", m("MULTIPLY", p1, pores), 0.12, ro)
@@ -74,10 +77,11 @@ def flesh():
 
 
 def build(name, z, O, mesh, mat, S):
+    if "look" in z.files: O = {**{k: tuple(q) if isinstance(q, list) else q for k, q in json.loads(str(z["look"])).items()}, **O}
     at = {k[2:]: z[k] for k in z.files if k.startswith("a_")}; mp, base = O.get("maps"), O.get("base", "").replace("\\", "/"); uvs = np.load(base + "_uv.npz") if mp else None
     objs = [mesh(name, z["v"], z["f"], skin_maps(mp, float(uvs["mm"]) / 12.0) if mp else skin(O), attrs={} if mp else at)]
     if mp: objs[0].data.uv_layers.new(name="uv").data.foreach_set("uv", uvs["uv"].reshape(-1))
-    iris = 24.8
+    iris = O.get("iris_deg", 24.8)
     for i, e in enumerate(z["eye"]):
         k = e[3] / 0.015; v, f, a, p = uv_ball(e[:3], e[3]); ir = np.radians(iris / k); q = a < np.degrees(ir); v[q, 2] = e[2] + e[3] * np.cos(ir) - 0.0002 + 0.0006 * (a[q] / np.degrees(ir)) ** 2
         objs.append(mesh("ball", v, f, eyeball({"sclera_a": (0.53, 0.450, 0.405), "sclera_b": (0.52, 0.29, 0.25), "sclera_deg": 58, "iris_dark": 0.45, **O}), attrs={"ang": a * k, "phi": p})); v, f, a, _ = uv_ball(e[:3], e[3] + 0.00008, bulge=0.03, tmax=1.7); objs.append(mesh("cornea", v, f, film()))
@@ -91,5 +95,8 @@ def build(name, z, O, mesh, mat, S):
     else: objs.append(strands("lash", z["hair"][:n], z["hair_r"][:n], hair_mat("lash", (0.0018, 0.0012, 0.001)), S))
     objs.append(strands("brow", z["hair"][n:], z["hair_r"][n:], hair_mat("brow", (0.030, 0.019, 0.013), 0.4), S))
     if O.get("fuzz", 1): objs.append(strands("fuzz", z["fuzz"], z["fuzz_r"], hair_mat("fuzz", (0.40, 0.27, 0.19), 0.5), S))
-    if "groom" in z.files: objs.append(strands("groom", z["groom"], z["groom_r"], hair_mat("groom", O.get("hair_color", (0.0125, 0.0070, 0.0048)), O.get("hair_rough", 0.27)), S))
+    if "groom" in z.files: objs.append(strands("groom", z["groom"], z["groom_r"], hair_mat("groom", O.get("hair_color", (0.0125, 0.0070, 0.0048)), O.get("hair_rough", 0.27), O.get("hair_ior", 1.55)), S))
+    if O.get("glint"):  # the light mirrored in the eye is not cut up by lashes and hair
+        for o in objs:
+            if o.type == "CURVES": o.visible_glossy = False
     return objs

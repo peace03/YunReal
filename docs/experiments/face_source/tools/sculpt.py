@@ -285,7 +285,7 @@ def main():
     for s, ids in ((1, [22, 23, 24, 25, 26]), (-1, [21, 20, 19, 18, 17])):
         c = spline(L[ids][:, :2] - [0, P.get("brow_down", 0.004)], 20, False); al = np.linspace(0, 1, len(c))
         for _ in range(P.get("brows", 760)):
-            t = rng.beta(1.1, 1.15) * 0.97 + 0.01; q = np.array([np.interp(t, al, c[:, k]) for k in (0, 1)]); th = 0.0038 * np.interp(t, [0, 0.12, 0.5, 0.8, 1], [0.7, 1, 0.95, 0.55, 0.12]); h = np.clip(rng.normal(0, 0.45), -1, 1)
+            t = rng.beta(*P.get("brow_beta", (1.1, 1.15))) * 0.97 + 0.01; q = np.array([np.interp(t, al, c[:, k]) for k in (0, 1)]); th = 0.0038 * np.interp(t, [0, 0.12, 0.5, 0.8, 1], P.get("brow_th", [0.7, 1, 0.95, 0.55, 0.12])); h = np.clip(rng.normal(0, 0.45), -1, 1)
             if rng.uniform() > np.interp(t, [0, 0.12, 0.3, 1], [0.3, 0.7, 1, 1]): continue
             q[1] += h * th; i = ok[tr.query(q)[1]]; r0 = np.array([q[0], q[1], v[i, 2]]); nn = n[i]
             a = np.interp(t, [0, 0.15, 0.5, 1], [1.25, 0.75, 0.32, -0.12]) - 0.45 * h * np.interp(t, [0, 1], [0.3, 1]) + rng.normal(0, 0.12)
