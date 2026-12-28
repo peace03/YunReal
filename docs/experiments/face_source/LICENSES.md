@@ -1,7 +1,7 @@
-# 무료 얼굴 원본 — 1단계 약관 확인
+# 무료 얼굴 원본 — 약관 확인과 내려받은 파일
 
 - 확인일: **2026-12-28** (아래 모든 URL 공통)
-- 범위: 약관과 공개 메타데이터만 읽었습니다. 에셋은 내려받지 않았고, 설치·로그인·약관 동의·계정 생성도 하지 않았습니다.
+- 범위(1~7절, 1단계): 약관과 공개 메타데이터만 읽었습니다. 1단계에서는 에셋을 내려받지 않았고, 설치·로그인·약관 동의·계정 생성도 하지 않았습니다.
 - 재배포 판정 기준: 이 저장소 `peace03/YunReal`은 **PUBLIC**입니다. 원본이나 변형본을 커밋하면 누구나 받을 수 있는 재배포가 됩니다.
 - 법률 자문이 아니라 원문을 읽은 기록입니다.
 
@@ -162,3 +162,37 @@
 2. 최소 다운로드는 ICT의 필요한 OBJ(개당 약 2.6 MB)와 GNM `gnm_head.npz`(53.8 MB)입니다. 원본은 저장소 밖에 두고 SHA-256을 기록합니다.
 3. 이긴 메시에 CC0 피부를 옮겨 굽고 절차적 모공을 더해 피부를 따로 판정합니다. 여기서 막히면 스캔급 텍스처를 어떻게 구할지 오너 결정이 필요합니다.
 4. 채택한 원본을 저장소에 넣을 때 `THIRD_PARTY_LICENSES.md`에 고지를 추가합니다. 이번에는 넣은 에셋이 없어 고치지 않았습니다.
+
+## 8. 2단계에서 내려받은 파일 (2026-12-28)
+
+모두 로그인·약관 동의·토큰 없이 받았습니다. 원본은 `%LOCALAPPDATA%\YunReal\face_source\`에만 있고 **저장소에는 넣지 않았습니다**.
+
+| 파일 | 크기(B) | SHA-256 | 라이선스 | 렌더에 사용 |
+|---|---|---|---|---|
+| `ict/LICENSE` | 1096 | `b20a78d8fc51657e14f3e00c8abb538d786ad00aa63210328c22565e583167e1` | MIT | 고지 |
+| `ict/README.md` | 15029 | `614116987854431bbdadbf7772f7352edeeca55580f62021dccb78aaf76febf6` | MIT | 참고 |
+| `gnm/LICENSE` | 12823 | `ba12fffb7f905c67daa3e0d9656e8638d3a0d0eee70862ec17da7db429be19f0` | Apache-2.0 | 고지 |
+| `gnm/gnm_head.npz` | 53838789 | `89bfb586614cf9baf7afbbe552877d6e96ea9d1877117fb8d01ebca0b0a2fc44` | Apache-2.0 | 사용 |
+| `gnm/identity_decoder_model.npz` | 1232418 | `8fea40438bcf168a4e921964900576f45b480fad5bb7bd73601aab6f7b2ea309` | Apache-2.0 | 사용(모델 가중치, 커밋 금지) |
+| `gnm/head_sparse_68.txt` | 2293 | `d8b6066a87ca37c48bcf4d0834542db841709b65cb983e873fa1e441a22219d0` | Apache-2.0 | 사용 |
+| `gnm/semantic_sampler.py.txt` | 27443 | `57e960ea75722f9be201f29c9d1c4d6eda02dd22d81388c74cdd76d8a7f1b064` | Apache-2.0 | 읽기만, 실행 안 함 |
+| `gnm/gnm_numpy.py.txt` | 58211 | `b6c8a244313b2faa03148d4bcdec31954b36b3cf7fd83ed8dd7e19cf19b4bcdf` | Apache-2.0 | 읽기만, 실행 안 함 |
+| `gnm/checksums.sha256` | 244 | `5f37f5b2cb510ac2ac1d59df78c61e1de4684ef9573a0fe456580bba041ad297` | Apache-2.0 | 대조용 |
+| `mpfb/repo/LICENSE.md` | 3188 | `5cefb60680cb9efd4550a2e65d719021cfbec9dad3658481d11d48ae863ce04d` | - | 고지 |
+| `mpfb/repo/LICENSE.ASSETS.md` | 6962 | `f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c` | - | 고지 |
+| `mpfb/repo/base.obj` | 1749303 | `8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c` | CC0 | 사용 |
+| `mpfb/makehuman_system_assets_cc0.zip` | 280737770 | `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107` | CC0 | 목록만 확인, 미사용 |
+| `mpfb/skins01_cc0.zip` | 104227958 | `7495ab99287053bd19ff1636114e64b608994d9f7437fea6cc75ea387f96dba9` | CC0 | 목록만 확인, 미사용 |
+
+파일이 많은 폴더는 묶음 해시로 적습니다. 각 폴더의 상위(`face_source`)에서 `find <폴더> -type f | LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum`으로 계산했습니다.
+
+| 폴더 | 파일 수 | 크기(B) | 묶음 SHA-256 | 라이선스 |
+|---|---|---|---|---|
+| `ict/FaceXModel` | 160 | 404773303 | `ad73832af39a6c9a97c26616f13459472aa6505cf5528320995bd24df8fd916c` | MIT |
+| `mpfb/repo/targets` | 303 | 1706572 | `f12c2c4f786ac3815201c41243e23537926280b2edd846c65c53c1f9d5b22e1c` | CC0 |
+
+- ICT 출처: `ICT-VGL/ICT-FaceKit` 커밋 `da5f95a607f5e6b37755b38d3385d7f2853732e5`.
+- GNM 출처: Hugging Face `google/gnm-v4` 리비전 `8d61589a34a9d2edbaf29a36bf280421f3aab632`(게이트 없음), GitHub 커밋 `69a73d4e70c0daacdb2af9e71cc8e52260868781`. `gnm_head.npz`의 해시는 공식 `checksums.sha256`과 일치합니다.
+- MPFB 출처: `makehumancommunity/mpfb2` 커밋 `232321450cb8f1090efb30dd70465c6749dc94d6`. `LICENSE.ASSETS.md` 원문이 "The base mesh and proxies", "Targets and modifiers", "Textures"를 CC0 1.0 Universal로 명시해 **메시까지 CC0임을 확인**했습니다.
+- **ICT 후보는 순수 MIT 결과물이 아닙니다.** 얼굴형을 GNM의 동아시아 여성 평균에 맞췄기 때문에, 이 형태를 채택하면 Apache-2.0 고지도 함께 넣는 것이 안전합니다.
+- 렌더의 피부·눈·머리카락 무늬는 전부 절차적 노드이며 외부 텍스처를 쓰지 않았습니다.
