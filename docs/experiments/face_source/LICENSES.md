@@ -1,0 +1,164 @@
+# 무료 얼굴 원본 — 1단계 약관 확인
+
+- 확인일: **2026-12-28** (아래 모든 URL 공통)
+- 범위: 약관과 공개 메타데이터만 읽었습니다. 에셋은 내려받지 않았고, 설치·로그인·약관 동의·계정 생성도 하지 않았습니다.
+- 재배포 판정 기준: 이 저장소 `peace03/YunReal`은 **PUBLIC**입니다. 원본이나 변형본을 커밋하면 누구나 받을 수 있는 재배포가 됩니다.
+- 법률 자문이 아니라 원문을 읽은 기록입니다.
+
+## 1. 결론
+
+| 순위 | 후보 | 라이선스 | 상업 | 수정 | 공개 GitHub 재배포 | 상태 |
+|---|---|---|---|---|---|---|
+| 1 | ICT-FaceKit (ICT Face Model Light) | MIT | 가능 | 가능 | 가능(저작권·허가 고지 포함) | **사용 가능** |
+| 2 | Google GNM Head v4 | Apache-2.0 | 가능 | 가능 | 가능(라이선스 사본·변경 표시 포함) | **사용 가능** |
+| 3 | Blender Studio Human Base Meshes v1.4.1 | CC0(공식 커밋 문구로 확인) | 가능 | 가능 | 가능 | **조건부**: 배포 페이지 원문은 403이라 못 읽음(2.3) |
+| 보조 | MakeHuman/MPFB 스킨·치아·속눈썹 팩 | CC0 | 가능 | 가능 | 가능 | **사용 가능**(피부·부속용) |
+
+- MetaHuman은 EULA 원문을 읽지 못해 **미확인이며 후보에서 뺐습니다**(3절).
+- **가장 큰 빈틈은 피부 텍스처입니다.** 1·2위에는 사람 피부 색 텍스처가 없고, 3위도 확인하지 못했습니다. 상업 이용과 공개 재배포가 모두 되는 스캔급(8K 이상, 모공 수준) 얼굴 텍스처는 이번 조사에서 찾지 못했습니다. 원본 메시만 바꿔서는 실사 피부가 나오지 않습니다.
+
+순위 이유:
+
+1. **ICT-FaceKit**은 J-4에서 빠졌던 치아·잇몸·혀·속눈썹·눈물막을 모두 갖췄고 OBJ라 블렌더에서 바로 열립니다. 표정도 `eyeBlink_L`처럼 ARKit과 비슷한 이름입니다.
+2. **GNM Head**는 더 최신이고 얼굴형을 정하는 성분이 많습니다(253개). 다만 `.npz`라 추출 스크립트가 필요하고 속눈썹 설명이 없습니다.
+3. **Human Base Meshes**는 사실적 에셋에 멀티레졸루션 디테일이 있다고 공식 문서에 적힌 유일한 후보라 근접 형태 비교에 가치가 있습니다.
+
+## 2. 후보 상세
+
+### 2.1 ICT-FaceKit (ICT Face Model Light) — 1순위
+
+- 출처: <https://github.com/ICT-VGL/ICT-FaceKit> (커밋 `da5f95a607f5e6b37755b38d3385d7f2853732e5`)
+- 라이선스 원문: <https://raw.githubusercontent.com/ICT-VGL/ICT-FaceKit/master/LICENSE>
+  - "Copyright (c) 2020 USC Institute for Creative Technologies"
+  - "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software"
+  - 조건: "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software."
+- 모델 데이터 적용 근거: README에 "ICT-FaceKit is released under the MIT license."라고 적혀 있고, 모델 OBJ가 같은 저장소의 `FaceXModel/`에 있습니다. 데이터에만 붙은 별도 라이선스 파일은 없습니다.
+- 용량: 파일 합계 약 417 MB(GitHub 표시 저장소 크기 약 228 MB). OBJ 하나는 약 2.6 MB라 필요한 파일만 받을 수 있습니다.
+- 메시: 정점 26,719개, 면 26,384개. 얼굴 영역은 정점 9,409개, 면 9,230개입니다.
+- 형태: 신원 성분 100개, 표정 셰이프 53개. 라이트 스테이지 스캔을 주성분으로 만든 통계 모델입니다.
+
+| UV | 텍스처 | 눈 | 치아·잇몸·혀 | 속눈썹 | 눈물막·눈 가림 메시 |
+|---|---|---|---|---|---|
+| 있음 | **없음**(README 표: Light의 albedo 성분 0) | 있음(공막·홍채) | 있음 | 있음(폴리 스트립) | 있음 |
+
+주의:
+
+- **Full 모델은 쓰지 않습니다.** README에 "will be released under a different USC specific license"라고 적혀 있습니다.
+- README는 추가 눈 메시가 언리얼 Digital Human의 "style"을 따랐다고 설명합니다. Epic 파일을 넣었다는 말은 없지만, 언리얼 EULA 에셋 금지 규칙을 엄격히 적용하려면 눈물막·눈 혼합·눈 가림 메시를 빼고 써도 됩니다.
+- 실존 인물: 배포물은 여러 스캔의 평균과 주성분이며 특정인의 원본 스캔이 아닙니다. README와 LICENSE에 피촬영자 모델 릴리스 언급은 없습니다(**미확인**). 특정인을 닮게 맞추는 데 쓰지 않습니다.
+
+### 2.2 Google GNM Head v4 — 2순위
+
+- 출처: <https://github.com/google/GNM> (커밋 `69a73d4e70c0daacdb2af9e71cc8e52260868781`)
+- 가중치: <https://huggingface.co/google/gnm-v4> (리비전 `8d61589a34a9d2edbaf29a36bf280421f3aab632`). 게이트가 없는 저장소(`gated: false`)라 동의나 토큰이 필요 없습니다.
+- 라이선스 원문: <https://raw.githubusercontent.com/google/GNM/main/LICENSE> (Apache-2.0)
+  - 가중치 적용 근거는 모델 카드입니다: "This project and model weights are licensed under the Apache License, Version 2.0"
+  - 상업 이용: "suitable for both academic research and commercial applications"
+- 재배포 조건(Apache-2.0 4절): 라이선스 사본 동봉, 바꾼 파일에 변경 표시, 저작권 고지 유지. 저장소 파일 목록에 `NOTICE`는 없었습니다.
+- 용량: `v4_0/gnm_head.npz` 53.8 MB. Body(78.7 MB)와 OpenXR(33.6 MB) 파일은 필요 없습니다.
+- 메시: 정점 17,821개. 면 수는 문서에 없어 받은 뒤 셉니다.
+- 형태: 신원 성분 253개(머리 170, 눈 3, 치아 80), 표정 성분 383개, 관절 4개.
+
+| UV | 텍스처 | 눈 | 치아·잇몸·혀 | 속눈썹 |
+|---|---|---|---|---|
+| 있음(UDIM 1001–1007) | **사람 피부 없음**(에지 흐름 확인용 4K만 있음) | 있음(각막 분리) | 있음 | 문서에 언급 없음 |
+
+주의:
+
+- 원본은 Google이 직접 촬영한 스캔과 아티스트 제작 표본입니다. [기술 보고서](https://arxiv.org/html/2607.23687)에서 "consent"를 찾았으나 나오지 않아 피촬영자 동의 조건은 **미확인**입니다. 배포물은 통계 모델입니다.
+- 저장소의 `gnm/prediction/.../sample_data`에는 얼굴 사진·영상이 있습니다. 받거나 쓰지 않습니다. 사진 맞춤 기능도 특정인을 닮게 만들 수 있어 쓰지 않습니다.
+
+### 2.3 Blender Studio Human Base Meshes v1.4.1 — 3순위(조건부)
+
+- 배포 파일: <https://download.blender.org/demo/asset-bundles/human-base-meshes/> 의 `human-base-meshes-bundle-v1.4.1.zip`, 50,643,039바이트(약 51 MB), 2026-01-20
+- 읽은 공식 원문:
+  - Blender 저장소 커밋 <https://projects.blender.org/blender/blender/commit/4c4293010c2e21122b54681cd22556b727efbb11>: "Five bodies and hands from Blender Studio's **CC0 Human Base Meshes bundle**, plus its sculpting head as a sculpt base."
+  - 제작 스레드 <https://devtalk.blender.org/t/asset-bundle-base-meshes/21535>: "downloaded via the official Blender website **under a CC0 licence**"
+  - CC0 전문 <https://creativecommons.org/publicdomain/zero/1.0/legalcode.en>
+- **못 읽은 원문**: 배포 페이지 <https://www.blender.org/download/demo-files/>는 자동 접근에 403(브라우저 확인 화면)을 돌려줬고 우회하지 않았습니다. 같은 커밋의 `SOURCES.md`도 403이었습니다. 검색 결과 요약에는 "v1.4.1, 49 MB, CC0"로 나오지만 2차 자료라 근거로 쓰지 않습니다.
+- **2단계 전 조건**: 오너나 PM이 배포 페이지를 브라우저로 열어 v1.4.1의 CC0 표기를 확인합니다. 받은 뒤에는 쓰려는 에셋의 라이선스·작성자 메타데이터도 확인하고, CC0가 아니면 제외합니다.
+- 내용([3.6](https://developer.blender.org/docs/release_notes/3.6/asset_bundles/)·[4.0](https://developer.blender.org/docs/release_notes/4.0/asset_bundles/) 릴리스 노트): 쿼드 토폴로지, UV(UDIM 포함), "Multi-resoluton details for realistic assets"(원문 철자), 여러 머리형 셰이프 키가 있는 Generic Head Topology.
+
+| UV | 텍스처 | 눈 | 치아 | 속눈썹 | 폴리곤 |
+|---|---|---|---|---|---|
+| 있음 | 문서에 언급 없음 | 있음(별도 에셋) | 턱 에셋(Jaw)이 따로 있음. 치아 포함은 미확인 | 문서에 언급 없음 | 문서에 없음(파일을 열어야 확인) |
+
+주의:
+
+- **비슷한 파일과 혼동하지 않습니다.** Blender Studio 강좌의 [`realistic_human_base.blend`](https://studio.blender.org/training/realistic-human-research/use-of-base-meshes/)(14.9 MB)는 CC0가 아니라 **CC-BY**입니다.
+- 4.0에서 바뀐 사실적 남성 전신은 "Based on scan data"입니다. 피촬영자 릴리스는 미확인입니다. 머리 에셋이 스캔 기반인지는 문서에 없습니다.
+
+### 2.4 보조: MakeHuman/MPFB CC0 에셋 팩
+
+- 라이선스 원문: <https://static.makehumancommunity.org/about/license.html>, <https://raw.githubusercontent.com/makehumancommunity/mpfb2/HEAD/LICENSE.ASSETS.md> (CC0 1.0 전문)
+  - "All core assets are shared under Creative Commons, CC0" / "You do not need to pay anything, include any copyright notices nor give attribution."
+- J-4b의 기준 머리가 이미 MPFB2라서 **새 얼굴 형태 후보는 아닙니다**. 부족한 부분을 채우는 용도입니다.
+
+| 팩(파일별 CC0 표기 확인) | 용량 | 쓸 내용 |
+|---|---|---|
+| [`makehuman_system_assets`](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) | 280.7 MB | 치아 6종, 혀, 속눈썹 4종, 눈썹, 눈, 연령·인종별 피부(젊은 아시아 여성 포함) |
+| [`skins01`](https://static.makehumancommunity.org/assets/assetpacks/skins01.html) | 104.2 MB | 여성 피부 |
+| [`skins02`](https://static.makehumancommunity.org/assets/assetpacks/skins02.html) | 76.1 MB | 남성 피부 |
+
+- UV가 MakeHuman용이라 다른 후보에 쓰려면 블렌더에서 옮겨 구워야 합니다.
+- 피부는 전신 한 장입니다. skins02의 일부는 2048×2048로 확인했고, 얼굴에 쓰이는 면적이 작아 모공 표현은 기대하기 어렵습니다.
+- skins 팩은 사용자 제출물이고 원본 사진의 출처는 적혀 있지 않습니다. 배포에 쓸 파일은 개별 출처를 한 번 더 봅니다. 애드온 코드(GPL)는 쓰지 않습니다.
+
+## 3. MetaHuman — 미확인, 후보 제외
+
+| 페이지 | 결과 |
+|---|---|
+| <https://www.unrealengine.com/eula/unreal> | 403 |
+| <https://www.unrealengine.com/eula/mhc> | 403 |
+| <https://www.unrealengine.com/eula/content> | 403 |
+| <https://www.metahuman.com/license> | 200(이번에는 로그인 이동 없음). 공식 안내와 FAQ이며 **계약 원문은 아님** |
+
+공식 FAQ에서 읽은 내용입니다. FAQ 스스로 자세한 조건은 EULA를 따른다고 적고 있어 최종 근거로 쓰지 않습니다.
+
+| 질문 | FAQ 문구 | 판정 |
+|---|---|---|
+| (a) 자체 엔진 게임 | "to be used across all engines and creative software, **subject to applicable terms**" / 다른 엔진의 게임에도 로열티 의무 없음 | 허용으로 안내됨. EULA 미확인 |
+| (b) AI 도구 편집 | "You can use MetaHuman characters and animation in workflows that incorporate artificial intelligence technology." 단 AI 학습·시험과 데이터베이스 구축·강화는 금지 | 워크플로 사용은 허용으로 안내됨. 세부 경계 미확인 |
+| (c) 공개 저장소 | FAQ에서 답을 찾지 못함 | **미확인**. 공개 저장소라 결정적인 항목 |
+| (d) 무료 조건 | 연 매출 100만 달러 미만은 무료. 초과 상태에서 언리얼 밖에서 렌더링하면 시트 라이선스 필요 | 안내 확인. EULA 미확인 |
+
+- 다시 검토하려면 오너가 브라우저로 언리얼 EULA의 MetaHuman 조항을 직접 읽고 (c)를 확인해야 합니다. 기존 금지 목록의 "Unreal Engine EULA 캐릭터/릭/DNA"도 함께 풀어야 합니다.
+- 언리얼 설치 용량: [공식 사양 페이지](https://dev.epicgames.com/documentation/en-us/unreal-engine/hardware-and-software-specifications-for-unreal-engine)에 디스크 용량이 없어 **미확인**입니다. 이 PC의 설치 프로그램 목록에서 언리얼·Epic 항목은 나오지 않았습니다.
+
+## 4. 오너 승인 필요 (CC-BY)
+
+| 후보 | 근거 | 용량·내용 | 주의 |
+|---|---|---|---|
+| LeePerrySmith 머리 스캔 | [three.js 동봉 라이선스](https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/LeePerrySmith/LeePerrySmith_License.txt): "Creative Commons Attribution 3.0 Unported License" | 약 2.1 MB, 색·스페큘러·노멀·변위 맵 | **이름이 알려진 실존 인물**. 모델 릴리스 미확인, 원 배포 페이지 404. 얼굴이 그대로 남는 용도에는 부적합 |
+| [NumoScan Head scan](https://sketchfab.com/3d-models/head-scan-d9d2b05238cb4d71935f190d4be4224d) | Sketchfab API: CC BY 4.0 | 면 50,778개, 텍스처 1장 | 실존 인물 스캔, 모델 릴리스 언급 없음. 내려받기에 로그인 필요 |
+| [Human Materials 1](https://sketchfab.com/3d-models/human-materials-1-cc0-be48a7526b304914b7c9f45c289b2ecf) | 설명은 "CC0", **라이선스 칸은 CC BY 4.0** | 2K 반복 피부 재질(색·AO·거칠기·노멀·변위) | 표기가 서로 달라 엄격한 쪽인 CC BY로 취급. 내려받기에 로그인 필요 |
+
+추천은 셋 다 보류입니다. 1·2위와 CC0 보조 팩으로 먼저 비교할 수 있습니다.
+
+## 5. 제외
+
+| 항목 | 이유 |
+|---|---|
+| Digital Reality Lab 무료 머리 샘플(16K PBR, 870 MB 등) | 품질은 가장 유망하나 [공식 FAQ](https://www.digitalrealitylab.com/faq/)가 "personal and commercial use with credit, **without resale or redistribution of the files**"로 제한. 공개 저장소에 올릴 수 없음 |
+| 같은 회사의 [Sketchfab "Marcus"](https://sketchfab.com/3d-models/marcus-free-3d-head-sample-model-scan-1aef740047ba4214998f068355a5f034) | 표기는 CC BY 4.0이지만 위 FAQ의 재배포 금지와 충돌. 서면 확인 전에는 제외 |
+| [3D Scan Store 무료 머리](https://www.3dscanstore.com/blog/Free-3D-Head-Model)(8K, 1.9 GB) | "Personal use only" |
+| [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | [MIT](https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/LICENSE.md)라 조건은 통과. README가 "relatively low-poly"라고 설명해 실사 근접 목적에 맞지 않음. 저장소 약 4.1 GB |
+| [Meta MHR](https://github.com/facebookresearch/MHR) | Apache-2.0. 이미 쓰고 있고 눈·입이 뚫려 있지 않아 [J-4에서 얼굴 분석이 실패](../phase_j4/IMPOSSIBLE.md) |
+| [Poly Haven](https://polyhaven.com/license), [ambientCG](https://docs.ambientcg.com/license/) | 둘 다 CC0. ambientCG에서 "skin" 검색 결과는 가죽 1건뿐. Poly Haven은 라이선스만 확인했고 사람 피부 에셋 유무는 조사하지 않음 |
+| Sketchfab CC0 머리 스캔 | "head scan", "human face", "realistic head"로 CC0 검색한 결과는 조각상·유물 등으로, 쓸 만한 실제 사람 머리가 없었음 |
+| aitextured.com 피부 텍스처 | 검색 결과로만 봤고 약관 원문을 읽지 않음(**미확인**) |
+
+기존 금지 목록(Hunyuan3D, SAFE-Hair, NeDO, humanoit 계열 언리얼 릭 등)은 그대로 제외이며 다시 조사하지 않았습니다.
+
+## 6. 블렌더
+
+- **설치되어 있습니다.** Blender 5.2.2 LTS (빌드 2026-09-15, 해시 `d13f752e3b9c`)
+- 경로: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` (폴더 약 914 MB, PATH에는 없음)
+- `--background --version`이 창 없이 실행되는 것을 확인했습니다. 추가 설치는 필요 없습니다.
+
+## 7. 2단계 제안
+
+1. ICT-FaceKit 중립 메시와 GNM Head 중립 메시를 같은 카메라·조명·피부 재질로 렌더해 형태만 비교합니다. Human Base Meshes는 2.3의 CC0 표기를 확인한 뒤 추가합니다.
+2. 최소 다운로드는 ICT의 필요한 OBJ(개당 약 2.6 MB)와 GNM `gnm_head.npz`(53.8 MB)입니다. 원본은 저장소 밖에 두고 SHA-256을 기록합니다.
+3. 이긴 메시에 CC0 피부를 옮겨 굽고 절차적 모공을 더해 피부를 따로 판정합니다. 여기서 막히면 스캔급 텍스처를 어떻게 구할지 오너 결정이 필요합니다.
+4. 채택한 원본을 저장소에 넣을 때 `THIRD_PARTY_LICENSES.md`에 고지를 추가합니다. 이번에는 넣은 에셋이 없어 고치지 않았습니다.
