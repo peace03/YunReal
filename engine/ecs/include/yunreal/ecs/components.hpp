@@ -778,6 +778,13 @@ struct WaterSurface {
     f32 ripple_decay_s = 2.5f;    // a ripple shrinks to 1/e in this time; 7x this after the last contact it stops computing
     f32 ripple_caustics = 1.0f;   // sunlight the ripples focus on the bed (0 = off), also without caustics_intensity
     f32 ripple_caustics_depth_m = 1.0f; // water depth that light is sharpest at (about the real depth)
+    // Splashes from the same contacts: a tearing film where a body falls in or ploughs fast, and droplets.
+    f32 splash_strength = 0.0f; // 0 = off (default, bit-identical); 1 = natural. Same one body as the ripples
+    f32 splash_droplets = 1.0f; // number of droplets (0 = film only)
+    /// Meniscus: the thin curved line where the water climbs whatever stands in it; 0 = off (default,
+    /// bit-identical), 1 = natural.
+    f32 meniscus_strength = 0.0f;
+    f32 meniscus_width_m = 0.008f;
 };
 
 /// Waterfall (2.5-B3): a falling sheet of water along `path` (entity-local points, top first,

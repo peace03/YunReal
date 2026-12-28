@@ -1,4 +1,4 @@
-"""꺼짐 0px 확인: 기준 커밋의 플레이어와 새 플레이어로 파문이 없는 물 장면을 그려 픽셀을 비교한다.
+"""꺼짐 0px 확인: 기준 커밋의 플레이어와 새 플레이어로 튐·메니스커스가 없는(파문은 켠) 물 장면을 그려 픽셀을 비교한다.
 
   python -P docs/experiments/interactive_water/tools/off_check.py <기준 플레이어 exe> <기준 소스 폴더>
 
@@ -20,17 +20,17 @@ capture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(capture)
 REPO, OUT = capture.REPO, capture.OUT
 P2S = REPO / "docs/experiments/prompt_to_scene"
-SCENES = {"pond": None, "flooded": None, "fft_ocean": REPO / "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
+SCENES = {"pond_splash": None, "flooded_splash": None, "fft_ocean": REPO / "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
           "coast": P2S / "stage3/coast/coast.yun.scene.json", "d12": P2S / "scene_d/forest_cabin_d12.yun.scene.json"}
 
 
 def plain(name):
-    """The scene as it could have been written before ripples existed (no ripple_* keys)."""
+    """The scene without splash_* and meniscus_* keys: the base player draws its ripples too."""
     src = capture.ROOT / "scenes" / f"{name}.yun.scene.json"
     scene = json.loads(src.read_text(encoding="utf-8"))
     for e in scene["entities"]:
         w = e["components"].get("WaterSurface", {})
-        for k in [k for k in w if k.startswith("ripple_")]:
+        for k in [k for k in w if k.startswith(("splash_", "meniscus_"))]:
             del w[k]
     path = src.with_name(f"_tmp_plain_{name}.yun.scene.json")
     path.write_text(json.dumps(scene), encoding="utf-8")

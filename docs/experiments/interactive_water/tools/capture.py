@@ -1,6 +1,6 @@
 """파문 켬/끔 비교 캡처와 짧은 영상(GIF·WebP), 패스별 GPU 시간.
 
-  python -P docs/experiments/interactive_water/tools/capture.py clip  <pond|flooded> <off|on> [--camera cam] [--frames 90]
+  python -P docs/experiments/interactive_water/tools/capture.py clip  <pond|flooded|pond_splash|flooded_splash> <off|on> [--camera cam] [--frames 90]
   python -P docs/experiments/interactive_water/tools/capture.py join  <pond|flooded> [--camera cam]
   (--camera dolly: 옆으로 2 m/s로 움직이는 카메라, 마지막 장은 cam과 같은 자리)
   python -P docs/experiments/interactive_water/tools/capture.py gpu   <pond|flooded> [--grids 512x16,384x12,...]
@@ -86,12 +86,16 @@ def scene_file(name, dolly=0, **water):
     return path
 
 
+# What "off" switches off: the *_splash scenes compare splashes and meniscus with the ripples on.
+OFF = ({"ripple_strength": 0.0}, {"splash_strength": 0.0, "meniscus_strength": 0.0})
+
+
 def rel(p):
     return Path(p).relative_to(REPO).as_posix()
 
 
 def clip(a):
-    scene = scene_file(a.scene, a.frames if a.camera == "dolly" else 0, **({} if a.state == "on" else {"ripple_strength": 0.0}))
+    scene = scene_file(a.scene, a.frames if a.camera == "dolly" else 0, **({} if a.state == "on" else OFF[a.scene.endswith("_splash")]))
     tag = f"{a.scene}_{a.camera}_{a.state}"
     folder = OUT / tag
     folder.mkdir(parents=True, exist_ok=True)
@@ -101,8 +105,10 @@ def clip(a):
     player = Player(rel(scene), tag)
     try:
         player.call("scene.prewarm", frames=2)
+        if a.skip:
+            player.call("sim.step", steps=a.skip)
         for i in range(a.frames):
-            player.call("sim.step", steps=2)
+            player.call("sim.step", steps=a.steps)
             r = player.call("render.capture_aov", width=1280, height=720, aovs=["lit"], frames=a.taa, 
                             camera_entity=f"d{i:03d}" if a.camera == "dolly" else a.camera,
                             output_dir=rel(folder / "raw"))
@@ -125,13 +131,13 @@ def join(a):
         for k, path in enumerate((p, q)):
             sheet.paste(Image.open(path).convert("RGB").resize((w, h), Image.LANCZOS), (k * (w + 6), 0))
         d = ImageDraw.Draw(sheet)
-        for k, text in enumerate(("ripples off", "ripples on")):
+        for k, text in enumerate(((("splash off", "splash on") if a.scene.endswith("_splash") else ("ripples off", "ripples on")))):
             d.rectangle((k * (w + 6) + 8, 8, k * (w + 6) + 96, 26), fill="black")
             d.text((k * (w + 6) + 14, 11), text, fill="white")
         frames.append(sheet)
     base = SHOTS / f"{a.scene}_{a.camera}_off_on"
     frames[0].save(base.with_suffix(".webp"), save_all=True, append_images=frames[1:], duration=33, loop=0, quality=82, method=2)
-    picks = [int(len(frames) * t) for t in (0.3, 0.45, 0.65, 0.9)]
+    picks = [int(i) for i in a.picks.split(",")] if a.picks else [int(len(frames) * t) for t in (0.3, 0.45, 0.65, 0.9)]
     sheet = Image.new("RGB", (frames[0].width, (frames[0].height + 6) * len(picks)), "white")
     for k, i in enumerate(picks):
         sheet.paste(frames[i], (0, k * (frames[0].height + 6)))
@@ -142,13 +148,19 @@ def join(a):
 
 
 def gpu(a):
-    """Median GPU ms of the water passes at 1080p while things move, per grid size (0 = ripples off).
+    """Median GPU ms of the water passes at 1080p while things move, per grid size (0 = ripples off);
+    the *_splash scenes per feature instead (nothing, ripples only, with meniscus, with splashes, all).
     Runs the hidden test "[ripple_gpu]" (the MCP profiler measures a frame without simulation time)."""
     rows = []
     OUT.mkdir(parents=True, exist_ok=True)
-    for grid in a.grids.split(","):
-        side, area = (int(v) for v in grid.split("x"))
-        water = {"ripple_strength": 0.0} if side == 0 else {"ripple_resolution": side, "ripple_area_m": float(area)}
+    if a.scene.endswith("_splash"):
+        states = {"none": {**OFF[0], **OFF[1]}, "ripples": OFF[1], "meniscus": {"splash_strength": 0.0}, "splash": {"meniscus_strength": 0.0}, "all": {}}
+    else:
+        states = {}
+        for grid in a.grids.split(","):
+            side, area = (int(v) for v in grid.split("x"))
+            states[grid] = {"ripple_strength": 0.0} if side == 0 else {"ripple_resolution": side, "ripple_area_m": float(area)}
+    for grid, water in states.items():
         scene = scene_file(a.scene, **water)
         result = OUT / f"gpu_{a.scene}_{grid}.json"
         clock = subprocess.Popen(["nvidia-smi", "--query-gpu=clocks.gr,utilization.gpu", "--format=csv,noheader,nounits", "-lms", "500"],
@@ -162,7 +174,7 @@ def gpu(a):
         mhz = [int(line.split(",")[0]) for line in clock.stdout.read().split("\n") if "," in line]
         got = json.loads(result.read_text(encoding="utf-8"))
         row = {"grid": grid, "gpu_mhz": statistics.median(mhz[len(mhz) // 2:])}
-        row.update({k: got[k] for k in sorted(got) if "ripple" in k or k in ("total", "pbr_water", "pbr_deferred_lighting")})
+        row.update({k: got[k] for k in sorted(got) if "ripple" in k or "splash" in k or k in ("total", "pbr_water", "pbr_deferred_lighting")})
         rows.append(row)
         print(json.dumps(row), flush=True)
     (OUT / f"gpu_{a.scene}.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")
@@ -179,7 +191,10 @@ if __name__ == "__main__":
             p.add_argument("state", choices=("off", "on"))
             p.add_argument("--frames", type=int, default=90)
             p.add_argument("--taa", type=int, default=8)
+            p.add_argument("--skip", type=int, default=0, help="simulation steps before the first frame")
+            p.add_argument("--steps", type=int, default=2, help="simulation steps per frame")
         p.add_argument("--camera", default="cam")
+        p.add_argument("--picks", default="", help="join: the four frames of the still sheet")
         p.add_argument("--grids", default="0x16,256x16,384x16,512x16,768x16")
         p.add_argument("--tests", default="build/windows-msvc-release/tests/unit/runtime/yr_runtime_tests.exe")
     args = ap.parse_args()

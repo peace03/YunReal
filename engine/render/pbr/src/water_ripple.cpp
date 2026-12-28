@@ -95,6 +95,7 @@ Result<void> PbrPipeline::Impl::update_water_ripple(rhi::IRhiDevice& device, rhi
     r.pending = false;
     r.last_steps = 0;
     const PbrWaterData* body = ripple_body();
+    update_water_splash(device, body, positive_or(r.frame.dt, 0.0f, kMaxFrameSeconds, 0.0f));
     if (body == nullptr || !water_body_drawable(*body) || !(positive_or(body->ripple_strength, 0.0f, 10.0f, 0.0f) > 0.0f)) {
         r.active = false;
         return {};

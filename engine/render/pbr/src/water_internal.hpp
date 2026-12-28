@@ -1,6 +1,7 @@
 #pragma once
 
 // ECR-G05/G06 ocean pass state (water_pass.cpp, water_fft.cpp). Included by pbr_internal.hpp.
+#include "water_splash.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 
 #include <array>
@@ -36,8 +37,9 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> sky_params{1.0f, 1.0f, 1.0f, 1.0f};        // rgb: visible sky scale, w: IBL intensity
     std::array<f32, 4> ocean{};                                   // x: FFT detiling 0-1, y: shallow depth (m), 0 = off, z: SSR reach (m, 0 = far / 4), w: whitecap threshold shift
     std::array<f32, 4> ripple{};                                  // xy: ripple grid corner (world XZ), z: 1 / extent, w: cell (m); kWaterFlagRipple
+    std::array<f32, 4> meniscus{};                                // x: strength (0 = off), y: width (m), z: metres per pixel per metre of depth
 };
-static_assert(sizeof(WaterConstantsGpu) == 704);
+static_assert(sizeof(WaterConstantsGpu) == 720);
 
 /// struct WaterFxBody (shaders/pbr/deferred_lighting.slang): underwater sun caustics of one body.
 struct alignas(16) WaterFxBodyGpu {
@@ -77,6 +79,14 @@ static_assert(sizeof(WaterRtConstantsGpu) == 16);
 inline constexpr u32 kWaterVariantPlanar = 0u;
 inline constexpr u32 kWaterVariantRt = 1u;
 inline constexpr u32 kWaterVariantNone = 2u;
+
+/// Water fragment shader with the contact line (WATER_MENISCUS), compiled on first use. A separate
+/// shader because even an untaken branch changes how the driver rounds the rest of the water.
+struct WaterMeniscusVariant {
+    rhi::ShaderHandle fs{};
+    rhi::PipelineHandle pso{};
+    bool failed = false;
+};
 
 /// G06 Planar / Rt reflection, compiled on first use: the water fragment variant reading the
 /// reflection target, its compute passes and full-resolution targets.
@@ -167,6 +177,7 @@ struct WaterFftState {
 struct WaterPassState {
     WaterFftState fft{};
     WaterRippleState ripple{};
+    WaterSplashState splash{};
     rhi::ShaderHandle vs{};
     rhi::ShaderHandle fs{};
     rhi::PipelineHandle pso{};
@@ -177,6 +188,7 @@ struct WaterPassState {
     std::vector<WaterFftState> extra_fft; ///< FFT textures of `extra[i]` (pipelines live in `fft`)
     u32 last_patch_count = 0;
     std::array<WaterReflectionVariant, 2> variants{}; ///< kWaterVariantPlanar, kWaterVariantRt
+    std::array<WaterMeniscusVariant, 3> meniscus{};   ///< by reflection variant, kWaterVariantNone = SSR
     std::function<PbrRayScene()> ray_scene;
     bool inject_variant_failure = false;
     bool warned_rt = false;

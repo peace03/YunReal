@@ -34,6 +34,7 @@ cbuffer WaterConstants {
     float4 ocean_params;      // x: FFT detiling 0-1, y: shallow depth (m); 0 = off (unchanged output), z: SSR reach (m, 0 = far / 4),
                               // w: whitecap threshold shift (whitecaps_from_wind; 0 = off)
     float4 ripple;            // xy: ripple grid corner (world XZ), z: 1 / extent, w: cell (m) (kFlagRipple)
+    float4 meniscus;          // x: strength (0 = off), y: width (m), z: metres per pixel per metre of depth
 };
 
 struct WaterPatch {
@@ -493,6 +494,42 @@ float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
 }
 #endif // WATER_PLANAR
 
+#ifdef WATER_MENISCUS
+// Contact line: how close a solid stands to the surface point P. Eight points of the water plane around
+// it (radius w) are looked up in the opaque depth: one lies inside a solid when something a little in
+// front of it hides it there. xy: direction to the solid, z: 0 (further than w) to 1 (touching).
+float3 contact_line(float3 P, float2 pixel, out float fade) {
+    float4 c0 = mul(view_proj, float4(P, 1.0f));
+    // Never thinner than about a pixel and a half; a widened line gets weaker instead.
+    float w = max(meniscus.y, 1.5f * meniscus.z * max(c0.w, 0.0f));
+    fade = meniscus.y / w;
+    if (fade < 0.12f || c0.w <= camera_pos_near.w || camera_pos_near.y <= P.y) {
+        return float3(0.0f, 0.0f, 0.0f);
+    }
+    float4 cx = mul(view_proj, float4(1.0f, 0.0f, 0.0f, 0.0f)) * w;
+    float4 cz = mul(view_proj, float4(0.0f, 0.0f, 1.0f, 0.0f)) * w;
+    float turn = ign(pixel, reflection.z);
+    float2 toward = float2(0.0f, 0.0f);
+    float hits = 0.0f;
+    for (int i = 0; i < 8; ++i) {
+        float a = (float(i) + turn) * (2.0f * PI / 8.0f);
+        float2 dir = float2(cos(a), sin(a));
+        float4 c = c0 + dir.x * cx + dir.y * cz;
+        float2 uv = clip_to_uv(c);
+        if (any(uv < 0.0f) || any(uv > 1.0f)) {
+            continue;
+        }
+        float d = g_depth_snapshot.SampleLevel(g_point_clamp, uv, 0.0f);
+        float over = YR_CLIP_VIEW_DEPTH(c, camera_pos_near.w, sun_dir_far.w) - linear_view_depth(d);
+        if (!is_far_depth(d) && over > 0.0f && over < 0.15f) {
+            toward += dir;
+            hits += 1.0f;
+        }
+    }
+    return float3(toward / max(length(toward), 1e-3f), saturate(hits / 4.0f));
+}
+#endif // WATER_MENISCUS
+
 [shader("fragment")]
 float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     float2 suv = input.position.xy * screen.xy;
@@ -616,6 +653,24 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     float edge_alpha = far_floor ? 1.0f : saturate(depth_v / max(scatter.w, 1e-4f));
     float3 straight = g_scene_color.SampleLevel(g_linear_clamp, suv, 0.0f).rgb;
     color = lerp(straight, color, max(edge_alpha, foam));
+#ifdef WATER_MENISCUS
+    {
+        float fade;
+        float3 contact = contact_line(P, input.position.xy, fade);
+        if (contact.z > 0.0f) {
+            // The surface climbs the solid: light under it is bent away (a dark line) and the slope
+            // mirrors another part of the sky (a bright one).
+            float m = contact.z * (1.0f - foam);
+            float3 Nm = normalize(float3(N.x - 1.3f * m * contact.x, N.y, N.z - 1.3f * m * contact.y));
+            float3 Hm = normalize(V + L);
+            float3 Fm = fresnel_schlick(saturate(dot(Nm, V)), float3(0.02f, 0.02f, 0.02f));
+            float NdotLm = saturate(dot(Nm, L));
+            float3 line = color * (1.0f - 0.45f * m) + (Fm - F) * m * sky_reflection(reflect(-V, Nm)) +
+                          min(distribution_ggx(Nm, Hm, 0.15f) * 0.01f, 3.0f) * m * sun * NdotLm;
+            color = lerp(color, max(line, 0.0f), saturate(meniscus.x * fade));
+        }
+    }
+#endif
     if ((water_flags() & kFlagBounded) != 0u) {
         // Soft lake/pool rim: fade into the unrefracted scene over the last edge-softness meters.
         color = lerp(straight, color, water_region_weight(input.base_xz, bounds, disc));

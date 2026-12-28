@@ -5,6 +5,8 @@
 scenes/pond.yun.scene.json    얕은 연못: 공이 떨어지고 안드로이드가 물을 헤치고 걷는다
 scenes/flooded.yun.scene.json 침수 기관실(phase_f2b sub_engine_room): 무릎 높이 물, 단단한 벽
 두 장면 모두 파문이 켜져 있다. 끈 장면은 capture.py가 ripple_strength 0으로 만든다.
+*_splash 장면은 여기에 물 튐과 물 경계선(메니스커스)을 켜고, 가까운 카메라와 돌·말뚝을 더한 것이다.
+끈 장면은 splash_strength와 meniscus_strength를 0으로 만들며 파문은 그대로 둔다.
 """
 import copy
 import json
@@ -62,6 +64,7 @@ def pose(position, rotation=(0, 0, 0), scale=(1, 1, 1)):
 
 
 RIPPLES = {"ripple_strength": 1.0, "ripple_decay_s": 2.5, "ripple_caustics": 1.0}
+SPLASH = {"splash_strength": 1.0, "meniscus_strength": 1.0}
 
 
 def pond():
@@ -95,6 +98,39 @@ def pond():
                                      "base_color": [0.62, 0.64, 0.68, 1], "roughness": 0.36, "metallic": 0.4}),
         ],
     }
+
+
+def splash_variant(scene, extra):
+    """The same scene with splashes and meniscus on, plus cameras and solids that show them."""
+    scene = copy.deepcopy(scene)
+    for e in scene["entities"]:
+        w = e["components"].get("WaterSurface")
+        if w:
+            w.update(SPLASH if w.get("ripple_strength", 0) > 0 else {"meniscus_strength": 1.0})
+    scene["entities"] += extra
+    return scene
+
+
+def camera(eid, position, rotation, fov):
+    return entity(eid, Transform=pose(position, rotation), Camera={"fov_deg": fov, "near_plane": 0.05, "far_plane": 400, "primary": False})
+
+
+def solid(eid, mesh, position, scale, material):
+    return entity(eid, Transform=pose(position, scale=scale), MeshRenderer={"mesh": f"procedural://{mesh}", "material": material})
+
+
+def pond_splash():
+    return splash_variant(pond(), [
+        camera("impact", (-0.5, 0.75, 4.0), (-10, 11, 0), 40),
+        camera("wade", (2.4, 0.8, 1.9), (-14, 0, 0), 40),
+        camera("line", (1.35, 0.75, 3.1), (-28, 0, 0), 34),
+        solid("stone", "sphere", (1.15, -0.02, 1.9), (0.5, 0.36, 0.42), "materials/stone.yun.mat.json"),
+        solid("post", "cube", (1.65, 0.0, 1.75), (0.13, 1.5, 0.13), "materials/stone.yun.mat.json"),
+    ])
+
+
+def flooded_splash():
+    return splash_variant(flooded(), [camera("impact", (2.4, 1.05, -12.3), (-14, 25, 0), 45)])
 
 
 def flooded():
@@ -144,7 +180,10 @@ def main():
     (SCENES / "materials/pale_floor.yun.mat.json").write_text(json.dumps(
         {"version": "1.0", "shader": "pbr_deferred", "scalars": {"metallic": 0.0, "roughness": 0.7},
          "vectors": {"base_color": [0.55, 0.55, 0.52, 1]}}, indent=1), encoding="utf-8")
-    for name, scene in (("pond", pond()), ("flooded", flooded())):
+    (SCENES / "materials/stone.yun.mat.json").write_text(json.dumps(
+        {"version": "1.0", "shader": "pbr_deferred", "scalars": {"metallic": 0.0, "roughness": 0.75},
+         "vectors": {"base_color": [0.42, 0.40, 0.36, 1]}}, indent=1), encoding="utf-8")
+    for name, scene in (("pond", pond()), ("flooded", flooded()), ("pond_splash", pond_splash()), ("flooded_splash", flooded_splash())):
         (SCENES / f"{name}.yun.scene.json").write_text(json.dumps(scene, indent=1), encoding="utf-8")
 
 

@@ -3795,8 +3795,9 @@ SOFTWARE.
 
 - 저장소: https://github.com/dxu/wobble-fx (커밋 `d5b1d662859a0cbd421bcb8e885ae4158655eb4d`)
 - 저작권: Copyright (c) 2026 dxu
-- 사용 범위: 상호작용 물(물체 파문·물결 자국·연동 빛무늬). `shaders/pbr/water_ripple.slang`과 `engine/render/pbr/src/water_ripple.cpp`가 업스트림 `realistic-water`의 `wave-grid.mjs`(9점 라플라시안 파동 격자와 접촉 힘), `wave-light.mjs`(바닥 빛), `waves.js`를 Slang·C++23으로 고쳐 옮긴 것입니다(수정한 파일).
-- 가져오지 않은 것: 에셋 전부, 물 튐 막·물방울(`sheets.mjs`, `spray.mjs`). 업스트림이 함께 쓰는 Hash without Sine(David Hoskins, MIT)은 이번에 옮긴 코드에 들어 있지 않습니다.
+- 사용 범위: 상호작용 물(물체 파문·물결 자국·연동 빛무늬·물 튐). `shaders/pbr/water_ripple.slang`과 `engine/render/pbr/src/water_ripple.cpp`가 업스트림 `realistic-water`의 `wave-grid.mjs`(9점 라플라시안 파동 격자와 접촉 힘), `wave-light.mjs`(바닥 빛), `waves.js`를 Slang·C++23으로 고쳐 옮긴 것입니다(수정한 파일).
+- 물 튐: `engine/render/pbr/src/water_splash.cpp`와 `shaders/pbr/water_splash.slang`이 업스트림 `sheets.mjs`(찢어지는 막)와 `spray.mjs`(물방울)를 C++23·Slang으로 고쳐 옮긴 것입니다(수정한 파일).
+- 가져오지 않은 것: 에셋 전부. 메니스커스는 업스트림(`pond.mjs`)이 공 하나의 위치로 계산하는 방식을 쓰지 않고, 깊이 버퍼로 새로 만들었습니다. 업스트림이 함께 쓰는 Hash without Sine(David Hoskins, MIT)은 이번에 옮긴 코드에 들어 있지 않습니다.
 - 바닥 빛의 2패스 계산법은 논문을 따릅니다: C. Yuksel, J. Keyser, "Fast Real-time Caustics from Height Fields", The Visual Computer 25 (2009). 논문의 코드는 쓰지 않았습니다.
 
 ```text

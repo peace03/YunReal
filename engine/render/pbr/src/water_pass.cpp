@@ -199,9 +199,14 @@ Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShad
 void PbrPipeline::Impl::destroy_water(rhi::IRhiDevice& device) {
     destroy_water_fft(device);
     destroy_water_ripple(device);
+    destroy_water_splash(device);
     destroy_water_variant(device, pbr_detail::kWaterVariantPlanar);
     destroy_water_variant(device, pbr_detail::kWaterVariantRt);
     auto& w = water;
+    for (auto& m : w.meniscus) {
+        if (m.pso.is_valid()) device.destroy_pipeline(m.pso);
+        if (m.fs.is_valid()) device.destroy_shader(m.fs);
+    }
     if (w.pso.is_valid()) device.destroy_pipeline(w.pso);
     for (rhi::ShaderHandle* s : {&w.vs, &w.fs}) {
         if (s->is_valid()) device.destroy_shader(*s);
@@ -297,6 +302,38 @@ void PbrPipeline::Impl::destroy_water_variant(rhi::IRhiDevice& device, u32 varia
     v.failed = failed;
 }
 
+rhi::PipelineHandle PbrPipeline::Impl::water_meniscus_pipeline(rhi::IRhiDevice& device, u32 variant) {
+    auto& m = water.meniscus[variant];
+    if (m.pso.is_valid() || m.failed) return m.pso;
+    const auto compile = [&]() -> Result<void> {
+        auto dir = pbr_detail::resolve_pbr_shader_dir();
+        if (!dir) return std::unexpected(dir.error());
+        auto compiler = asset::create_slang_compiler();
+        if (!compiler) return std::unexpected(compiler.error());
+        std::vector<std::string> defines{"WATER_MENISCUS"};
+        auto bindings = water_base_bindings();
+        if (variant != pbr_detail::kWaterVariantNone) {
+            defines.emplace_back(variant == pbr_detail::kWaterVariantPlanar ? "WATER_PLANAR" : "WATER_RT");
+            bindings.push_back({.set = 0, .binding = 15, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+        }
+        auto fs = pbr_detail::compile_pbr_shader(device, **compiler, *dir, "water_surface.slang", "fs_main",
+                                                 rhi::ShaderStage::Fragment, "pbr_water_meniscus_fs", desc.reversed_z,
+                                                 std::move(defines));
+        if (!fs) return std::unexpected(fs.error());
+        m.fs = *fs;
+        auto pso = device.create_graphics_pipeline(
+            water_pso_desc(water.vs, m.fs, std::move(bindings), desc.reversed_z, "pbr_water_meniscus_pso"));
+        if (!pso) return std::unexpected(pso.error());
+        m.pso = *pso;
+        return {};
+    };
+    if (auto r = compile(); !r) {
+        m.failed = true;
+        log_warn("Water meniscus pipeline compile failed, drawing without it: " + r.error().message);
+    }
+    return m.pso;
+}
+
 u32 PbrPipeline::Impl::select_water_variant(rhi::IRhiDevice& device, const PbrCameraData& camera,
                                             const PbrWaterData& w, PbrRayScene& scene) {
     u32 variant = pbr_detail::kWaterVariantNone;
@@ -363,7 +400,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                                        water.extra[i], water.extra_fft[i]);
             !r) return r;
     }
-    return {};
+    return render_water_splash(device, cmd_list, camera, lights, ibl, depth, hdr_lit, width, height);
 }
 
 Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
@@ -534,6 +571,9 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
                                               static_cast<f32>(static_cast<f64>(rp.corner[1]) * rp.cell),
                                               1.0f / (rp.cell * static_cast<f32>(rp.side)), rp.cell}
                          : std::array<f32, 4>{},
+        .meniscus = {std::min(finite_max(w.meniscus_strength, 0.0f, 0.0f), 4.0f),
+                     std::clamp(finite_max(w.meniscus_width_m, 0.001f, 0.008f), 0.001f, 0.1f),
+                     2.0f / (std::max(std::abs(camera.proj[5]), 1e-3f) * static_cast<f32>(height)), 0.0f},
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
         const auto& g = waves[i];
@@ -623,6 +663,12 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         }
     }
 
+    const u32 drawn = reflection_tex.is_valid() ? variant : pbr_detail::kWaterVariantNone;
+    rhi::PipelineHandle pso = drawn != pbr_detail::kWaterVariantNone ? water.variants[drawn].pso : water.pso;
+    if (c.meniscus[0] > 0.0f) {
+        if (const auto with_line = water_meniscus_pipeline(device, drawn); with_line.is_valid()) pso = with_line;
+    }
+
     cmd_list.begin_render_pass({
         .color_targets = {hdr_lit},
         .clear_colors = {{.should_clear = false}},
@@ -632,7 +678,7 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         .height = height,
         .debug_name = "pbr_water",
     });
-    cmd_list.set_pipeline(reflection_tex.is_valid() ? water.variants[variant].pso : water.pso);
+    cmd_list.set_pipeline(pso);
     cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
     cmd_list.set_storage_buffer(0, 1, inst->buffer, inst->offset_bytes, inst->size_bytes);
     cmd_list.set_texture(0, 2, water.depth_copy);

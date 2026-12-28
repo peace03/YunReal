@@ -700,6 +700,15 @@ struct PbrPipeline::Impl {
     void destroy_water_ripple(rhi::IRhiDevice& device);
     [[nodiscard]] Result<void> update_water_ripple(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                    const PbrCameraData& camera, const PbrLightData& lights);
+    /// Splashes (water_splash.cpp): steps the CPU simulation with the ripple frame's contacts, then draws
+    /// it over the water. Pipelines compile once a body asks for splashes.
+    [[nodiscard]] Result<void> compile_water_splash(rhi::IRhiDevice& device);
+    void destroy_water_splash(rhi::IRhiDevice& device);
+    void update_water_splash(rhi::IRhiDevice& device, const PbrWaterData* body, f32 dt);
+    [[nodiscard]] Result<void> render_water_splash(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                   const PbrCameraData& camera, const PbrLightData& lights,
+                                                   const IblResources& ibl, rhi::TextureHandle depth,
+                                                   rhi::TextureHandle hdr_lit, u32 width, u32 height);
     /// The body the ripple frame names (null = none).
     [[nodiscard]] const PbrWaterData* ripple_body() const noexcept;
     /// Any body drawable.
@@ -711,6 +720,8 @@ struct PbrPipeline::Impl {
                                            const PbrWaterData& w, PbrRayScene& scene);
     [[nodiscard]] Result<void> compile_water_variant(rhi::IRhiDevice& device, u32 variant);
     void destroy_water_variant(rhi::IRhiDevice& device, u32 variant);
+    /// Water pipeline with the contact line for a reflection variant; invalid when it does not compile.
+    [[nodiscard]] rhi::PipelineHandle water_meniscus_pipeline(rhi::IRhiDevice& device, u32 variant);
     /// Every water body over hdr_lit, in order: each snapshots depth/hdr_lit, then writes its surface
     /// into both targets.
     [[nodiscard]] Result<void> render_water(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,

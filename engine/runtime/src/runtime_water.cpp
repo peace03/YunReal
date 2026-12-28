@@ -70,6 +70,10 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
         .ripple_decay_s = s.ripple_decay_s,
         .ripple_caustics = s.ripple_caustics,
         .ripple_caustics_depth_m = s.ripple_caustics_depth_m,
+        .splash_strength = s.splash_strength,
+        .splash_droplets = s.splash_droplets,
+        .meniscus_strength = s.meniscus_strength,
+        .meniscus_width_m = s.meniscus_width_m,
     };
 }
 

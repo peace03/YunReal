@@ -368,6 +368,12 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
   - 접촉: 움직이는 `RigidBody`+`Collider`(static과 트리거 제외), `CharacterController` 캡슐, `SkinnedCharacter`의 다리(수면을 지나는 허벅지·종아리·발, 골반이 잠기면 몸통). 한 프레임에 최대 32개입니다.
   - 갱신: 시뮬레이션 시간 기준 고정 간격(60 Hz의 배수, 기본 120 Hz) Vulkan 컴퓨트입니다. 마지막 접촉 뒤 `7 × ripple_decay_s`가 지나면 멈추고 비용이 0이 됩니다. 켠 수체가 여럿이면 카메라에 가장 가까운 하나만 격자를 씁니다.
   - 가장자리: 수체의 단단한 변(`edge_softness_m` 0)은 파문을 반사하고, 부드러운 변은 흡수합니다. 지형과 기둥은 반사하지 않습니다. 정점이 실제로 솟게 하려면 `clipmap_cell_m`을 격자 칸의 약 4배 이하(기본 격자에서 0.125 m 이하)로 둡니다. 더 크면 법선으로만 보입니다.
+- 물 튐 (`splash_*`, 기본 꺼짐): 파문과 같은 접촉으로 막과 물방울을 만듭니다. `ripple_strength`가 0이어도 동작하며, 켠 수체가 여럿이면 카메라에 가장 가까운 하나만 씁니다. 기록·한계: `docs/experiments/interactive_water/LOG_SPLASH.md`, `IMPOSSIBLE.md`.
+  - `splash_strength`(기본 0 = 끔, 이전과 비트 동일, 1 = 자연스러운 세기), `splash_droplets`(1, 물방울 수 배율, 0 = 막만).
+  - 물체가 빠지면 막이 솟아 찢어지고, 물속에서 1.28 m/s보다 빠르게 움직이면 양옆으로 작은 막이 생깁니다. 크기는 입수 속도와 물체 굵기를 따릅니다.
+  - CPU에서 결정적으로 계산하고(막 6개, 물방울 2,048개까지) 물 패스 뒤에 그립니다. 공중에 물이 없으면 비용이 없습니다.
+- 물 경계선 (`meniscus_*`, 기본 꺼짐): 물에 잠긴 물체와 수면이 만나는 선에서 수면이 살짝 올라가 생기는 어두운 선과 밝은 선입니다. 모든 수체에서 각각 켤 수 있습니다.
+  - `meniscus_strength`(기본 0 = 끔, 이전과 비트 동일, 1 = 자연스러운 세기), `meniscus_width_m`(0.008). 선이 1.5픽셀보다 가늘어지는 거리에서는 폭을 유지하고 세기를 줄이다가 사라집니다.
 - 알려진 한계: 물은 속도 버퍼를 쓰지 않아 TAA가 바닥 속도로 재투영합니다. 카메라가 수면 아래일 때의 수중 표현은 범위 밖입니다. RT-GI `rt_composite`는 물 픽셀을 아직 제외하지 않습니다.
 
 ## 6. World Partition HLOD 오프라인 베이크 (`yunreal_cli hlod bake`, ECR-G09)

@@ -1,6 +1,6 @@
 # 상호작용 물 1순위 — 물체 파문, 물결 자국, 연동 빛무늬
 
-측정 환경: RTX 3070 Laptop 8 GB, Windows 11, 헤드리스, 2026-12-29, 기준 커밋 `66c4133`. 남은 한계는 [IMPOSSIBLE.md](IMPOSSIBLE.md)에 있습니다.
+측정 환경: RTX 3070 Laptop 8 GB, Windows 11, 헤드리스, 2026-12-29, 기준 커밋 `66c4133`. 남은 한계는 [IMPOSSIBLE.md](IMPOSSIBLE.md)에, 2순위(물 튐·물 경계선)는 [LOG_SPLASH.md](LOG_SPLASH.md)에 있습니다.
 
 ## 결론
 

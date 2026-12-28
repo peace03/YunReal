@@ -1,0 +1,426 @@
+{
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666666666666666,
+  "seed": 7,
+  "gravity": [
+   0,
+   -9.81,
+   0
+  ]
+ },
+ "entities": [
+  {
+   "id": "cam",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6,
+      2.1,
+      6.2
+     ],
+     "rotation_euler_deg": [
+      -20,
+      4,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 55,
+     "near_plane": 0.05,
+     "far_plane": 400,
+     "primary": true
+    }
+   }
+  },
+  {
+   "id": "top",
+   "components": {
+    "Transform": {
+     "position": [
+      0.2,
+      5.5,
+      2.4
+     ],
+     "rotation_euler_deg": [
+      -68,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 55,
+     "near_plane": 0.05,
+     "far_plane": 400,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      -52,
+      150,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1,
+      0.95,
+      0.86
+     ],
+     "intensity_lux": 60000,
+     "cast_shadows": true,
+     "shadow_max_distance": 40
+    }
+   }
+  },
+  {
+   "id": "sky",
+   "components": {
+    "SkyAtmosphere": {
+     "dynamic_sky": true,
+     "sun_intensity": 20
+    },
+    "PostProcessVolume": {
+     "taa_enabled": true,
+     "bloom_intensity": 0.05,
+     "auto_exposure_enabled": false,
+     "exposure_ev": 0.0,
+     "tonemap_look": 1
+    }
+   }
+  },
+  {
+   "id": "ground",
+   "components": {
+    "Transform": {
+     "position": [
+      -16.0,
+      0,
+      -16.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Terrain": {
+     "heightmap": "terrain/pond.r16",
+     "heightmap_width": 129,
+     "heightmap_height": 129,
+     "sample_spacing_m": 0.25,
+     "height_scale": 4.0,
+     "height_offset": -2.0,
+     "clipmap_cell_m": 0.125,
+     "splatmaps": [
+      "terrain/splat.png"
+     ],
+     "layers": [
+      {
+       "albedo": "terrain/pebbles.png",
+       "tiling_m": 1.6
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "pond",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "WaterSurface": {
+     "sea_level_y": 0.0,
+     "wave_height_m": 0.012,
+     "wave_length_m": 2.2,
+     "wind_speed_mps": 1.0,
+     "choppiness": 0.1,
+     "absorption_rgb": [
+      0.4,
+      0.11,
+      0.09
+     ],
+     "scatter_color": [
+      0.02,
+      0.07,
+      0.06
+     ],
+     "scatter_strength": 0.35,
+     "edge_fade_m": 0.05,
+     "shore_foam_intensity": 0.0,
+     "crest_foam_intensity": 0.0,
+     "clipmap_levels": 9,
+     "clipmap_cell_m": 0.0625,
+     "caustics_intensity": 0.5,
+     "caustics_scale_m": 1.2,
+     "wet_runup_m": 0.02,
+     "wet_band_m": 0.08,
+     "ripple_caustics_depth_m": 0.7,
+     "ripple_strength": 1.0,
+     "ripple_decay_s": 2.5,
+     "ripple_caustics": 1.0,
+     "splash_strength": 1.0,
+     "meniscus_strength": 1.0
+    }
+   }
+  },
+  {
+   "id": "ball",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.9,
+      2.2,
+      1.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.36,
+      0.36,
+      0.36
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://sphere",
+     "material": "materials/ball.yun.mat.json"
+    },
+    "Collider": {
+     "shape": "sphere",
+     "radius": 0.18
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 6.0
+    }
+   }
+  },
+  {
+   "id": "android",
+   "components": {
+    "Transform": {
+     "position": [
+      4.6,
+      0,
+      -0.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../../../../samples/skyline42/characters/skyline_android.character.json",
+     "path": [
+      [
+       -4.6,
+       0,
+       0.0
+      ]
+     ],
+     "loop": false,
+     "speed_mps": 1.2,
+     "lod": "full",
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1
+     ],
+     "roughness": 0.36,
+     "metallic": 0.4
+    }
+   }
+  },
+  {
+   "id": "impact",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.5,
+      0.75,
+      4.0
+     ],
+     "rotation_euler_deg": [
+      -10,
+      11,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 40,
+     "near_plane": 0.05,
+     "far_plane": 400,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "wade",
+   "components": {
+    "Transform": {
+     "position": [
+      2.4,
+      0.8,
+      1.9
+     ],
+     "rotation_euler_deg": [
+      -14,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 40,
+     "near_plane": 0.05,
+     "far_plane": 400,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "line",
+   "components": {
+    "Transform": {
+     "position": [
+      1.35,
+      0.75,
+      3.1
+     ],
+     "rotation_euler_deg": [
+      -28,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 34,
+     "near_plane": 0.05,
+     "far_plane": 400,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "stone",
+   "components": {
+    "Transform": {
+     "position": [
+      1.15,
+      -0.02,
+      1.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.5,
+      0.36,
+      0.42
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://sphere",
+     "material": "materials/stone.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "post",
+   "components": {
+    "Transform": {
+     "position": [
+      1.65,
+      0.0,
+      1.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.13,
+      1.5,
+      0.13
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json"
+    }
+   }
+  }
+ ]
+}

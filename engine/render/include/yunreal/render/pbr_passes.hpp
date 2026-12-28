@@ -648,6 +648,12 @@ struct PbrWaterData {
     f32 ripple_decay_s = 2.5f;    ///< a free ripple shrinks to 1/e in this time
     f32 ripple_caustics = 1.0f;   ///< strength of the sunlight the ripples focus on the bed (0 = off)
     f32 ripple_caustics_depth_m = 1.0f; ///< depth the bed light is sharpest at
+    /// Splashes (film and droplets) from set_water_ripples contacts, with or without ripples; 0 = off.
+    f32 splash_strength = 0.0f;
+    f32 splash_droplets = 1.0f; ///< droplet count multiplier
+    /// Curved contact line against anything standing in the water; 0 = off (bit-identical).
+    f32 meniscus_strength = 0.0f;
+    f32 meniscus_width_m = 0.008f;
 };
 
 /// A body crossing the surface this frame: world centre at its start and end, waterline radius (m) and,
@@ -657,12 +663,18 @@ struct WaterRippleContact {
     std::array<f32, 3> to{};
     f32 radius = 0.1f;
     f32 impact_mps = 0.0f;
+    u64 body = 0; ///< circles of one body share it (one splash)
 };
 
 struct PbrWaterRippleFrame {
     f32 dt = 0.0f; ///< simulated seconds since the last frame (0 = paused, the ripples hold still)
     u32 body = 0;  ///< index into set_waters
     std::vector<WaterRippleContact> contacts{};
+};
+
+struct PbrWaterSplashInfo {
+    u32 films = 0;
+    u32 droplets = 0;
 };
 
 struct PbrWaterRippleInfo {
@@ -1021,6 +1033,8 @@ public:
     /// render_deferred_lighting / render_transparent after it (see PbrWaterData::ripple_strength).
     void set_water_ripples(PbrWaterRippleFrame frame);
     [[nodiscard]] PbrWaterRippleInfo water_ripple_info() const noexcept;
+    /// What is in the air (PbrWaterData::splash_strength).
+    [[nodiscard]] PbrWaterSplashInfo water_splash_info() const noexcept;
     /// Clipmap patches drawn by the last water pass, summed over bodies (after culling; 0 without water).
     [[nodiscard]] u32 last_water_patch_count() const noexcept;
     /// Graphics PSO of the water surface (identical for every wave mode).

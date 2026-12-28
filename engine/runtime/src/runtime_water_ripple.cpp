@@ -1,5 +1,6 @@
-// Interactive water ripples: finds what moves through the surface this frame (rigid bodies, character
-// capsules, the legs of skinned characters) and hands it to the PBR ripple grid (water_ripple.cpp).
+// Interactive water ripples and splashes: finds what moves through the surface this frame (rigid bodies, character
+// capsules, the legs of skinned characters) and hands it to the PBR ripple grid and splashes
+// (water_ripple.cpp, water_splash.cpp).
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "runtime_character_state.hpp"
 #endif
@@ -56,19 +57,21 @@ struct Cut {
 
 /// Adds the contact of a point of a body that moved `from` -> `to` and is cut by the surface, or just
 /// went through it (`entered`: above it a frame ago).
-void add_contact(std::vector<render::WaterRippleContact>& out, const Vec3& from, const Vec3& to, f32 radius, bool entered, f32 dt) {
+void add_contact(std::vector<render::WaterRippleContact>& out, const Vec3& from, const Vec3& to, f32 radius, bool entered, f32 dt,
+                 u64 body) {
     const Vec3 v = (to - from) / dt;
     const f32 speed = glm::length(v);
     if (!std::isfinite(speed) || speed > kTeleportMps || (speed < kStillMps && !entered)) return;
     out.push_back({.from = {from.x, from.y, from.z},
                    .to = {to.x, to.y, to.z},
                    .radius = radius,
-                   .impact_mps = entered ? std::max(-v.y, 0.0f) : 0.0f});
+                   .impact_mps = entered ? std::max(-v.y, 0.0f) : 0.0f,
+                   .body = body});
 }
 
 /// One tracked upright or oriented solid. `model`: rigid world matrix (it carries last frame's points).
 void track_solid(Tracker::Solid& t, const Mat4& model, const Mat3& axes, const Vec3& center, f32 level, f32 dt,
-                 std::vector<render::WaterRippleContact>& out) {
+                 u64 body, std::vector<render::WaterRippleContact>& out) {
     const f32 half_y = std::abs(axes[0].y) + std::abs(axes[1].y) + std::abs(axes[2].y);
     const bool above = center.y - half_y > level;
     const bool crossing = !above && center.y + half_y > level;
@@ -78,7 +81,7 @@ void track_solid(Tracker::Solid& t, const Mat4& model, const Mat3& axes, const V
         const Mat4 back = t.model * glm::inverse(model);
         for (u32 i = 0; i < cut.count; ++i) {
             const Vec3 q = cut.first + cut.step * static_cast<f32>(i);
-            add_contact(out, Vec3(back * Vec4(q, 1.0f)), q, cut.radius, entered, dt);
+            add_contact(out, Vec3(back * Vec4(q, 1.0f)), q, cut.radius, entered, dt, body);
         }
     }
     t.model = model;
@@ -98,7 +101,7 @@ void track_solid(Tracker::Solid& t, const Mat4& model, const Mat3& axes, const V
 } // namespace
 
 void EngineRuntime::Impl::update_water_ripples(const std::vector<render::PbrWaterData>& bodies, const Vec3& camera) {
-    // One grid: the closest water body that wants ripples.
+    // One grid: the closest water body that wants ripples or splashes.
     const auto distance = [&](const render::PbrWaterData& w) {
         f32 dx = 0.0f, dz = 0.0f;
         if (w.bounds_xz[2] > w.bounds_xz[0] && w.bounds_xz[3] > w.bounds_xz[1]) {
@@ -114,7 +117,7 @@ void EngineRuntime::Impl::update_water_ripples(const std::vector<render::PbrWate
     usize best = bodies.size();
     f32 best_distance = 0.0f;
     for (usize i = 0; i < bodies.size(); ++i) {
-        if (!(bodies[i].ripple_strength > 0.0f)) continue;
+        if (!(bodies[i].ripple_strength > 0.0f || bodies[i].splash_strength > 0.0f)) continue;
         const f32 d = distance(bodies[i]);
         if (best == bodies.size() || d < best_distance) {
             best = i;
@@ -166,7 +169,7 @@ void EngineRuntime::Impl::collect_water_contacts(f32 level, f32 dt, std::vector<
             axes[0] = Vec3(cut, 0.0f, 0.0f);
             axes[1] = Vec3(0.0f, c.radius, 0.0f);
             axes[2] = Vec3(0.0f, 0.0f, cut);
-            track_solid(solid(e.id()), rigid, axes, center, level, dt, out);
+            track_solid(solid(e.id()), rigid, axes, center, level, dt, e.id(), out);
             return;
         }
         if (c.shape == "capsule") {
@@ -183,7 +186,7 @@ void EngineRuntime::Impl::collect_water_contacts(f32 level, f32 dt, std::vector<
             frame = m;
         }
         const Mat3 axes(Vec3(frame[0]) * half.x, Vec3(frame[1]) * half.y, Vec3(frame[2]) * half.z);
-        track_solid(solid(e.id()), rigid, axes, Vec3(frame * Vec4(local, 1.0f)), level, dt, out);
+        track_solid(solid(e.id()), rigid, axes, Vec3(frame * Vec4(local, 1.0f)), level, dt, e.id(), out);
     });
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::CharacterController& c) {
         if (!c.enabled || e.has<ecs::SkinnedCharacter>()) return;
@@ -192,7 +195,7 @@ void EngineRuntime::Impl::collect_water_contacts(f32 level, f32 dt, std::vector<
         // Two legs displace less water than the capsule around the whole body.
         const f32 r = 0.6f * c.radius;
         const Mat3 axes(Vec3(r, 0.0f, 0.0f), Vec3(0.0f, 0.5f * c.height, 0.0f), Vec3(0.0f, 0.0f, r));
-        track_solid(solid(e.id()), m, axes, Vec3(m[3]), level, dt, out);
+        track_solid(solid(e.id()), m, axes, Vec3(m[3]), level, dt, e.id(), out);
     });
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (characters && !characters->failed) {
@@ -216,7 +219,7 @@ void EngineRuntime::Impl::collect_water_contacts(f32 level, f32 dt, std::vector<
                 Mat4 m(1.0f);
                 m[3] = Vec4(pelvis.x, pelvis.y + 0.35f * size, pelvis.z, 1.0f);
                 const Mat3 axes(Vec3(0.17f * size, 0.0f, 0.0f), Vec3(0.0f, 0.4f * size, 0.0f), Vec3(0.0f, 0.0f, 0.17f * size));
-                track_solid(solid(id), m, axes, Vec3(m[3]), level, dt, out);
+                track_solid(solid(id), m, axes, Vec3(m[3]), level, dt, id, out);
                 continue;
             }
             auto& legs = t.legs[id];
@@ -241,7 +244,7 @@ void EngineRuntime::Impl::collect_water_contacts(f32 level, f32 dt, std::vector<
                     // Sideways: the cut itself; up and down: the foot under it.
                     const Vec3 to(hit->x, foot.y, hit->z);
                     const Vec3 from = leg.wet ? Vec3(leg.cut.x, leg.foot.y, leg.cut.z) : to - (foot - leg.foot);
-                    add_contact(out, from, to, radius, !leg.wet, dt);
+                    add_contact(out, from, to, radius, !leg.wet, dt, id ^ (static_cast<u64>(i + 1u) << 56u)); // each leg on its own
                 }
                 leg = {.foot = foot, .cut = hit.value_or(foot), .wet = hit.has_value(), .frame = t.frame};
             }
