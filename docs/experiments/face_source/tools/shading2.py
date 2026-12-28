@@ -32,25 +32,25 @@ def skin(O):
     base = g.mix(m("MULTIPLY", lid, 0.40), base, (0.53, 0.275, 0.215)); base = g.mix(m("MULTIPLY", under, 0.20), base, (0.50, 0.275, 0.245))
     v = g.n("ShaderNodeTexVoronoi", {"feature": "F1"}, Vector=co, Scale=240.0); s = g.n("ShaderNodeSeparateColor"); g.set(s.inputs[0], v.outputs["Color"])
     spot = m("MULTIPLY", g.rng(v.outputs["Distance"], 0.20, 0.05), g.rng(s.outputs[1], 0.80, 0.97)); base = g.mix(m("MULTIPLY", spot, 0.36), base, (0.38, 0.185, 0.115))
-    base = g.mix(m("MULTIPLY", m("MULTIPLY", m("MAXIMUM", p1, m("MULTIPLY", p2, 0.6)), pores), 0.34), base, (0.45, 0.225, 0.155))
+    base = g.mix(m("MULTIPLY", m("MULTIPLY", m("MAXIMUM", p1, m("MULTIPLY", p2, 0.6)), pores), O.get("pore_col", 0.34)), base, (0.45, 0.225, 0.155))
     base = g.mix(m("MULTIPLY", m("SUBTRACT", 1.0, f1), 0.10), base, (0.50, 0.26, 0.19))
     lipc = g.mix(g.rng(n8, 0.35, 0.65), O.get("lip_a", (0.500, 0.175, 0.160)), O.get("lip_b", (0.590, 0.250, 0.220))); lipc = g.mix(m("MULTIPLY", g.rng(n3, 0.45, 0.7), 0.35), lipc, (0.44, 0.135, 0.13))
     edge = g.rng(m("ADD", lip, m("MULTIPLY_ADD", n3, 0.30, -0.15)), 0.05, 0.98); base = g.mix(m("MULTIPLY", edge, 0.84), base, lipc)
     base = g.mix(m("MULTIPLY", wet, 0.65), base, (0.60, 0.285, 0.245))
     ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.006).outputs["AO"]; cave = g.rng(ao, 0.22, 0.04)
     dark = m("MAXIMUM", m("MAXIMUM", inner, cave), m("MULTIPLY", slit, 0.75)); base = g.mix(dark, base, (0.105, 0.026, 0.022))
-    base = g.mix(m("MULTIPLY", g.attr("liner"), O.get("liner", 0.55)), base, (0.10, 0.045, 0.035)); base = g.mix(m("MULTIPLY", g.attr("scalp"), O.get("scalp", 0.40)), base, (0.25, 0.170, 0.135))
+    base = g.mix(m("MULTIPLY", g.attr("liner"), O.get("liner", 0.55)), base, (0.10, 0.045, 0.035)); base = g.mix(m("MULTIPLY", g.attr("scalp"), O.get("scalp", 0.40)), base, O.get("scalp_col", (0.25, 0.170, 0.135)))
     g.set(b.inputs["Base Color"], base)
     # ---- shine: oily centre over dry sides, broken up by the relief
     ro = m("MULTIPLY_ADD", shine, -0.13, O.get("rough", 0.50)); ro = m("ADD", ro, m("MULTIPLY_ADD", n3, 0.36, -0.18)); ro = m("ADD", ro, m("MULTIPLY_ADD", n1, 0.22, -0.11)); ro = m("MULTIPLY_ADD", m("MULTIPLY", p1, pores), 0.12, ro)
     ro = m("MULTIPLY_ADD", edge, -0.10, ro); ro = m("MULTIPLY_ADD", wet, -0.25, ro); g.set(b.inputs["Roughness"], m("MAXIMUM", ro, 0.16)); g.set(b.inputs["IOR"], 1.42)
-    g.set(b.inputs["Specular IOR Level"], m("MULTIPLY", 0.5, m("SUBTRACT", 1.0, dark)))  # dark openings must not mirror the blue surroundings
+    g.set(b.inputs["Specular IOR Level"], m("MULTIPLY", m("MULTIPLY", 0.5, m("SUBTRACT", 1.0, dark)), m("MULTIPLY_ADD", g.attr("scalp"), -O.get("scalp_matte", 0.0), 1.0)))  # dark openings must not mirror the blue surroundings
     g.set(b.inputs["Coat Weight"], m("MULTIPLY", m("MULTIPLY", shine, m("SUBTRACT", 1.0, dark)), O.get("coat", 0.22))); b.inputs["Coat Roughness"].default_value = 0.27; b.inputs["Coat IOR"].default_value = 1.4
     b.subsurface_method = "RANDOM_WALK_SKIN"; b.inputs["Subsurface Weight"].default_value = 1.0; b.inputs["Subsurface Radius"].default_value = O.get("radius", (1.0, 0.40, 0.24)); b.inputs["Subsurface Anisotropy"].default_value = 0.7
     thin = m("MULTIPLY", m("MULTIPLY_ADD", lid, -0.6, 1.0), m("MULTIPLY_ADD", dark, -0.9, 1.0)); g.set(b.inputs["Subsurface Scale"], m("MULTIPLY", thin, O.get("sss", 0.0012)))
     # ---- relief in mm
-    h = m("MULTIPLY", m("MULTIPLY", p1, pores), -O.get("pore_mm", 0.13)); h = m("MULTIPLY_ADD", m("MULTIPLY", p2, pores), -0.07, h)
-    h = m("MULTIPLY_ADD", f1, 0.034, h); h = m("MULTIPLY_ADD", f2, 0.018, h); h = m("MULTIPLY_ADD", n3, O.get("mid_mm", 0.16), h); h = m("MULTIPLY_ADD", n8, 0.22, h); h = m("MULTIPLY_ADD", n1, 0.035, h)
+    h = m("MULTIPLY", m("MULTIPLY", p1, pores), -O.get("pore_mm", 0.13)); h = m("MULTIPLY_ADD", m("MULTIPLY", p2, pores), -O.get("pore2_mm", 0.07), h)
+    h = m("MULTIPLY_ADD", f1, O.get("cell_mm", 0.034), h); h = m("MULTIPLY_ADD", f2, O.get("cell2_mm", 0.018), h); h = m("MULTIPLY_ADD", n3, O.get("mid_mm", 0.16), h); h = m("MULTIPLY_ADD", n8, 0.22, h); h = m("MULTIPLY_ADD", n1, 0.035, h)
     mp = g.n("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (0.16, 0.16, 1.0); g.set(mp.inputs["Vector"], co); cross = g.rng(g.noise(mp.outputs[0], 900, 3, 0.55), 0.40, 0.56); h = m("MULTIPLY_ADD", m("MULTIPLY", cross, lines), 0.055, h)
     h = m("MULTIPLY", h, m("SUBTRACT", 1.0, edge)); ml = g.n("ShaderNodeMapping"); ml.inputs["Scale"].default_value = (1.0, 0.22, 0.14); g.set(ml.inputs["Vector"], co0)
     crease = g.rng(g.noise(ml.outputs[0], 800, 3, 0.6), 0.36, 0.52); h = m("MULTIPLY_ADD", m("MULTIPLY", crease, edge), 0.10, h); h = m("MULTIPLY_ADD", m("MULTIPLY", n3, edge), 0.12, h)
@@ -95,7 +95,7 @@ def build(name, z, O, mesh, mat, S):
     else: objs.append(strands("lash", z["hair"][:n], z["hair_r"][:n], hair_mat("lash", (0.0018, 0.0012, 0.001)), S))
     objs.append(strands("brow", z["hair"][n:], z["hair_r"][n:], hair_mat("brow", (0.030, 0.019, 0.013), 0.4), S))
     if O.get("fuzz", 1): objs.append(strands("fuzz", z["fuzz"], z["fuzz_r"], hair_mat("fuzz", (0.40, 0.27, 0.19), 0.5), S))
-    if "groom" in z.files: objs.append(strands("groom", z["groom"], z["groom_r"], hair_mat("groom", O.get("hair_color", (0.0125, 0.0070, 0.0048)), O.get("hair_rough", 0.27), O.get("hair_ior", 1.55)), S))
+    if "groom" in z.files: objs.append(strands("groom", z["groom"], z["groom_r"], hair_mat("groom", O.get("hair_color", (0.0125, 0.0070, 0.0048)), O.get("hair_rough", 0.27), O.get("hair_ior", 1.55), O.get("root_ior")), S, z["groom_dull"] if "groom_dull" in z.files else None))
     if O.get("glint"):  # the light mirrored in the eye is not cut up by lashes and hair
         for o in objs:
             if o.type == "CURVES": o.visible_glossy = False

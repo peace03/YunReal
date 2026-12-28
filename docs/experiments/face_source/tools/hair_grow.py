@@ -19,12 +19,15 @@ t = time.time(); r = model.solve_groom_mesh(model.MeshData(up(s["v"][np.unique(F
 print("solve %.1f s," % (time.time() - t), r.curve_count, "curves", {k: r.stats[k] for k in ("guide_curve_count", "macro_lock_count", "active_triangle_count", "crown_bridge_curve_count")})
 o = r.curves["offsets"]; p = back(r.points["positions_xyz"]); rad = r.points["radius"]; n = np.diff(o); use = np.where((r.curves["groom_guide"] == 0) & (n > 3))[0]; M = P["points"]
 cut = np.clip(rng.exponential(0.055, len(n)), 0, 0.30); own = np.repeat(np.arange(len(n)), n); step = np.r_[0, np.linalg.norm(np.diff(p, axis=0), axis=1)]; step[o[:-1]] = 0; arc = np.cumsum(step); arc -= np.repeat(arc[o[:-1]], n); L = np.zeros(len(n)); np.maximum.at(L, own, arc)
-use = use[L[use] > 0.012]; key = own * 2.0 + arc / np.maximum(L[own], 1e-9); u = np.linspace(0, 1, M); tip = p[o[1:] - 1]; face = (tip[:, 2] > -0.045) & (tip[:, 1] > -0.075); cut = np.where(face, cut + rng.uniform(0, 0.30, len(n)), cut); at = (use[:, None] * 2.0 + u * (1 - cut[use])[:, None]).ravel()  # uneven ends: the volume ends blunt
+use = use[L[use] > 0.012]; key = own * 2.0 + arc / np.maximum(L[own], 1e-9); u = np.linspace(0, 1, M); tip = p[o[1:] - 1]; face = (tip[:, 2] > -0.045) & (tip[:, 1] > P.get("fringe_y", -0.075)) & (np.abs(tip[:, 0]) < P.get("fringe_x", 1.0)); cut = np.where(face, cut + rng.uniform(0, 0.30, len(n)), cut); at = (use[:, None] * 2.0 + u * (1 - cut[use])[:, None]).ravel()  # uneven ends: the volume ends blunt
 g = np.stack([np.interp(at, key, p[:, k]) for k in range(3)], 1).reshape(-1, M, 3); gr = np.interp(at, key, rad).reshape(-1, M)
 print("length mm", np.round(np.percentile(L[use], [5, 50, 95]) * 1000), "radius um", np.round(np.percentile(gr[:, 0], [5, 50, 95]) * 1e6))
+if "part_x" in P:  # hairs that run along the parting instead of leaving it lie on top there and mirror the light behind as a grey patch
+    on = (np.abs(g[:, :, 0] - P["part_x"]) < 0.014) & (g[:, :, 1] > 0.075); stay = on[:, int(M * 0.35):].any(1) | (g[:, -1, 1] > 0.055); stay &= rng.uniform(size=len(g)) > P.get("part_keep", 0.4); print("dropped along the parting", int(stay.sum())); g, gr, use = g[~stay], gr[~stay], use[~stay]
 # finish: a share of loose hairs, nothing inside the skin, and the short hairs of the hairline (own, AnyHair has none)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
-fly = r.curves["flyaway_key"][use] < P["fly"]; nz = np.cumsum(rng.normal(0, 1, (len(g), M, 3)), 1) / np.sqrt(M); g += nz * u[None, :, None] * np.where(fly, 0.0065, 0.0009)[:, None, None]
+fly = r.curves["flyaway_key"][use] < P["fly"]; spread = rng.normal(0, 1, (len(g), 1, 3)) * P.get("spread_mm", 0) * 1e-3 * [1, 0.35, 1]; g += spread * sm(0.45, 1.0, u)[None, :, None] ** 1.5  # breaks the pointed ends of the locks
+nz = np.cumsum(rng.normal(0, 1, (len(g), M, 3)), 1) / np.sqrt(M); g += nz * u[None, :, None] * np.where(fly, 0.0065, 0.0009)[:, None, None]
 t3 = np.concatenate([f[:, :3], f[f[:, 3] >= 0][:, [0, 2, 3]]]); fn = np.cross(v[t3[:, 1]] - v[t3[:, 0]], v[t3[:, 2]] - v[t3[:, 0]]); vn = np.zeros_like(v)
 for k in range(3): np.add.at(vn, t3[:, k], fn)
 vn = unit(vn); tree = cKDTree(v)
@@ -43,5 +46,5 @@ flow = unit(np.stack([np.sign(v[i, 0] - 0.01) * 0.8, 0.40 - 1.2 * sm(0.03, 0.055
 b = v[i][:, None] + rng.normal(0, 0.001, (m, 1, 3)) + (flow[:, None] * w + q[:, None] * (0.38 * w - 0.30 * w * w) + np.array([0, -0.30, 0]) * w * w) * ln
 gr = P.get("radius_um", 36) * 1e-6 * rng.uniform(0.75, 1.15, (len(g), 1)) * (1 - 0.7 * sm(0.65, 1.0, u))[None]; br = np.full((m, 1), 1.9e-5) * (1 - 0.8 * u)[None]
 g = np.concatenate([g, b]); gr = np.concatenate([gr, br]); z["a_scalp"] = (sm(-0.001, 0.010, v[:, 1] - hv) * ~((np.abs(v[:, 0]) > 0.071) & (v[:, 1] < 0.03) & (v[:, 2] > -0.085)) * (v[:, 1] > -0.08)).astype("f4")
-z["groom"], z["groom_r"] = g.astype("f4"), gr.astype("f4"); z["volume_v"], z["volume_f"] = s["v"], s["f"]
+z["groom"], z["groom_r"] = g.astype("f4"), gr.astype("f4"); z["groom_dull"] = (np.exp(-(np.abs(g[..., 0] - P.get("part_x", 0)) / 0.036) ** 2) * sm(0.050, 0.080, g[..., 1])).astype("f4"); z["volume_v"], z["volume_f"] = s["v"], s["f"]
 np.savez(WORK + "/" + OUT + ".npz", **z); print(OUT, len(g), "strands")

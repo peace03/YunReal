@@ -99,16 +99,17 @@ def film(name="film", rough=0.015):
     g.set(m.inputs[0], f); g.set(m.inputs[1], t.outputs[0]); g.set(m.inputs[2], r.outputs[0]); g.t.links.new(m.outputs[0], g.out.inputs[0]); return g.m
 
 
-def hair_mat(name, color, rough=0.32, ior=1.55):
+def hair_mat(name, color, rough=0.32, ior=1.55, root_ior=None):
     g = G(name); h = g.n("ShaderNodeBsdfHairPrincipled", {"model": "CHIANG", "parametrization": "COLOR"}); h.inputs["Color"].default_value = (*color, 1)
-    h.inputs["Roughness"].default_value = rough; h.inputs["IOR"].default_value = ior; h.inputs["Radial Roughness"].default_value = 0.45; [setattr(i, "default_value", 0.15) for i in h.inputs if i.name in ("Random Color", "Random Roughness")]; g.t.links.new(h.outputs[0], g.out.inputs[0]); return g.m
+    h.inputs["Roughness"].default_value = rough; h.inputs["IOR"].default_value = ior; root_ior and g.set(h.inputs["IOR"], g.math("MULTIPLY_ADD", g.attr("dull"), root_ior - ior, ior)); h.inputs["Radial Roughness"].default_value = 0.45; [setattr(i, "default_value", 0.15) for i in h.inputs if i.name in ("Random Color", "Random Roughness")]; g.t.links.new(h.outputs[0], g.out.inputs[0]); return g.m
 
 
-def strands(name, p, r, material, S):
+def strands(name, p, r, material, S, dull=None):
     c = bpy.data.hair_curves.new(name); n, k, _ = p.shape; c.add_curves([k] * n)
     q = np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1).reshape(-1, 3).astype("f4")
     c.attributes["position"].data.foreach_set("vector", q.ravel())
     a = c.attributes.get("radius") or c.attributes.new("radius", "FLOAT", "POINT"); a.data.foreach_set("value", r.astype("f4").ravel())
+    if dull is not None: c.attributes.new("dull", "FLOAT", "POINT").data.foreach_set("value", dull.astype("f4").ravel())
     c.materials.append(material); o = bpy.data.objects.new(name, c); S.collection.objects.link(o); return o
 
 

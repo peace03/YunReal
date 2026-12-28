@@ -16,11 +16,12 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
 S.render.engine = "CYCLES"
 prefs = bpy.context.preferences.addons["cycles"].preferences
-prefs.compute_device_type = "OPTIX"; prefs.get_devices()
+if not O.get("cpu"): prefs.compute_device_type = "OPTIX"; prefs.get_devices()
 for d in prefs.devices: d.use = d.type == "OPTIX"
-S.cycles.device = "GPU"; S.cycles.samples = O["samples"]; S.cycles.use_denoising = True
+S.cycles.device = "CPU" if O.get("cpu") else "GPU"; S.cycles.samples = O["samples"]; S.cycles.use_denoising = True
 S.cycles.denoiser = "OPENIMAGEDENOISE"; S.cycles.seed = 42
 S.render.resolution_x, S.render.resolution_y = O["size"]
+if O.get("border"): S.render.use_border = S.render.use_crop_to_border = True; S.render.border_min_x, S.render.border_min_y, S.render.border_max_x, S.render.border_max_y = O["border"]
 S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"; S.view_settings.exposure = O.get("exposure", 0.3)
 S.render.image_settings.file_format = "PNG"
 S.render.use_persistent_data = True

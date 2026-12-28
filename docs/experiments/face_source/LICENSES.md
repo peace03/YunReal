@@ -246,3 +246,17 @@
 | `anyhair/src/LICENSE` | - | `9baf1e4d186096d8bb4e4b45391d883c403dd07b93e3f3e68129021b71136a1b` |
 
 모델 세 개의 해시는 제작사의 `checksums.sha256`과 일치합니다.
+
+## 11. v4 헤어 에셋 조사 (2026-12-29)
+
+**v4에 새로 쓴 외부 에셋은 없습니다.** 머리 덩어리는 직접 만들었고 가닥은 AnyHair로 뽑았습니다.
+
+| 후보 | 확인 내용 | 판정 |
+|---|---|---|
+| MakeHuman `bob01`, `bob02`(이미 받은 CC0 팩) | 파일 머리말 원문: "explicitly released as CC0 in september 2020" | 라이선스 통과. 미리보기에서 두꺼운 판 모양의 단순한 머리라 직접 만든 덩어리보다 나을 것이 없어 쓰지 않음 |
+| [HairCS](https://huggingface.co/datasets/HairCS2027/HairCS) 가닥 5만 3천 벌 | 원문: "CC BY-NC 4.0. Non-commercial use only." | **제외**(비상업) |
+| [Hair20K / USC-HairSalon](https://zhouyisjtu.github.io/project_hair/hair20k.html) | 검색 결과에 비상업 연구용으로 나옴. 원문은 열지 않음 | 제외 |
+| [DiffLocks](https://difflocks.is.tue.mpg.de/index.html) | 검색 결과에 가입 후 다운로드, 상업 이용은 별도 문의로 나옴. 가입하지 않음 | 제외(게이트) |
+| [Cem Yuksel HAIR 파일](https://cemyuksel.com/research/hairmodels/) | 검색 결과에 개인·연구용으로 나옴. 상업 이용 허가를 찾지 못함 | 제외 |
+
+CC-BY처럼 출처 표시만 하면 되는 단발 가닥 에셋은 이번 검색에서 찾지 못했습니다. 검색은 세 번이었으므로 전수 조사는 아닙니다.

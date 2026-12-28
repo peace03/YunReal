@@ -21,7 +21,7 @@ for name, c in C["faces"].items():
     if "identity" in c:  # numbers from gnm_fit_photo.py, local file; the fitted shape stays as it is
         if not os.path.exists(WORK + "/" + c["identity"]): continue
         heads.gnm("gnm_" + name, np.load(WORK + "/" + c["identity"])["identity"]); json.dump({**C["sculpt"], "warp": 0.0, **c.get("sculpt", {})}, open(WORK + "/" + name + "_params.json", "w"))
-        json.dump({"lash": 1.3, "look": {**C["look"], **c.get("look", {})}}, open(WORK + "/" + name + "_look.json", "w")); print(name, "fitted identity"); continue
+        json.dump({"lash": 1.3, **c.get("look2", {}), "look": {**C["look"], **c.get("look", {})}}, open(WORK + "/" + name + "_look.json", "w")); print(name, "fitted identity"); continue
     t = {**base, **c.get("T", {})}; t = {int(k): v for k, v in t.items()}
     pts = [(k, v) for k, v in t.items()] + [(MIR[k], [None if v[0] is None else -v[0], v[1], v[2]]) for k, v in t.items() if k in MIR]
     J, r = [], []

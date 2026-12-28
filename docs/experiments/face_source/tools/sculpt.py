@@ -193,6 +193,12 @@ def main():
         for i in P.get("free", []): T[i] = N
         browline = T[17:27, :2].copy(); T[17:27] = L[17:27] + 0.4 * (T[17:27] - L[17:27])  # hair line, not bone
         T = np.where(np.isnan(T), N, L + P["warp"] * (T - L))
+        if "edit" in P:  # keep the source's own face: even out left and right, then move single landmarks by some mm (+x side, mirrored)
+            M = np.array([MIRROR.get(i, {b: a for a, b in MIRROR.items()}.get(i, i)) for i in range(68)]); w = np.full(68, P.get("sym", 0.8)); w[36:] = 1.0
+            T = L + w[:, None] * (0.5 * (L + L[M] * [-1, 1, 1]) - L)
+            for i, d in P["edit"].items():
+                T[int(i)] += np.array(d) * 1e-3
+                if M[int(i)] != int(i): T[M[int(i)]] += np.array(d) * [-1e-3, 1e-3, 1e-3]
         far = np.where((v[:, 2] < -0.055) | (v[:, 1] > 0.085) | (v[:, 1] < -0.15))[0]
         far = far[np.linspace(0, len(far) - 1, 140).astype(int)]
         allp = np.concatenate([v] + list(parts.values())); D = np.zeros_like(allp)
@@ -200,7 +206,9 @@ def main():
             ok = ~np.isnan(T[:, ax]); s = np.r_[L[ok], v[far]]; d = np.r_[(T - L)[ok, ax], np.zeros(len(far))]
             D[:, ax] = rbf(s, d, allp)
         allp += D; v = allp[:len(v)]; o = len(v)
-        allp = shape(allp); v = allp[:len(v)]
+        allp = shape(allp)
+        if P.get("lobe_in"): w = z["ear"].astype("f8") * sm(-0.022, -0.040, v[:, 1]); allp[:len(v), 0] -= np.sign(v[:, 0]) * w * P["lobe_in"] * 1e-3; allp[:len(v), 2] -= w * P["lobe_in"] * 0.8e-3  # under the hair
+        v = allp[:len(v)]
         for k in parts: parts[k] = allp[o:o + len(parts[k])]; o += len(parts[k])
         L = np.array([(v[i] * w[:, None]).sum(0) for i, w in lm])
     if not engine: L[17:27, :2] = browline

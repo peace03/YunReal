@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 WORK, IN, OUT = sys.argv[1:4]
-P = {"seed": 21, "locks": 300, "part_x": 0.010, "loft": 0.019, "end": -0.112, "curl": 0.020, "width": 0.0125, "thick": 0.0042, "open": 51, "rise": 0.45, "ridge": 0.45, "bangs": "curtain"}
+P = {"seed": 21, "locks": 300, "part_x": 0.010, "loft": 0.019, "end": -0.112, "curl": 0.020, "width": 0.0125, "thick": 0.0042, "open": 51, "rise": 0.45, "ridge": 0.45, "bangs": "curtain", "tip": 0.16, "front_cut": 0.040, "ear_mm": 0, "end_sd": 0.0045, "side": 0, "front_w": 1.0}
 if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]))
 rng = np.random.default_rng(P["seed"])
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -29,6 +29,9 @@ def hairline(p):
 # column under the widest part of the head, one radius per azimuth
 az = lambda a: np.stack([np.sin(a), np.zeros_like(a), np.cos(a)], -1)
 grid = np.linspace(-np.pi, np.pi, 181); colr = np.max([skull(unit(az(grid) + [0, h, 0])) * np.linalg.norm(np.stack([np.sin(grid), 0 * grid, np.cos(grid)], -1), axis=1) / np.sqrt(1 + h * h) for h in (-0.05, 0.1, 0.25)], 0)
+if P["ear_mm"]:  # hang outside the ear instead of behind it
+    ev = v[ear & (v[:, 1] < 0.02) & (v[:, 1] > -0.075)]; ea = np.arctan2(ev[:, 0], ev[:, 2] - C[2]); er = np.hypot(ev[:, 0], ev[:, 2] - C[2]); need = np.array([er[np.abs(ea - g) < 0.12].max(initial=0) for g in grid]) + P["ear_mm"] * 1e-3
+    need = np.where(need > 0.03, need, 0); colr = np.maximum(colr, need); k = np.exp(-(np.arange(-12, 13) / 5.0) ** 2); colr = np.maximum(colr, np.convolve(np.r_[colr[-13:-1], colr, colr[1:13]], k / k.sum(), "valid"))
 colr += 0.009 * np.exp(-((np.abs(grid) - 1.75) / 0.35) ** 2)  # room for the ear
 col = lambda a: np.interp((a + np.pi) % (2 * np.pi) - np.pi, grid, colr)
 # roots spread evenly over the scalp
@@ -37,6 +40,7 @@ w = area * (c[:, 1] > hl + 0.002) * ~((np.abs(c[:, 0]) > 0.0705) & (c[:, 1] < 0.
 pick = [0]; d = np.full(len(cand), 9.0)
 for _ in range(P["locks"] - 1): d = np.minimum(d, np.linalg.norm(cand - cand[pick[-1]], axis=1)); pick.append(int(d.argmax()))
 root = cand[pick]
+if P["side"]: m = cand[(np.abs(cand[:, 0]) > 0.040) & (cand[:, 2] > -0.085) & (cand[:, 2] < 0.0) & (cand[:, 1] > 0.02)]; root = np.r_[root, m[rng.choice(len(m), P["side"], replace=False)]]  # a second layer in front of the ear
 pz = np.linspace(0.005, -0.112, 40); pd = unit(np.stack([np.full(40, P["part_x"]) + 0.002 * np.sin(pz * 60), np.full(40, 0.09), pz - C[2]], 1))  # parting line, as directions
 U, K = np.linspace(0, 1, 34), 34; locks = []
 
@@ -73,7 +77,7 @@ for i, r0 in enumerate(root):
     a += rng.normal(0, 0.045); depth = rng.uniform(0, 1) ** 0.8; topness = sm(0.02, 0.09, r0[1])
     if r0[1] < 0.012: depth *= 0.35
     ph = np.degrees(abs(a)); frontal = sm(100, 58, ph)
-    end = P["end"] + 0.034 * depth * topness - 0.006 * sm(110, 165, ph) + frontal * rng.uniform(0.0, 0.040) + rng.normal(0, 0.0045)
+    end = P["end"] + 0.034 * depth * topness - 0.006 * sm(110, 165, ph) + frontal * rng.uniform(0.0, P["front_cut"]) + rng.normal(0, P["end_sd"])
     lift = (0.0035 + P["loft"] * (0.30 + 0.70 * topness) * (P["ridge"] + (1 - P["ridge"]) * depth)) * rng.uniform(0.85, 1.15)
     ue = az(np.array([a]))[0]; om = np.arccos(np.clip(u0 @ ue, -1, 1)); t = np.linspace(0, 1, 26)[:, None]; dirs = (np.sin((1 - t) * om) * u0 + np.sin(t * om) * ue) / np.sin(om)
     dome = C + dirs * (skull(dirs) + 0.0005 + lift * (0.42 + 0.58 * sm(0, P["rise"], t[:, 0])))[:, None]
@@ -83,7 +87,7 @@ for i, r0 in enumerate(root):
     fall = C + az(aa) * rr[:, None]; fall[:, 1] = y; path = smooth(resample(np.r_[dome, fall]), 4)
     wv = rng.normal(0, 1, (2, 3)); s = U[:, None]; path = path + (np.sin(s * 5 + wv[0]) * wv[1]) * 0.0011 * s
     path[:3] += ((r0 + u0 * 0.0030) - path[0]) * np.array([1.0, 0.6, 0.25])[:, None]
-    ribbon(path, P["width"] * rng.uniform(0.75, 1.3), P["thick"] * rng.uniform(0.8, 1.25), 0.16, roll=rng.normal(0, 0.16))
+    ribbon(path, P["width"] * (P["front_w"] if r0[2] > -0.005 and r0[1] > 0.05 else 1.0) * rng.uniform(0.75, 1.3), P["thick"] * rng.uniform(0.8, 1.25), P["tip"], roll=rng.normal(0, 0.16))
 
 # front pieces: rise from the parting, turn over and sweep out beside the eyes; a few thin ones cross the forehead
 front = np.where((v[:, 2] > -0.06) & ~(z["a_inner"] > 0.1))[0]; ft = cKDTree(v[front][:, :2]); skin = lambda x, y: v[front[ft.query([x, y])[1]]]
