@@ -640,6 +640,40 @@ struct PbrWaterData {
     /// Item 181 weather: effective wind (m/s) the whitecap coverage follows (Monahan, relative to
     /// wind_speed_mps); 0 = off (bit-identical).
     f32 weather_wind_mps = 0.0f;
+    /// Interactive ripples from set_water_ripples contacts, added on top of the waves; 0 = off
+    /// (bit-identical, nothing dispatched). One body has them at a time.
+    f32 ripple_strength = 0.0f;
+    f32 ripple_area_m = 16.0f;    ///< side of the square grid around the camera
+    u32 ripple_resolution = 512u; ///< cells per side (64-1024, multiple of 8)
+    f32 ripple_decay_s = 2.5f;    ///< a free ripple shrinks to 1/e in this time
+    f32 ripple_caustics = 1.0f;   ///< strength of the sunlight the ripples focus on the bed (0 = off)
+    f32 ripple_caustics_depth_m = 1.0f; ///< depth the bed light is sharpest at
+};
+
+/// A body crossing the surface this frame: world centre at its start and end, waterline radius (m) and,
+/// on the frame it falls in from above, its downward speed.
+struct WaterRippleContact {
+    std::array<f32, 3> from{};
+    std::array<f32, 3> to{};
+    f32 radius = 0.1f;
+    f32 impact_mps = 0.0f;
+};
+
+struct PbrWaterRippleFrame {
+    f32 dt = 0.0f; ///< simulated seconds since the last frame (0 = paused, the ripples hold still)
+    u32 body = 0;  ///< index into set_waters
+    std::vector<WaterRippleContact> contacts{};
+};
+
+struct PbrWaterRippleInfo {
+    bool active = false;    ///< false: calm, nothing computed or sampled
+    u32 last_steps = 0;     ///< fixed solver steps recorded by the last frame
+    u64 total_steps = 0;
+    rhi::TextureHandle field{}; ///< RGBA16F: height (m), dh/dx, dh/dz
+    rhi::TextureHandle light{}; ///< RGBA16F: x = bed light, 1 = flat water
+    std::array<f32, 2> origin_xz{}; ///< world corner of texel (0, 0)
+    f32 cell_m = 0.0f;
+    u32 resolution = 0;
 };
 
 /// 2.5-B3 waterfall sheet (ecs::Waterfall in world space): a ribbon along `path` (top first) drawn
@@ -983,6 +1017,10 @@ public:
     /// drawn in order, each re-snapshotting depth/hdr_lit). bodies[0] also drives terrain/mesh shore
     /// wetness and underwater caustics. Empty = no water; one body = set_water(bodies[0]).
     void set_waters(std::vector<PbrWaterData> bodies);
+    /// Interactive ripples: the contacts and time of the next frame, consumed by the first
+    /// render_deferred_lighting / render_transparent after it (see PbrWaterData::ripple_strength).
+    void set_water_ripples(PbrWaterRippleFrame frame);
+    [[nodiscard]] PbrWaterRippleInfo water_ripple_info() const noexcept;
     /// Clipmap patches drawn by the last water pass, summed over bodies (after culling; 0 without water).
     [[nodiscard]] u32 last_water_patch_count() const noexcept;
     /// Graphics PSO of the water surface (identical for every wave mode).

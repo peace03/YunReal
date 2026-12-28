@@ -19,6 +19,7 @@ add_executable(yr_runtime_tests
     test_runtime_terrain_control.cpp # item 213
     test_runtime_voxel.cpp           # item 213
     test_runtime_water.cpp
+    test_runtime_water_ripple.cpp
     test_runtime_photo.cpp
     test_runtime_preload.cpp
     test_runtime_dynamic_sky.cpp

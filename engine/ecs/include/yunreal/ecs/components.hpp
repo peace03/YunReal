@@ -769,6 +769,15 @@ struct WaterSurface {
     /// Whitecap coverage follows wind_speed_mps (Monahan whitecap law, W ~ U^3.41): calmer seas lose
     /// their whitecaps, stronger winds foam more; crest_foam_threshold is kept at 8 m/s. false = off.
     bool whitecaps_from_wind = false;
+    // Interactive ripples: rigid bodies, character capsules and skinned characters' legs that move
+    // through the surface push waves on a small height grid around the camera (added on top of the waves).
+    /// 0 = off (default, bit-identical); 1 = natural. The closest body with it on owns the one grid.
+    f32 ripple_strength = 0.0f;
+    f32 ripple_area_m = 16.0f;    // side of the grid; ripples fade out before its border
+    u32 ripple_resolution = 512u; // cells per side (64-1024): area / resolution = finest ripple detail
+    f32 ripple_decay_s = 2.5f;    // a ripple shrinks to 1/e in this time; 7x this after the last contact it stops computing
+    f32 ripple_caustics = 1.0f;   // sunlight the ripples focus on the bed (0 = off), also without caustics_intensity
+    f32 ripple_caustics_depth_m = 1.0f; // water depth that light is sharpest at (about the real depth)
 };
 
 /// Waterfall (2.5-B3): a falling sheet of water along `path` (entity-local points, top first,

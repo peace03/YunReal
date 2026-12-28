@@ -74,6 +74,7 @@ add_library(yr_runtime STATIC
     src/runtime_voxel_mcp.cpp
     src/runtime_warnings.cpp
     src/runtime_water.cpp
+    src/runtime_water_ripple.cpp
     src/runtime_weather.cpp
     src/runtime_world_stream.cpp
     src/runtime_world_stream_load.cpp

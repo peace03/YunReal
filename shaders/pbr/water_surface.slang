@@ -33,6 +33,7 @@ cbuffer WaterConstants {
     float4 sky_params;        // rgb: visible sky scale (environment reflections), w: IBL intensity (ambient)
     float4 ocean_params;      // x: FFT detiling 0-1, y: shallow depth (m); 0 = off (unchanged output), z: SSR reach (m, 0 = far / 4),
                               // w: whitecap threshold shift (whitecaps_from_wind; 0 = off)
+    float4 ripple;            // xy: ripple grid corner (world XZ), z: 1 / extent, w: cell (m) (kFlagRipple)
 };
 
 struct WaterPatch {
@@ -63,6 +64,8 @@ cbuffer CloudShadowConstants {
 [[vk::binding(20, 0)]] Texture2D<float4> g_foam_mask;
 // 2.5-B3 persistent crest foam: y = per-cascade Jacobian minimum relaxed toward 1 (water_fft_resolve).
 [[vk::binding(21, 0)]] Texture2DArray<float4> g_fft_slope_div;
+// Interactive ripples (water_ripple.slang): height (m), dh/dx, dh/dz around the camera.
+[[vk::binding(22, 0)]] Texture2D<float4> g_ripple;
 #if defined(WATER_PLANAR)
 // G06 planar reflection: mirrored opaque radiance per screen pixel (water_planar.slang), a = 1 where
 // a mirrored pixel landed.
@@ -79,6 +82,7 @@ static const uint kFlagDetailNormal = 4u;
 static const uint kFlagFoamMask = 8u;
 static const uint kFlagBounded = 16u;
 static const uint kFlagFoamPersist = 32u;
+static const uint kFlagRipple = 64u;
 
 uint water_flags() { return asuint(screen.w); }
 
@@ -238,6 +242,24 @@ float vertex_shallow_factor(float2 xz) {
     return shallow_factor(grid.z - f.y);
 }
 
+// Interactive ripple (height, dh/dx, dh/dz) at a displaced surface point; zero off the grid, whose
+// border is already faded out. Read only with kFlagRipple.
+float3 ripple_at(float2 xz) {
+    float2 uv = (xz - ripple.xy) * ripple.z;
+    if (any(uv < 0.0f) || any(uv > 1.0f)) {
+        return float3(0.0f, 0.0f, 0.0f);
+    }
+    return g_ripple.SampleLevel(g_linear_clamp, uv, 0.0f).xyz;
+}
+
+// Tilts the wave normal by the ripple slope; ripples about 12 cells long fade like the other waves once
+// they get shorter than the pixel footprint.
+float3 ripple_normal(float3 N, float2 xz, float footprint) {
+    float2 s = ripple_at(xz).yz * saturate(12.0f * ripple.w / (4.0f * footprint) - 1.0f);
+    float ny = max(N.y, 0.05f);
+    return normalize(float3(N.x - s.x * ny, N.y, N.z - s.y * ny));
+}
+
 struct WaterVertexOutput {
     float4 position : SV_Position;
     float3 world_pos : TEXCOORD0; // displaced
@@ -277,6 +299,13 @@ WaterVertexOutput vs_main(float2 grid_vertex : TEXCOORD0, uint instance_id : SV_
         attenuate_waves(ws, vertex_shallow_factor(xz));
     }
     float3 world = float3(xz.x, grid.z, xz.y) + ws.displacement;
+    if ((water_flags() & kFlagRipple) != 0u) {
+        // Only patches fine enough to carry ripples move; coarser ones show them by their normals.
+        float w = saturate(2.0f - fade_cell / (4.0f * ripple.w));
+        if (w > 0.0f) {
+            world.y += w * ripple_at(world.xz).x;
+        }
+    }
     WaterVertexOutput output;
     output.position = mul(view_proj, float4(world, 1.0f));
     output.world_pos = world;
@@ -491,6 +520,9 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
         attenuate_waves(ws, lerp(0.1f, 1.0f, shoal));
     }
     float3 N = ws.normal;
+    if ((water_flags() & kFlagRipple) != 0u) {
+        N = ripple_normal(N, P.xz, footprint);
+    }
     if ((water_flags() & kFlagDetailNormal) != 0u) {
         float2 a = g_detail_normal_tex.Sample(g_linear_repeat, input.base_xz / 8.0f + t * float2(0.021f, 0.013f)).xy;
         float2 b = g_detail_normal_tex.Sample(g_linear_repeat, input.base_xz / 5.3f - t * float2(0.017f, 0.023f)).xy;
@@ -730,6 +762,9 @@ void cs_rt_trace(uint3 tid : SV_DispatchThreadID) {
             float3 V = normalize(cam - P);
             float view_dist = length(cam - P);
             float3 N = ws.normal;
+            if ((water_flags() & kFlagRipple) != 0u) {
+                N = ripple_normal(N, P.xz, footprint);
+            }
             if ((water_flags() & kFlagDetailNormal) != 0u) {
                 float2 a = g_detail_normal_tex.SampleLevel(g_linear_repeat, b / 8.0f + t * float2(0.021f, 0.013f), 0.0f).xy;
                 float2 c = g_detail_normal_tex.SampleLevel(g_linear_repeat, b / 5.3f - t * float2(0.017f, 0.023f), 0.0f).xy;

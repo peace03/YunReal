@@ -64,12 +64,18 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
         .ssr_max_distance_m = s.ssr_max_distance_m,
         .foam_decay_s = s.foam_decay_s,
         .whitecaps_from_wind = s.whitecaps_from_wind,
+        .ripple_strength = s.ripple_strength,
+        .ripple_area_m = s.ripple_area_m,
+        .ripple_resolution = s.ripple_resolution,
+        .ripple_decay_s = s.ripple_decay_s,
+        .ripple_caustics = s.ripple_caustics,
+        .ripple_caustics_depth_m = s.ripple_caustics_depth_m,
     };
 }
 
 } // namespace detail
 
-void EngineRuntime::Impl::update_water_render() {
+void EngineRuntime::Impl::update_water_render(const Vec3& camera) {
     // Every visible body: unbounded oceans first (the primary body drives shore wetness/caustics),
     // then bounded lakes/pools, each in entity order.
     std::vector<const ecs::WaterSurface*> surfaces;
@@ -108,6 +114,7 @@ void EngineRuntime::Impl::update_water_render() {
     }
     if (surfaces.empty() || !device) {
         pbr_pipeline.set_water(std::nullopt);
+        update_water_ripples({}, camera);
         destroy_water_foam_mask();
         return;
     }
@@ -180,6 +187,7 @@ void EngineRuntime::Impl::update_water_render() {
         log_warn("WaterSurface.shore_foam_mask is only used on the primary (first unbounded) body; ignored on the others.");
         warned_water_extra_mask = true;
     }
+    update_water_ripples(bodies, camera);
     pbr_pipeline.set_waters(std::move(bodies));
 }
 

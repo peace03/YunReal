@@ -47,6 +47,7 @@ constexpr f32 kRtNormalBias = 0.02f;
     bindings.push_back({.set = 0, .binding = 14, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
     bindings.push_back({.set = 0, .binding = 20, .is_texture = true, .kind = rhi::BindingKind::TextureSrv}); // foam mask
     bindings.push_back({.set = 0, .binding = 21, .is_texture = true, .kind = rhi::BindingKind::TextureSrv}); // 2.5-B3 persistent foam
+    bindings.push_back({.set = 0, .binding = 22, .is_texture = true, .kind = rhi::BindingKind::TextureSrv}); // interactive ripples
     return bindings;
 }
 
@@ -118,14 +119,27 @@ std::array<std::array<f32, 4>, 2> water_wet_constants(const std::optional<PbrWat
 }
 
 WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& primary,
-                                       std::span<const PbrWaterData> extra, bool fft_ready) noexcept {
+                                       std::span<const PbrWaterData> extra, bool fft_ready,
+                                       const WaterRippleState* ripple) noexcept {
     WaterFxConstantsGpu c{};
     u32 n = 0;
+    u32 index = 0; // set_waters order
     const auto add = [&](const PbrWaterData& w, bool fft_bound) {
-        if (n >= kMaxWaterBodies || !std::isfinite(w.sea_level_y) || !(finite_max(w.caustics_intensity, 0.0f, 0.0f) > 0.0f)) {
+        const f32 ripple_light =
+            ripple != nullptr && index == ripple->stepped_body ? std::min(finite_max(w.ripple_caustics, 0.0f, 0.0f), 4.0f) : 0.0f;
+        ++index;
+        if (n >= kMaxWaterBodies || !std::isfinite(w.sea_level_y) ||
+            !(finite_max(w.caustics_intensity, 0.0f, 0.0f) > 0.0f || ripple_light > 0.0f)) {
             return;
         }
         WaterFxBodyGpu& b = c.bodies[n++];
+        if (ripple_light > 0.0f) {
+            c.ripple0 = {static_cast<f32>(static_cast<f64>(ripple->corner[0]) * ripple->cell),
+                         static_cast<f32>(static_cast<f64>(ripple->corner[1]) * ripple->cell),
+                         1.0f / (ripple->cell * static_cast<f32>(ripple->side)), static_cast<f32>(n)};
+            c.ripple1 = {ripple->slant.x, ripple->slant.y,
+                         1.0f / std::clamp(finite_max(w.ripple_caustics_depth_m, 0.05f, 1.0f), 0.05f, 20.0f), ripple_light};
+        }
         const auto waves = water::build_gerstner_waves(w);
         const auto lengths = water::fft_cascade_lengths(w);
         const bool fft = fft_bound && w.wave_mode == WaterWaveMode::Fft;
@@ -178,11 +192,13 @@ Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShad
     for (u32 s = 0; s < 2; ++s) {
         if (auto r = device.upload_texture_slice(w.fallback_fft, zero, 0, s); !r) return r;
     }
+    if (auto r = init_water_ripple(device, compiler, shader_dir); !r) return r;
     return init_water_fft(device, compiler, shader_dir);
 }
 
 void PbrPipeline::Impl::destroy_water(rhi::IRhiDevice& device) {
     destroy_water_fft(device);
+    destroy_water_ripple(device);
     destroy_water_variant(device, pbr_detail::kWaterVariantPlanar);
     destroy_water_variant(device, pbr_detail::kWaterVariantRt);
     auto& w = water;
@@ -236,7 +252,7 @@ Result<void> PbrPipeline::Impl::compile_water_variant(rhi::IRhiDevice& device, u
     } else {
         jobs = {{"water_surface.slang", "cs_rt_trace", "WATER_RT_TRACE"}};
         cs_bindings = {{.binding = 0, .kind = K::ConstantBuffer}};
-        for (u32 b : {2u, 4u, 5u, 7u, 8u, 9u}) {
+        for (u32 b : {2u, 4u, 5u, 7u, 8u, 9u, 22u}) {
             cs_bindings.push_back({.binding = b, .is_texture = true, .kind = K::TextureSrv});
         }
         for (u32 b : {10u, 11u, 12u}) {
@@ -333,6 +349,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                                              const IblResources& ibl, rhi::TextureHandle depth,
                                              rhi::TextureHandle hdr_lit, u32 width, u32 height) {
     water.last_patch_count = 0;
+    if (auto r = update_water_ripple(device, cmd_list, camera, lights); !r) return r; // no-op after deferred lighting
     if (water.data.has_value() && water_body_drawable(*water.data)) {
         if (auto r = render_water_body(device, cmd_list, camera, lights, ibl, depth, hdr_lit, width, height,
                                        *water.data, water.fft);
@@ -466,11 +483,13 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
     const bool foam_mask = w.shore_foam_mask_tex.is_valid() && std::isfinite(w.shore_foam_mask_rect[0]) &&
                            std::isfinite(w.shore_foam_mask_rect[1]) && std::isfinite(mask_w) && std::isfinite(mask_d) &&
                            mask_w > 0.0f && mask_d > 0.0f;
+    const auto& rp = water.ripple;
+    const bool ripple = rp.active && rp.ready && &w == ripple_body();
     const u32 flags = (has_ibl ? pbr_detail::kWaterFlagIbl : 0u) | (foam_mask ? pbr_detail::kWaterFlagFoamMask : 0u) |
                       (w.foam_tex.is_valid() ? pbr_detail::kWaterFlagFoamTex : 0u) |
                       (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u) |
                       (bounded ? pbr_detail::kWaterFlagBounded : 0u) |
-                      (persist_foam ? pbr_detail::kWaterFlagFoamPersist : 0u);
+                      (persist_foam ? pbr_detail::kWaterFlagFoamPersist : 0u) | (ripple ? pbr_detail::kWaterFlagRipple : 0u);
     const f32 t = pbr_detail::wrapped_water_time(w.time_seconds);
     const bool ssr = w.reflection_mode != WaterReflectionMode::Ibl;
     PbrRayScene ray_scene{};
@@ -511,6 +530,10 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         .ocean = {fft ? std::clamp(finite_max(w.detiling, 0.0f, 0.0f), 0.0f, 1.0f) : 0.0f,
                   finite_max(w.shallow_depth_m, 0.0f, 0.0f), finite_max(w.ssr_max_distance_m, 0.0f, 0.0f),
                   water::whitecap_threshold_shift(w)},
+        .ripple = ripple ? std::array<f32, 4>{static_cast<f32>(static_cast<f64>(rp.corner[0]) * rp.cell),
+                                              static_cast<f32>(static_cast<f64>(rp.corner[1]) * rp.cell),
+                                              1.0f / (rp.cell * static_cast<f32>(rp.side)), rp.cell}
+                         : std::array<f32, 4>{},
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
         const auto& g = waves[i];
@@ -586,6 +609,7 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
             cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
             cmd_list.set_texture(0, 8, fft ? fft_tex.disp : water.fallback_fft);
             cmd_list.set_texture(0, 9, fft ? fft_tex.slope : water.fallback_fft);
+            cmd_list.set_texture(0, 22, ripple ? rp.field : fallback_black_tex);
             cmd_list.set_sampler(0, 10, linear_repeat_sampler);
             cmd_list.set_sampler(0, 11, linear_clamp_sampler);
             cmd_list.set_sampler(0, 12, point_clamp_sampler);
@@ -626,6 +650,7 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
     cmd_list.set_texture(0, 14, pbr_detail::cloud_shadow_on(atmo.frame) ? atmo.frame.cloud_shadow : fallback_white_tex);
     cmd_list.set_texture(0, 20, foam_mask ? w.shore_foam_mask_tex : fallback_white_tex);
     cmd_list.set_texture(0, 21, persist_foam ? fft_tex.slope_div : water.fallback_fft);
+    cmd_list.set_texture(0, 22, ripple ? rp.field : fallback_black_tex);
     if (reflection_tex.is_valid()) {
         cmd_list.set_texture(0, 15, reflection_tex);
     }

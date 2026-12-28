@@ -89,6 +89,8 @@ static const uint kMaxWaterFxBodies = 8u;
 cbuffer WaterFxConstants {
     float4 fx_count; // x: body count
     WaterFxBody fx_bodies[kMaxWaterFxBodies];
+    float4 fx_ripple0; // xy: ripple grid corner (world XZ), z: 1 / extent, w: 1 + body with ripple light (0 = none)
+    float4 fx_ripple1; // xy: refracted sun slant (m per m), z: 1 / sharpest depth, w: strength
 };
 
 [[vk::binding(17, 0)]]
@@ -114,6 +116,10 @@ Texture2D<float4> g_probe_irradiance;
 
 [[vk::binding(22, 0)]]
 Texture2D<float4> g_direct_radiance;
+
+// Sunlight focused by the interactive ripples (water_ripple.slang): x = 1 under flat water.
+[[vk::binding(23, 0)]]
+Texture2D<float4> g_ripple_light;
 
 [[vk::binding(12, 0)]]
 SamplerState g_linear_clamp_sampler;
@@ -352,7 +358,7 @@ float3 underwater_caustics(float3 world_pos, float3 L_sun) {
     uint count = min(uint(fx_count.x), kMaxWaterFxBodies);
     for (uint i = 0; i < count; ++i) {
         float d = fx_bodies[i].caustics.x - world_pos.y;
-        if (fx_bodies[i].caustics.y > 0.0f && d > 0.0f && d < depth &&
+        if ((fx_bodies[i].caustics.y > 0.0f || float(i) + 1.0f == fx_ripple0.w) && d > 0.0f && d < depth &&
             water_region_weight(world_pos.xz, fx_bodies[i].rect, fx_bodies[i].disc) > 0.0f) {
             body = i;
             depth = d;
@@ -381,6 +387,16 @@ float3 underwater_caustics(float3 world_pos, float3 L_sun) {
     // Fade in below the waterline (no seam at the shore) and out toward the max depth.
     float fade = saturate(depth * 4.0f) * saturate((b.caustics.w - depth) / (0.3f * b.caustics.w)) *
                  water_region_weight(world_pos.xz, b.rect, b.disc);
+    if (float(body) + 1.0f == fx_ripple0.w) {
+        // Ripples: brighter and darker sunlight on the bed (it averages to 1, so this can be negative)
+        // that also modulates the caustic pattern. Shallower than the focus depth it spreads less.
+        float2 uv = (world_pos.xz - fx_ripple1.xy * depth - fx_ripple0.xy) * fx_ripple0.z;
+        if (all(uv > 0.0f) && all(uv < 1.0f)) {
+            float light = g_ripple_light.SampleLevel(g_linear_clamp_sampler, uv, 0.0f).x;
+            float gain = max((light - 1.0f) * saturate(depth * fx_ripple1.z) * fx_ripple1.w, -1.0f);
+            return exp(-b.absorption.rgb * depth) * (fade * (caustic * (1.0f + gain) * b.caustics.y + gain));
+        }
+    }
     return exp(-b.absorption.rgb * depth) * (caustic * fade * b.caustics.y);
 }
 
@@ -472,6 +488,9 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         // Diffuse sun light concentrated by the waves; shadowed and absorbed (red first) like the sun.
         Lo += underwater_caustics(world_pos, L_sun) * sun_radiance_shadows.rgb *
               (shadow * sun_ndotl * (1.0f - metallic) / PI) * albedo;
+        if (fx_ripple0.w > 0.5f) {
+            Lo = max(Lo, float3(0.0f, 0.0f, 0.0f));
+        }
     }
     float translucency = saturate(1.0f - rm_sample.a);
     // Leaf transmission (PostProcessVolume.foliage_transmission, 0 = the previous term): light

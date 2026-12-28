@@ -35,8 +35,9 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> disc{};                                    // xy: center XZ, z: radius (0 = none), w: edge softness
     std::array<f32, 4> sky_params{1.0f, 1.0f, 1.0f, 1.0f};        // rgb: visible sky scale, w: IBL intensity
     std::array<f32, 4> ocean{};                                   // x: FFT detiling 0-1, y: shallow depth (m), 0 = off, z: SSR reach (m, 0 = far / 4), w: whitecap threshold shift
+    std::array<f32, 4> ripple{};                                  // xy: ripple grid corner (world XZ), z: 1 / extent, w: cell (m); kWaterFlagRipple
 };
-static_assert(sizeof(WaterConstantsGpu) == 688);
+static_assert(sizeof(WaterConstantsGpu) == 704);
 
 /// struct WaterFxBody (shaders/pbr/deferred_lighting.slang): underwater sun caustics of one body.
 struct alignas(16) WaterFxBodyGpu {
@@ -54,8 +55,10 @@ static_assert(sizeof(WaterFxBodyGpu) == 352);
 struct alignas(16) WaterFxConstantsGpu {
     std::array<f32, 4> count{}; // x: body count
     std::array<WaterFxBodyGpu, kMaxWaterBodies> bodies{};
+    std::array<f32, 4> ripple0{}; // xy: ripple grid corner (world XZ), z: 1 / extent, w: 1 + body with ripple light (0 = none)
+    std::array<f32, 4> ripple1{}; // xy: refracted sun slant (m per m), z: 1 / sharpest depth, w: strength
 };
-static_assert(sizeof(WaterFxConstantsGpu) == 16 + 352 * kMaxWaterBodies);
+static_assert(sizeof(WaterFxConstantsGpu) == 48 + 352 * kMaxWaterBodies);
 
 /// cbuffer PlanarConstants (shaders/pbr/water_planar.slang).
 struct alignas(16) WaterPlanarConstantsGpu {
@@ -92,6 +95,49 @@ inline constexpr u32 kWaterFlagDetailNormal = 4u;
 inline constexpr u32 kWaterFlagFoamMask = 8u;
 inline constexpr u32 kWaterFlagBounded = 16u;
 inline constexpr u32 kWaterFlagFoamPersist = 32u; ///< 2.5-B3: slope_div.y holds the persistent Jacobian
+inline constexpr u32 kWaterFlagRipple = 64u;      ///< interactive ripple field bound at 22
+
+inline constexpr u32 kMaxRippleContacts = 32u;
+
+/// cbuffer RippleConstants (shaders/pbr/water_ripple.slang).
+struct alignas(16) WaterRippleConstantsGpu {
+    std::array<i32, 4> shift_count{};
+    std::array<f32, 4> grid{};
+    std::array<f32, 4> sim{};
+    std::array<f32, 4> look{};
+    std::array<f32, 4> sun_ray{};
+    std::array<f32, 4> rect{};
+    std::array<f32, 4> disc{};
+    std::array<std::array<f32, 4>, 2u * kMaxRippleContacts> contacts{};
+};
+static_assert(sizeof(WaterRippleConstantsGpu) == 112 + 32 * kMaxRippleContacts);
+
+/// Interactive ripple grid (water_ripple.cpp); textures exist once a body asked for ripples.
+struct WaterRippleState {
+    std::array<rhi::ShaderHandle, 4> cs{}; ///< step, resolve, light x, light z
+    std::array<rhi::ComputePipelineHandle, 4> pso{};
+    std::array<rhi::TextureHandle, 2> state{}; ///< RG32F height, velocity (ping-pong)
+    u32 current = 0;
+    rhi::TextureHandle field{};
+    std::array<rhi::TextureHandle, 2> sums{};
+    rhi::TextureHandle light{};
+    u32 side = 0;
+    f32 cell = 0.0f;
+    f32 level = 0.0f;
+    u32 stepped_body = 0;
+    std::array<i64, 2> corner{}; ///< world cell of texel (0, 0)
+    PbrWaterRippleFrame frame{};
+    bool pending = false;      ///< `frame` not consumed yet
+    bool active = false;       ///< not calm
+    bool ready = false;        ///< `field` holds this run's ripples
+    bool reset = false;        ///< the next step starts from still water
+    bool light_ready = false;
+    f32 quiet_s = 0.0f;        ///< time since the last contact
+    f32 step_debt = 0.0f;      ///< fixed steps owed
+    Vec2 slant{0.0f};
+    u32 last_steps = 0;
+    u64 total_steps = 0;
+};
 
 /// cbuffer FftConstants (shaders/pbr/water_fft_*.slang).
 struct alignas(16) WaterFftConstantsGpu {
@@ -120,6 +166,7 @@ struct WaterFftState {
 /// Ocean pipeline, depth snapshot and the FFT backend textures.
 struct WaterPassState {
     WaterFftState fft{};
+    WaterRippleState ripple{};
     rhi::ShaderHandle vs{};
     rhi::ShaderHandle fs{};
     rhi::PipelineHandle pso{};
@@ -140,8 +187,10 @@ struct WaterPassState {
 
 /// Deferred caustic constants of `primary` then `extra` (bodies with caustics off are left out; none =
 /// lighting bit-identical). `fft_ready`: the primary's FFT slope_div texture is resolved and bound.
+/// `ripple`: the grid whose bed light is bound, null = none.
 [[nodiscard]] WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& primary,
-                                                     std::span<const PbrWaterData> extra, bool fft_ready) noexcept;
+                                                     std::span<const PbrWaterData> extra, bool fft_ready,
+                                                     const WaterRippleState* ripple) noexcept;
 
 /// True when `w` covers a finite region (bounds_xz rectangle and/or disc).
 [[nodiscard]] bool water_bounded(const PbrWaterData& w) noexcept;

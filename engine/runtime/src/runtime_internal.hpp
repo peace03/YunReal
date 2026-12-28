@@ -129,6 +129,28 @@ struct CachedMeshPart {
     std::string material_name; ///< glTF material name (empty without one); foliage part overrides
 };
 
+/// Where the bodies that can touch the water were last frame (runtime_water_ripple.cpp).
+struct WaterRippleTracker {
+    struct Solid {
+        Mat4 model{1.0f}; ///< world matrix without scale
+        bool above = false;
+        bool seen = false;
+        u64 frame = 0;
+    };
+    struct Leg {
+        Vec3 foot{0.0f};
+        Vec3 cut{0.0f}; ///< where it went through the surface
+        bool wet = false;
+        u64 frame = ~u64{1};
+    };
+    bool running = false;
+    f32 last_time = 0.0f;
+    f32 level = 0.0f;
+    u64 frame = 0;
+    std::unordered_map<u64, Solid> solids;
+    std::unordered_map<u64, std::vector<Leg>> legs;
+};
+
 struct CachedGpuMesh {
     asset::MeshAsset cpu_mesh;
     rhi::BufferHandle vb{};
@@ -932,7 +954,12 @@ struct EngineRuntime::Impl {
                                                                     const detail::FoliageMeshCpu& cpu);
     /// Passes every visible WaterSurface (oceans first, at most render::kMaxWaterBodies) to the PBR
     /// pipeline (none without one); call per frame.
-    void update_water_render();
+    void update_water_render(const Vec3& camera);
+    /// Interactive ripples (runtime_water_ripple.cpp): this frame's contacts for the closest body that
+    /// wants them; no work without one.
+    void update_water_ripples(const std::vector<render::PbrWaterData>& bodies, const Vec3& camera);
+    void collect_water_contacts(f32 level, f32 dt, std::vector<render::WaterRippleContact>& out);
+    WaterRippleTracker water_ripples;
     /// G06 / G4-c: picks this frame's RT scene mode (starts / stops rt_gi_pipeline) and sets
     /// rt_lighting_wanted; may turn `volume`'s probe GI on as the --rt-gi fallback. Call per frame
     /// before collecting RT draws.

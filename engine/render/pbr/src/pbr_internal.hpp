@@ -694,6 +694,14 @@ struct PbrPipeline::Impl {
     /// first use, h0 rebuilt when the spectrum parameters change); afterwards f.disp/slope hold its waves.
     [[nodiscard]] Result<void> update_water_fft(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                 const PbrWaterData& w, pbr_detail::WaterFftState& f);
+    /// Interactive ripples (water_ripple.cpp): pipelines, then one update per set_water_ripples frame.
+    [[nodiscard]] Result<void> init_water_ripple(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                                 const std::filesystem::path& shader_dir);
+    void destroy_water_ripple(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<void> update_water_ripple(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                   const PbrCameraData& camera, const PbrLightData& lights);
+    /// The body the ripple frame names (null = none).
+    [[nodiscard]] const PbrWaterData* ripple_body() const noexcept;
     /// Any body drawable.
     [[nodiscard]] bool water_drawable() const noexcept;
     [[nodiscard]] bool water_body_drawable(const PbrWaterData& w) const noexcept;

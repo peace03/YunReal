@@ -796,7 +796,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
     {
         YR_PROFILE_SCOPE("update_water_render");
-        update_water_render();
+        update_water_render(cam_pos);
     }
     {
         YR_PROFILE_SCOPE("update_waterfall_render");

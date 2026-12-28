@@ -597,7 +597,12 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     // water pass, after this one): a one-frame lag nobody can see.
     const auto& fft = impl_->water.fft;
     const bool fft_ready = fft.resolved && fft.slope_div.is_valid();
-    const auto fx_const = pbr_detail::water_fx_constants(impl_->water.data, impl_->water.extra, fft_ready);
+    // Interactive ripples step here, so this frame's lighting and water share one state.
+    if (auto r = impl_->update_water_ripple(device, cmd_list, camera, lights); !r) return r;
+    const auto& ripple = impl_->water.ripple;
+    const bool ripple_light = ripple.active && ripple.ready && ripple.light_ready;
+    const auto fx_const = pbr_detail::water_fx_constants(impl_->water.data, impl_->water.extra, fft_ready,
+                                                         ripple_light ? &ripple : nullptr);
     auto fx_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(fx_const));
     if (!fx_slice) {
         return std::unexpected(fx_slice.error());
@@ -644,6 +649,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
                                                                               : impl_->fallback_white_tex);
     cmd_list.set_texture(0, 21, ext.diffuse_irradiance.is_valid() ? ext.diffuse_irradiance : impl_->fallback_black_tex);
     cmd_list.set_texture(0, 22, ext.direct_radiance.is_valid() ? ext.direct_radiance : impl_->fallback_black_tex);
+    cmd_list.set_texture(0, 23, ripple_light ? ripple.light : impl_->fallback_white_tex);
     cmd_list.draw({.vertex_count = 3});
     cmd_list.end_render_pass();
 

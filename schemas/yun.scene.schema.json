@@ -454,7 +454,19 @@
             "foam_decay_s": { "type": "number", "minimum": 0.0, "default": 0.0,
                               "description": "FFT crest foam persists and fades over this many seconds after the crest passed; 0 = off" },
             "whitecaps_from_wind": { "type": "boolean", "default": false,
-                                     "description": "Whitecap coverage follows wind_speed_mps (Monahan W ~ U^3.41; crest_foam_threshold kept at 8 m/s)" }
+                                     "description": "Whitecap coverage follows wind_speed_mps (Monahan W ~ U^3.41; crest_foam_threshold kept at 8 m/s)" },
+            "ripple_strength": { "type": "number", "minimum": 0.0, "maximum": 10.0, "default": 0.0,
+                                 "description": "Interactive ripples from bodies and characters moving through the surface; 0 = off, 1 = natural. The closest body with it on owns the one grid" },
+            "ripple_area_m": { "type": "number", "minimum": 1.0, "maximum": 128.0, "default": 16.0,
+                               "description": "Side (m) of the ripple grid that follows the camera" },
+            "ripple_resolution": { "type": "integer", "minimum": 64, "maximum": 1024, "default": 512,
+                                   "description": "Ripple grid cells per side" },
+            "ripple_decay_s": { "type": "number", "minimum": 0.1, "maximum": 30.0, "default": 2.5,
+                                "description": "A ripple shrinks to 1/e in this time; 7x this after the last contact it stops computing" },
+            "ripple_caustics": { "type": "number", "minimum": 0.0, "maximum": 4.0, "default": 1.0,
+                                 "description": "Sunlight the ripples focus on the bed; 0 = off" },
+            "ripple_caustics_depth_m": { "type": "number", "minimum": 0.05, "maximum": 20.0, "default": 1.0,
+                                         "description": "Water depth (m) the ripple light is sharpest at" }
           }
         },
         "Waterfall": {

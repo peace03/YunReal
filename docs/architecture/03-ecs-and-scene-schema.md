@@ -363,6 +363,11 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
   - `whitecaps_from_wind`(기본 false): 흰 물결 면적이 `wind_speed_mps`를 따릅니다. Monahan·O'Muircheartaigh(1980)의 면적 W = 3.84×10⁻⁶·U^3.41을 8 m/s 기준 비율로 바꾸고, 그 log2에 0.0625를 곱해 `crest_foam_threshold`를 옮깁니다(±0.4 클램프, 8 m/s에서 0). `crest_foam_threshold`는 8 m/s 바다 기준값으로 두면 됩니다. 계수는 `fft_ocean` 장면(JONSWAP, choppiness 0.8)의 문턱 스윕으로 맞췄습니다(13 m/s에서 약 5배 면적). 끄면 이전과 비트 동일합니다.
   - RT 반사 복원 패스(`"rt"`)도 `shallow_depth_m` 얕은 물 감쇠를 적용합니다(스테이지 2.5 묶음3부터).
   - 측정·전후 캡처와 JejuOlle 비교 절차: `docs/experiments/fft_ocean/REPORT.md`.
+- 상호작용 파문 (`ripple_*`, 기본 꺼짐): 물체와 캐릭터가 수면을 지날 때 고리 파문과 물결 자국을 만들고, 그 파문이 모은 햇빛을 바닥에 비춥니다. 기존 Gerstner·FFT 파도 위에 더해집니다. 기록·한계: `docs/experiments/interactive_water/LOG.md`, `IMPOSSIBLE.md`.
+  - `ripple_strength`(기본 0 = 끔, 이전과 비트 동일, 1 = 자연스러운 세기), `ripple_area_m`(16, 카메라 앞을 따라다니는 정사각 격자의 한 변), `ripple_resolution`(512, 64~1024), `ripple_decay_s`(2.5, 1/e로 줄어드는 시간), `ripple_caustics`(1, 바닥 빛무늬 세기, `caustics_intensity`가 0이어도 동작), `ripple_caustics_depth_m`(1, 빛이 가장 또렷한 수심. 실제 수심에 맞춥니다).
+  - 접촉: 움직이는 `RigidBody`+`Collider`(static과 트리거 제외), `CharacterController` 캡슐, `SkinnedCharacter`의 다리(수면을 지나는 허벅지·종아리·발, 골반이 잠기면 몸통). 한 프레임에 최대 32개입니다.
+  - 갱신: 시뮬레이션 시간 기준 고정 간격(60 Hz의 배수, 기본 120 Hz) Vulkan 컴퓨트입니다. 마지막 접촉 뒤 `7 × ripple_decay_s`가 지나면 멈추고 비용이 0이 됩니다. 켠 수체가 여럿이면 카메라에 가장 가까운 하나만 격자를 씁니다.
+  - 가장자리: 수체의 단단한 변(`edge_softness_m` 0)은 파문을 반사하고, 부드러운 변은 흡수합니다. 지형과 기둥은 반사하지 않습니다. 정점이 실제로 솟게 하려면 `clipmap_cell_m`을 격자 칸의 약 4배 이하(기본 격자에서 0.125 m 이하)로 둡니다. 더 크면 법선으로만 보입니다.
 - 알려진 한계: 물은 속도 버퍼를 쓰지 않아 TAA가 바닥 속도로 재투영합니다. 카메라가 수면 아래일 때의 수중 표현은 범위 밖입니다. RT-GI `rt_composite`는 물 픽셀을 아직 제외하지 않습니다.
 
 ## 6. World Partition HLOD 오프라인 베이크 (`yunreal_cli hlod bake`, ECR-G09)
