@@ -1,0 +1,15 @@
+{
+  "format": "yun.provenance",
+  "version": "1.0",
+  "asset": "monitor",
+  "source": "props/monitor.glb",
+  "license": "CC-BY-4.0",
+  "author": "NVIDIA",
+  "source_url": "https://huggingface.co/datasets/nvidia/simready-assets/tree/main/monitor_c01",
+  "title": "monitor_c01",
+  "tool": "yr::asset::condition_asset 1.0 (V-HACD 4.1 BSD-3-Clause for hulls)",
+  "unit": "meters",
+  "scale": 1,
+  "collider": "convex",
+  "hulls": 8
+}

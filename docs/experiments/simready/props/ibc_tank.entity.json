@@ -1,0 +1,9 @@
+{
+  "id": "ibc_tank",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/ibc_tank.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 180.55 },
+    "Collider": { "shape": "convex", "mesh": "props/ibc_tank.collision.glb" }
+  }
+}

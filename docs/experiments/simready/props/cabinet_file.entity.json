@@ -1,0 +1,9 @@
+{
+  "id": "cabinet_file",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/cabinet_file.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 152.14 },
+    "Collider": { "shape": "box", "half_extents": [0.18744037, 1.0000966, 0.4129402], "center": [0.0011942312, 1.0000889, -5.9604645e-08] }
+  }
+}

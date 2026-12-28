@@ -1,0 +1,15 @@
+{
+  "format": "yun.provenance",
+  "version": "1.0",
+  "asset": "storage_shelf",
+  "source": "props/storage_shelf.glb",
+  "license": "CC-BY-4.0",
+  "author": "NVIDIA",
+  "source_url": "https://huggingface.co/datasets/nvidia/simready-assets/tree/main/storage_shelf_basic_c01",
+  "title": "storage_shelf_basic_c01",
+  "tool": "yr::asset::condition_asset 1.0 (V-HACD 4.1 BSD-3-Clause for hulls)",
+  "unit": "meters",
+  "scale": 1,
+  "collider": "convex",
+  "hulls": 16
+}

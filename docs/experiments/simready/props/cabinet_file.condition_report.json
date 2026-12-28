@@ -1,0 +1,105 @@
+{
+   "source_path": "props/cabinet_file.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+      0,
+      0,
+      0
+   ],
+   "size_m": [
+      0.37488073,
+      2.000193,
+      0.8258804
+   ],
+   "triangles": 5199,
+   "lods": [
+      {
+         "triangles": 5199,
+         "target_error": 0
+      },
+      {
+         "triangles": 2658,
+         "target_error": 0.01
+      },
+      {
+         "triangles": 1568,
+         "target_error": 0.05
+      }
+   ],
+   "auto_lod": {
+      "levels": [
+         {
+            "triangles": 5199,
+            "ratio": 1,
+            "error_radius": 0,
+            "measured_max": 0,
+            "measured_mean": 0,
+            "permissive_meshes": 0
+         },
+         {
+            "triangles": 2599,
+            "ratio": 0.49990383,
+            "error_radius": 0.0033070066,
+            "measured_max": 0.0056836056,
+            "measured_mean": 0.0003680238,
+            "permissive_meshes": 1
+         },
+         {
+            "triangles": 1299,
+            "ratio": 0.24985574,
+            "error_radius": 0.026254132,
+            "measured_max": 0.0076092496,
+            "measured_mean": 0.0023235343,
+            "permissive_meshes": 2
+         }
+      ],
+      "acmr": 1.203693,
+      "overdraw": 1.0047451,
+      "ms": 46.4518
+   },
+   "collider_shape": "box",
+   "collider_center": [
+      0.0011942312,
+      1.0000889,
+      -5.9604645E-8
+   ],
+   "collider_half_extents": [
+      0.18744037,
+      1.0000966,
+      0.4129402
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 0.5866347,
+   "mesh_volume_m3": 0.70697886,
+   "proxy_volume_m3": 0.6192731,
+   "fit_ratio": 1.0556368,
+   "mass_kg": 152.14,
+   "decompose_ms": 57.201,
+   "material_fixes": [
+      {
+         "material": "cabinet_file",
+         "field": "base_color.r",
+         "before": 1,
+         "after": 0.9
+      },
+      {
+         "material": "cabinet_file",
+         "field": "base_color.g",
+         "before": 1,
+         "after": 0.9
+      },
+      {
+         "material": "cabinet_file",
+         "field": "base_color.b",
+         "before": 1,
+         "after": 0.9
+      }
+   ],
+   "entity_path": "props/cabinet_file.entity.json",
+   "collision_path": "",
+   "provenance_path": "props/cabinet_file.provenance.json",
+   "warnings": []
+}

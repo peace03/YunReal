@@ -1,0 +1,9 @@
+{
+  "id": "pipe_bundle",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/pipe_bundle.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 3669.05 },
+    "Collider": { "shape": "convex", "mesh": "props/pipe_bundle.collision.glb" }
+  }
+}

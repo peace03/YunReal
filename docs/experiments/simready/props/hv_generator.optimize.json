@@ -1,0 +1,13 @@
+{
+ "prop": "hv_generator",
+ "triangles": 7998,
+ "source_triangles": 578938,
+ "dropped_parts": 10,
+ "hidden_faces": 3852,
+ "surface_m2": 6.155,
+ "uv_used": 0.599,
+ "texture_px": 2048,
+ "black_share": 0.0,
+ "texels_per_m": 639,
+ "bytes": 1402240
+}

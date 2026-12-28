@@ -1,0 +1,17 @@
+{
+ "fallback": "en",
+ "locales": {
+  "ko": {
+   "credits.text": "3D 소품: SimReady Assets, 저작자 NVIDIA\nhttps://huggingface.co/datasets/nvidia/simready-assets\n라이선스: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)\nGLB 변환: CodePawl\n수정함: 메시 축소, 텍스처 베이킹, 충돌체 추가\n\nstorage_shelf_basic_c01, cabinet_file_a01\nibcTank_a02, Xray_machine_HVgenerator_a01\ndrum_steel_a01, chair_hospital_a01\nmonitor_c01, equipment_paintPressurePot_tank_a01\nengineComponent_water_pump_a01, pipe_plastic_gray_b08"
+  },
+  "en": {
+   "credits.text": "3D props: SimReady Assets by NVIDIA\nhttps://huggingface.co/datasets/nvidia/simready-assets\nLicense: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)\nGLB conversion: CodePawl\nModified: reduced meshes, baked textures, added colliders\n\nstorage_shelf_basic_c01, cabinet_file_a01\nibcTank_a02, Xray_machine_HVgenerator_a01\ndrum_steel_a01, chair_hospital_a01\nmonitor_c01, equipment_paintPressurePot_tank_a01\nengineComponent_water_pump_a01, pipe_plastic_gray_b08"
+  },
+  "ja": {
+   "credits.text": "3D小物: SimReady Assets、作者 NVIDIA\nhttps://huggingface.co/datasets/nvidia/simready-assets\nライセンス: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)\nGLB変換: CodePawl\n変更あり: メッシュ削減、テクスチャのベイク、衝突形状の追加\n\nstorage_shelf_basic_c01, cabinet_file_a01\nibcTank_a02, Xray_machine_HVgenerator_a01\ndrum_steel_a01, chair_hospital_a01\nmonitor_c01, equipment_paintPressurePot_tank_a01\nengineComponent_water_pump_a01, pipe_plastic_gray_b08"
+  },
+  "de": {
+   "credits.text": "3D-Requisiten: SimReady Assets von NVIDIA\nhttps://huggingface.co/datasets/nvidia/simready-assets\nLizenz: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)\nGLB-Konvertierung: CodePawl\nBearbeitet: Netze reduziert, Texturen gebacken, Kollision ergänzt\n\nstorage_shelf_basic_c01, cabinet_file_a01\nibcTank_a02, Xray_machine_HVgenerator_a01\ndrum_steel_a01, chair_hospital_a01\nmonitor_c01, equipment_paintPressurePot_tank_a01\nengineComponent_water_pump_a01, pipe_plastic_gray_b08"
+  }
+ }
+}

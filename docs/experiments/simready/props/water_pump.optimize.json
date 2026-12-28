@@ -1,0 +1,13 @@
+{
+ "prop": "water_pump",
+ "triangles": 8999,
+ "source_triangles": 136372,
+ "dropped_parts": 0,
+ "hidden_faces": 4522,
+ "surface_m2": 0.062,
+ "uv_used": 0.429,
+ "texture_px": 512,
+ "black_share": 0.0,
+ "texels_per_m": 1346,
+ "bytes": 554340
+}

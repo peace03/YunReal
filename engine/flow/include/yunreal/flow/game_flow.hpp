@@ -32,6 +32,7 @@ enum class ScreenId : u8 {
     Settings,
     Ending,
     CameraComfort, ///< opened from Settings, edits the same draft
+    Credits,       ///< asset credits from the game string `credits.text`; Title shows its button only when set
     Custom,
 };
 
@@ -180,7 +181,7 @@ public:
     GameFlowStack(const GameFlowStack&) = delete;
     GameFlowStack& operator=(const GameFlowStack&) = delete;
 
-    /// Loads all 8 frontend screen documents into IUIBackend, initializes settings/slots,
+    /// Loads all 9 frontend screen documents into IUIBackend, initializes settings/slots,
     /// and pushes the initial screen (default: Title).
     [[nodiscard]] Result<void> initialize(ScreenId initial_screen = ScreenId::Title);
     void shutdown();

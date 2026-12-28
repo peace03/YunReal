@@ -1,0 +1,102 @@
+{
+ "storage_shelf": {
+  "rest_height_mm": -0.5,
+  "slide_mm": 0.0,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   -0.0,
+   -90.0,
+   -0.0
+  ]
+ },
+ "cabinet_file": {
+  "rest_height_mm": 0.0,
+  "slide_mm": 0.1,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   0.0,
+   -90.0,
+   -0.0
+  ]
+ },
+ "ibc_tank": {
+  "rest_height_mm": -1.3,
+  "slide_mm": 0.3,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   0.03,
+   -90.0,
+   -0.12
+  ]
+ },
+ "hv_generator": {
+  "rest_height_mm": 0.1,
+  "slide_mm": 0.0,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   0.0,
+   -90.0,
+   -0.0
+  ]
+ },
+ "drum_steel": {
+  "rest_height_mm": -0.8,
+  "slide_mm": 0.2,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   -0.09,
+   -90.0,
+   -0.06
+  ]
+ },
+ "chair": {
+  "rest_height_mm": -10.3,
+  "slide_mm": 1.7,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   -0.16,
+   -60.01,
+   0.46
+  ]
+ },
+ "monitor": {
+  "rest_height_mm": -7.4,
+  "slide_mm": 0.5,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   -1.25,
+   -90.3,
+   4.01
+  ]
+ },
+ "pressure_tank": {
+  "rest_height_mm": -4.5,
+  "slide_mm": 0.1,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   0.06,
+   -90.0,
+   -0.06
+  ]
+ },
+ "water_pump": {
+  "rest_height_mm": -7.7,
+  "slide_mm": 3.7,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   24.68,
+   -86.36,
+   9.09
+  ]
+ },
+ "pipe_bundle": {
+  "rest_height_mm": -29.1,
+  "slide_mm": 0.1,
+  "drift_last_1s_mm": 0.0,
+  "rotation": [
+   -0.11,
+   0.0,
+   -2.36
+  ]
+ }
+}

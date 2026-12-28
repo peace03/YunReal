@@ -10,6 +10,7 @@
 #include "yunreal/ui/rmlui_backend.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cstdlib>
 #include <string>
@@ -493,4 +494,42 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
 
     audio_eng.shutdown();
     _putenv_s("YR_USER_DATA_DIR", "");
+}
+
+TEST_CASE("Credits screen shows the game's asset credits and stays hidden without them", "[flow][credits]") {
+    platform::InputActionSystem input;
+    audio::AudioEngine audio_eng;
+    REQUIRE(audio_eng.initialize({.backend = audio::AudioBackend::Null}).has_value());
+    PlatformInputContextPort input_port(&input);
+    PlatformInputContextPort::register_default_flow_contexts(input);
+    input.set_context("gameplay");
+    AudioSnapshotController audio_ctrl(&audio_eng);
+    auto ui = create_rmlui_backend();
+    REQUIRE(ui->initialize({.width = 1280, .height = 720, .headless_no_gpu = true}).has_value());
+
+    StringTable table = make_default_frontend_strings();
+    const std::vector<std::string> locales = {"ko", "en", "ja", "de"};
+    const bool with_credits = GENERATE(false, true);
+    if (with_credits) {
+        for (const std::string& locale : locales) {
+            table.set(locale, "credits.text",
+                      "SimReady Assets by NVIDIA, CC BY 4.0\nhttps://huggingface.co/datasets/nvidia/simready-assets");
+        }
+    }
+    ui->load_string_table(table);
+
+    GameFlowStack flow(ui.get(), &input_port, &audio_ctrl);
+    REQUIRE(flow.initialize(ScreenId::Title).has_value());
+    CHECK(ui->focus_element("title", "btn_settings"));
+    send_key(input, flow, "down");
+    CHECK(ui->focused_element_id() == (with_credits ? "btn_credits" : "btn_ending"));
+    if (with_credits) {
+        send_key(input, flow, "return");
+        CHECK(flow.top_screen() == ScreenId::Credits);
+        CHECK(flow.status().active_screen == "credits");
+        CHECK(run_localization_overflow_qa(*ui, "credits", locales).passed);
+        CHECK(flow.handle_action("flow.back"));
+        CHECK(flow.top_screen() == ScreenId::Title);
+    }
+    audio_eng.shutdown();
 }

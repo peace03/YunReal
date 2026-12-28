@@ -1,0 +1,9 @@
+{
+  "id": "pressure_tank",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/pressure_tank.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 55.21 },
+    "Collider": { "shape": "convex", "mesh": "props/pressure_tank.collision.glb" }
+  }
+}

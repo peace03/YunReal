@@ -1,0 +1,13 @@
+{
+ "prop": "ibc_tank",
+ "triangles": 13999,
+ "source_triangles": 135566,
+ "dropped_parts": 11,
+ "hidden_faces": 7244,
+ "surface_m2": 11.82,
+ "uv_used": 0.313,
+ "texture_px": 2048,
+ "black_share": 0.0,
+ "texels_per_m": 333,
+ "bytes": 1755572
+}

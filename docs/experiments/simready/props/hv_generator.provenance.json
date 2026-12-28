@@ -1,0 +1,15 @@
+{
+  "format": "yun.provenance",
+  "version": "1.0",
+  "asset": "hv_generator",
+  "source": "props/hv_generator.glb",
+  "license": "CC-BY-4.0",
+  "author": "NVIDIA",
+  "source_url": "https://huggingface.co/datasets/nvidia/simready-assets/tree/main/Xray_machine_HVgenerator_a01",
+  "title": "Xray_machine_HVgenerator_a01",
+  "tool": "yr::asset::condition_asset 1.0 (V-HACD 4.1 BSD-3-Clause for hulls)",
+  "unit": "meters",
+  "scale": 1,
+  "collider": "box",
+  "hulls": 0
+}

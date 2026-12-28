@@ -1,4 +1,4 @@
-// Item 235 (Phase G1-b): RmlUi 6.3 RML + RCSS templates for all 8 game flow screens.
+// Item 235 (Phase G1-b): RmlUi 6.3 RML + RCSS templates for all 9 game flow screens.
 // Uses RmlUi 6.3 custom properties var(--name), CSS transitions, data-model="flow"
 // bindings, {{@key}} localization tokens, and zero-overflow responsive geometry across ko/en/ja/de.
 
@@ -278,6 +278,12 @@ button:focus .slider-fill {
     border-radius: var(--space-100);
     color: #ffffff;
 }
+.credits-text {
+    font-size: var(--type-caption);
+    line-height: var(--line-caption);
+    white-space: pre-wrap;
+    margin-bottom: var(--space-600);
+}
 .hud-hidden {
     display: none;
 }
@@ -302,6 +308,7 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
       <button id="btn_new_game" data-nav="1" data-action="title.new_game"><div class="face">{{@title.new_game}}</div></button>
       <button id="btn_save_load" data-nav="1" data-action="title.save_load"><div class="face">{{@title.save_load}}</div></button>
       <button id="btn_settings" data-nav="1" data-action="title.settings"><div class="face">{{@title.settings}}</div></button>
+      <button id="btn_credits" data-nav="1" data-action="title.credits" data-class-hud-hidden="credits_hidden"><div class="face">{{@title.credits}}</div></button>
       <button id="btn_ending" data-nav="1" data-action="title.ending" data-class-hud-hidden="host_gameplay"><div class="face">{{@title.ending_preview}}</div></button>
       <button id="btn_quit" data-nav="1" data-action="title.quit"><div class="face">{{@title.quit}}</div></button>
     </div>
@@ -503,6 +510,20 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
     <div class="menu-list">
       <button id="btn_ending_title" data-nav="1" data-action="ending.title"><div class="face">{{@ending.title}}</div></button>
       <button id="btn_ending_quit" data-nav="1" data-action="ending.quit"><div class="face">{{@ending.quit}}</div></button>
+    </div>
+    <div class="hint">{{@title.hint}}</div>
+  </div>
+</div>
+)rml");
+
+        case ScreenId::Credits:
+            return wrap_rml(R"rml(
+<div class="backdrop">
+  <div class="card card-wide">
+    <div id="credits_header" class="title">{{@credits.header}}</div>
+    <div id="credits_text" class="credits-text">{{credits_text}}</div>
+    <div class="menu-list">
+      <button id="btn_credits_back" data-nav="1" data-action="flow.back"><div class="face">{{@credits.back}}</div></button>
     </div>
     <div class="hint">{{@title.hint}}</div>
   </div>

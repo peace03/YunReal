@@ -1,0 +1,15 @@
+{
+  "format": "yun.provenance",
+  "version": "1.0",
+  "asset": "ibc_tank",
+  "source": "props/ibc_tank.glb",
+  "license": "CC-BY-4.0",
+  "author": "NVIDIA",
+  "source_url": "https://huggingface.co/datasets/nvidia/simready-assets/tree/main/ibcTank_a02",
+  "title": "ibcTank_a02",
+  "tool": "yr::asset::condition_asset 1.0 (V-HACD 4.1 BSD-3-Clause for hulls)",
+  "unit": "meters",
+  "scale": 1,
+  "collider": "convex",
+  "hulls": 8
+}

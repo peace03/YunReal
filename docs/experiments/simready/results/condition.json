@@ -1,0 +1,582 @@
+{
+ "storage_shelf": {
+  "triangles": 15999,
+  "lods": [
+   {
+    "triangles": 15999,
+    "target_error": 0
+   },
+   {
+    "triangles": 12450,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 12450,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 15999,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 7998,
+     "ratio": 0.49990624,
+     "error_radius": 0.006921275,
+     "measured_max": 0.004331215,
+     "measured_mean": 0.000308471,
+     "permissive_meshes": 1
+    },
+    {
+     "triangles": 3979,
+     "ratio": 0.24870305,
+     "error_radius": 0.021012913,
+     "measured_max": 0.010208223,
+     "measured_mean": 0.0005475503,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.3988999,
+   "overdraw": 1.1101176,
+   "ms": 210.1096
+  },
+  "collider_shape": "convex",
+  "hull_count": 16,
+  "fit_ratio": 0.1613969,
+  "mass_kg": 80,
+  "size_m": [
+   0.841285,
+   2.245332,
+   1.9667902
+  ],
+  "warnings": []
+ },
+ "cabinet_file": {
+  "triangles": 5199,
+  "lods": [
+   {
+    "triangles": 5199,
+    "target_error": 0
+   },
+   {
+    "triangles": 2658,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 1568,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 5199,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 2599,
+     "ratio": 0.49990383,
+     "error_radius": 0.0033070066,
+     "measured_max": 0.0056836056,
+     "measured_mean": 0.0003680238,
+     "permissive_meshes": 1
+    },
+    {
+     "triangles": 1299,
+     "ratio": 0.24985574,
+     "error_radius": 0.026254132,
+     "measured_max": 0.0076092496,
+     "measured_mean": 0.0023235343,
+     "permissive_meshes": 2
+    }
+   ],
+   "acmr": 1.203693,
+   "overdraw": 1.0047451,
+   "ms": 46.4518
+  },
+  "collider_shape": "box",
+  "hull_count": 0,
+  "fit_ratio": 1.0556368,
+  "mass_kg": 152.14,
+  "size_m": [
+   0.37488073,
+   2.000193,
+   0.8258804
+  ],
+  "warnings": []
+ },
+ "ibc_tank": {
+  "triangles": 13999,
+  "lods": [
+   {
+    "triangles": 13999,
+    "target_error": 0
+   },
+   {
+    "triangles": 6997,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 4090,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 13999,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 6999,
+     "ratio": 0.4999643,
+     "error_radius": 0.0153189795,
+     "measured_max": 0.0133619215,
+     "measured_mean": 0.0009821149,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 3498,
+     "ratio": 0.249875,
+     "error_radius": 0.024150562,
+     "measured_max": 0.019441757,
+     "measured_mean": 0.002461196,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.1295092,
+   "overdraw": 1.1545422,
+   "ms": 98.4578
+  },
+  "collider_shape": "convex",
+  "hull_count": 8,
+  "fit_ratio": 0.5217,
+  "mass_kg": 180.55,
+  "size_m": [
+   1.0474609,
+   1.2028621,
+   1.2554493
+  ],
+  "warnings": []
+ },
+ "hv_generator": {
+  "triangles": 7998,
+  "lods": [
+   {
+    "triangles": 7998,
+    "target_error": 0
+   },
+   {
+    "triangles": 3999,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 3999,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 7998,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 3999,
+     "ratio": 0.5,
+     "error_radius": 0.015378631,
+     "measured_max": 0.009744124,
+     "measured_mean": 0.0007206828,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 1999,
+     "ratio": 0.24993749,
+     "error_radius": 0.012018121,
+     "measured_max": 0.009867417,
+     "measured_mean": 0.0014987002,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.3229557,
+   "overdraw": 1.0086238,
+   "ms": 104.3587
+  },
+  "collider_shape": "box",
+  "hull_count": 0,
+  "fit_ratio": 1.5975229,
+  "mass_kg": 16.06,
+  "size_m": [
+   0.61980265,
+   0.93136865,
+   0.97238225
+  ],
+  "warnings": []
+ },
+ "drum_steel": {
+  "triangles": 5000,
+  "lods": [
+   {
+    "triangles": 5000,
+    "target_error": 0
+   },
+   {
+    "triangles": 2499,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 1663,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 5000,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 2499,
+     "ratio": 0.4998,
+     "error_radius": 0.017309738,
+     "measured_max": 0.018589295,
+     "measured_mean": 0.0014142718,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 1250,
+     "ratio": 0.25,
+     "error_radius": 0.021015707,
+     "measured_max": 0.017386278,
+     "measured_mean": 0.0032435157,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.206,
+   "overdraw": 1.018794,
+   "ms": 51.6933
+  },
+  "collider_shape": "convex",
+  "hull_count": 8,
+  "fit_ratio": 1.234261,
+  "mass_kg": 102.3,
+  "size_m": [
+   0.64188826,
+   0.8682902,
+   0.6574942
+  ],
+  "warnings": []
+ },
+ "chair": {
+  "triangles": 13971,
+  "lods": [
+   {
+    "triangles": 13971,
+    "target_error": 0
+   },
+   {
+    "triangles": 6983,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 4855,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 13971,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 6983,
+     "ratio": 0.49982107,
+     "error_radius": 0.0066817966,
+     "measured_max": 0.008391777,
+     "measured_mean": 0.0005369177,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 3492,
+     "ratio": 0.24994631,
+     "error_radius": 0.01207003,
+     "measured_max": 0.015907317,
+     "measured_mean": 0.0013921525,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.1985542,
+   "overdraw": 1.1126927,
+   "ms": 210.3602
+  },
+  "collider_shape": "convex",
+  "hull_count": 16,
+  "fit_ratio": 1.4751941,
+  "mass_kg": 51.66,
+  "size_m": [
+   0.7332083,
+   1.3239404,
+   0.74402845
+  ],
+  "warnings": []
+ },
+ "monitor": {
+  "triangles": 4000,
+  "lods": [
+   {
+    "triangles": 4000,
+    "target_error": 0
+   },
+   {
+    "triangles": 2000,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 800,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 4000,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 1999,
+     "ratio": 0.49975,
+     "error_radius": 0.0033473792,
+     "measured_max": 0.011119555,
+     "measured_mean": 0.00037077855,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 999,
+     "ratio": 0.24975,
+     "error_radius": 0.032661576,
+     "measured_max": 0.013842823,
+     "measured_mean": 0.0014966711,
+     "permissive_meshes": 0
+    }
+   ],
+   "acmr": 1.0505,
+   "overdraw": 1.0131205,
+   "ms": 66.9641
+  },
+  "collider_shape": "convex",
+  "hull_count": 8,
+  "fit_ratio": 1.4424075,
+  "mass_kg": 3.78,
+  "size_m": [
+   0.07627067,
+   0.38634226,
+   0.18320644
+  ],
+  "warnings": []
+ },
+ "pressure_tank": {
+  "triangles": 14000,
+  "lods": [
+   {
+    "triangles": 14000,
+    "target_error": 0
+   },
+   {
+    "triangles": 6986,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 5175,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 14000,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 6991,
+     "ratio": 0.49935713,
+     "error_radius": 0.007902483,
+     "measured_max": 0.010573598,
+     "measured_mean": 0.0006699865,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 3499,
+     "ratio": 0.24992858,
+     "error_radius": 0.014176531,
+     "measured_max": 0.015718479,
+     "measured_mean": 0.001708721,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.2290714,
+   "overdraw": 1.0415376,
+   "ms": 171.3299
+  },
+  "collider_shape": "convex",
+  "hull_count": 8,
+  "fit_ratio": 1.2224696,
+  "mass_kg": 55.21,
+  "size_m": [
+   0.41845554,
+   0.4952267,
+   0.41832858
+  ],
+  "warnings": []
+ },
+ "water_pump": {
+  "triangles": 8999,
+  "lods": [
+   {
+    "triangles": 8999,
+    "target_error": 0
+   },
+   {
+    "triangles": 4499,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 3260,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 8999,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 4499,
+     "ratio": 0.49994445,
+     "error_radius": 0.016589845,
+     "measured_max": 0.015912106,
+     "measured_mean": 0.0012484677,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 2248,
+     "ratio": 0.24980554,
+     "error_radius": 0.027591715,
+     "measured_max": 0.04592589,
+     "measured_mean": 0.0034162344,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.2336926,
+   "overdraw": 1.0842515,
+   "ms": 92.2576
+  },
+  "collider_shape": "convex",
+  "hull_count": 8,
+  "fit_ratio": 1.0061964,
+  "mass_kg": 1,
+  "size_m": [
+   0.14071867,
+   0.10980328,
+   0.09419003
+  ],
+  "warnings": []
+ },
+ "pipe_bundle": {
+  "triangles": 6998,
+  "lods": [
+   {
+    "triangles": 6998,
+    "target_error": 0
+   },
+   {
+    "triangles": 3900,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 3552,
+    "target_error": 0.05
+   }
+  ],
+  "auto_lod": {
+   "levels": [
+    {
+     "triangles": 6998,
+     "ratio": 1,
+     "error_radius": 0,
+     "measured_max": 0,
+     "measured_mean": 0,
+     "permissive_meshes": 0
+    },
+    {
+     "triangles": 3676,
+     "ratio": 0.52529293,
+     "error_radius": 0.029203152,
+     "measured_max": 0.010408207,
+     "measured_mean": 0.00076214375,
+     "permissive_meshes": 1
+    },
+    {
+     "triangles": 2594,
+     "ratio": 0.37067732,
+     "error_radius": 0.7958479,
+     "measured_max": 0.07842032,
+     "measured_mean": 0.0029895874,
+     "permissive_meshes": 1
+    }
+   ],
+   "acmr": 1.1298943,
+   "overdraw": 1.2296481,
+   "ms": 271.7607
+  },
+  "collider_shape": "convex",
+  "hull_count": 8,
+  "fit_ratio": 1.9537773,
+  "mass_kg": 3669.05,
+  "size_m": [
+   1.0877662,
+   0.68310547,
+   7.0032434
+  ],
+  "warnings": []
+ }
+}

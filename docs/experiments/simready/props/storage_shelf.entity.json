@@ -1,0 +1,9 @@
+{
+  "id": "storage_shelf",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/storage_shelf.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 80 },
+    "Collider": { "shape": "convex", "mesh": "props/storage_shelf.collision.glb" }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "hv_generator",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/hv_generator.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 16.06 },
+    "Collider": { "shape": "box", "half_extents": [0.30990133, 0.46568432, 0.48619112], "center": [-1.0550022e-05, 0.46555856, 0] }
+  }
+}

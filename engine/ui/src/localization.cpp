@@ -176,6 +176,9 @@ StringTable make_default_frontend_strings() {
     add("title.save_load", "저장 / 불러오기", "Save / Load", "セーブ / ロード", "Speichern / Laden");
     add("title.settings", "환경 설정", "Settings", "設定", "Einstellungen");
     add("title.ending_preview", "엔딩 보기", "View Ending", "エンディング", "Ende ansehen");
+    add("title.credits", "크레딧", "Credits", "クレジット", "Mitwirkende");
+    add("credits.header", "크레딧", "Credits", "クレジット", "Mitwirkende");
+    add("credits.back", "뒤로", "Back", "戻る", "Zurück");
     add("title.quit", "종료", "Quit", "終了", "Beenden");
     add("title.hint", "방향키 / 패드 D-Pad 이동 · Enter / A 확인 · Esc / B 뒤로",
         "Arrows / D-Pad Move · Enter / A Confirm · Esc / B Back",

@@ -1,0 +1,9 @@
+{
+  "id": "water_pump",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/water_pump.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 1 },
+    "Collider": { "shape": "convex", "mesh": "props/water_pump.collision.glb" }
+  }
+}

@@ -10,7 +10,7 @@ namespace yr::flow {
 
 namespace {
 
-constexpr std::array<ScreenId, 8> kBuiltInScreens = {
+constexpr std::array<ScreenId, 9> kBuiltInScreens = {
     ScreenId::Title,
     ScreenId::SaveLoad,
     ScreenId::Loading,
@@ -19,6 +19,7 @@ constexpr std::array<ScreenId, 8> kBuiltInScreens = {
     ScreenId::Settings,
     ScreenId::CameraComfort,
     ScreenId::Ending,
+    ScreenId::Credits,
 };
 
 constexpr std::array<std::pair<u32, u32>, 4> kResolutions = {{
@@ -102,6 +103,7 @@ std::string_view screen_id_name(ScreenId id) noexcept {
         case ScreenId::Settings: return "settings";
         case ScreenId::Ending: return "ending";
         case ScreenId::CameraComfort: return "camera_comfort";
+        case ScreenId::Credits: return "credits";
         case ScreenId::Custom: return "custom";
     }
     return "unknown";
@@ -116,6 +118,7 @@ ScreenId parse_screen_id(std::string_view name) noexcept {
     if (name == "settings") return ScreenId::Settings;
     if (name == "camera_comfort") return ScreenId::CameraComfort;
     if (name == "ending") return ScreenId::Ending;
+    if (name == "credits") return ScreenId::Credits;
     return ScreenId::Custom;
 }
 
@@ -207,6 +210,9 @@ ScreenPolicy GameFlowStack::policy_for(ScreenId screen) {
         case ScreenId::Ending:
             return {.id = screen, .doc_id = "ending", .input_context = "ui_ending",
                     .audio_snapshot = make_ending_audio_snapshot(), .pauses_simulation = true, .transparent = false};
+        case ScreenId::Credits:
+            return {.id = screen, .doc_id = "credits", .input_context = "ui_title",
+                    .audio_snapshot = make_menu_audio_snapshot(), .pauses_simulation = true, .transparent = false};
         default:
             return {.id = ScreenId::Custom, .doc_id = "custom", .input_context = "ui_title",
                     .audio_snapshot = make_menu_audio_snapshot(), .pauses_simulation = true, .transparent = false};
@@ -452,6 +458,9 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
     }
     if (action_id == "title.settings" || action_id == "pause.settings") {
         return static_cast<bool>(push(ScreenId::Settings));
+    }
+    if (action_id == "title.credits") {
+        return static_cast<bool>(push(ScreenId::Credits));
     }
     if (action_id == "title.ending" || action_id == "pause.ending") {
         return static_cast<bool>(finish_game({}));
@@ -853,6 +862,12 @@ void GameFlowStack::sync_data_model() {
                          ? profile_.scene_label + "  " + clock_str(play_time_s_)
                          : "Input: " + input_->active_context() + " | Audio: " + audio_->current().name +
                                " (" + pct_str(audio_->effective_master_volume()) + ")");
+
+    // translate() returns the key itself when the game has no such string.
+    const std::string credits = ui_->translate("credits.text");
+    const bool no_credits = credits.empty() || credits == "credits.text";
+    ui_->bind_bool("flow", "credits_hidden", no_credits);
+    ui_->bind_string("flow", "credits_text", no_credits ? std::string(" ") : credits);
 
     ui_->bind_bool("flow", "reticle_hidden", !settings_.comfort.reticle);
 

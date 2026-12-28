@@ -1,0 +1,9 @@
+{
+  "id": "drum_steel",
+  "components": {
+    "Transform": { "position": [0, 0, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "props/drum_steel.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 102.3 },
+    "Collider": { "shape": "convex", "mesh": "props/drum_steel.collision.glb" }
+  }
+}

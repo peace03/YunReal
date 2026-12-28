@@ -1,0 +1,13 @@
+{
+ "prop": "drum_steel",
+ "triangles": 5000,
+ "source_triangles": 100452,
+ "dropped_parts": 0,
+ "hidden_faces": 8625,
+ "surface_m2": 2.45,
+ "uv_used": 0.392,
+ "texture_px": 1024,
+ "black_share": 0.0,
+ "texels_per_m": 410,
+ "bytes": 496868
+}

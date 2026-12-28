@@ -12,6 +12,8 @@
 #include <glaze/glaze.hpp>
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -56,6 +58,7 @@ struct EnableParams {
     std::optional<bool> enable;
     std::string initial_screen = "title";
     std::string locale = "ko";
+    std::string strings; ///< a game's *.strings.json merged over the defaults
     u32 width = 1280;
     u32 height = 720;
 };
@@ -228,7 +231,7 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
     };
 
     const auto ensure_enabled = [this](u32 w, u32 h, std::string_view locale,
-                                       flow::ScreenId initial) -> Result<void> {
+                                       flow::ScreenId initial, const std::string& strings = {}) -> Result<void> {
         if (flow_ui_rt && flow_ui_rt->flow) return {};
         auto rt = std::unique_ptr<FlowUiRuntime, FlowUiRuntimeDeleter>(new FlowUiRuntime());
         rt->ui = ui::create_rmlui_backend();
@@ -240,6 +243,16 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
         desc.dp_ratio = ui::reference_dp_ratio(desc.width, desc.height);
         desc.enable_debugger = true;
         if (auto r = rt->ui->initialize(desc); !r) return r;
+        if (!strings.empty()) {
+            std::ifstream in(detail::path_from_utf8(strings), std::ios::binary);
+            if (!in) return make_error(ErrorCode::IoError, "cannot read strings file", strings);
+            const std::string text{std::istreambuf_iterator<char>(in), {}};
+            ui::StringTable table = ui::make_default_frontend_strings();
+            ui::StringTable own;
+            if (auto r = own.load_json(text); !r) return r;
+            table.merge(own);
+            rt->ui->load_string_table(table);
+        }
 
         flow::PlatformInputContextPort::register_default_flow_contexts(rt->input);
         rt->input.set_context("gameplay");
@@ -287,14 +300,14 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
     registry.register_tool(
         {.name = "flow.status",
          .description = "Item 235 (G1-b) GameFlow & RmlUi 6.3 status and enable/disable toggle (default off, 0-pixel).",
-         .input_schema_json = R"({"type":"object","properties":{"enable":{"type":"boolean"},"initial_screen":{"type":"string"},"locale":{"type":"string"},"width":{"type":"integer"},"height":{"type":"integer"}}})"},
+         .input_schema_json = R"({"type":"object","properties":{"enable":{"type":"boolean"},"initial_screen":{"type":"string"},"locale":{"type":"string"},"strings":{"type":"string"},"width":{"type":"integer"},"height":{"type":"integer"}}})"},
         [this, ensure_enabled, make_status](std::string_view params) -> Result<std::string> {
             auto p = parse_p<EnableParams>(params, "flow.status");
             if (!p) return std::unexpected(p.error());
             if (p->enable.has_value()) {
                 if (*p->enable) {
                     if (auto r = ensure_enabled(p->width, p->height, p->locale,
-                                                flow::parse_screen_id(p->initial_screen)); !r) {
+                                                flow::parse_screen_id(p->initial_screen), p->strings); !r) {
                         return std::unexpected(r.error());
                     }
                 } else {
@@ -306,7 +319,7 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
 
     registry.register_tool(
         {.name = "flow.push",
-         .description = "Push a frontend screen (title|saveload|loading|gameplay|pause|settings|camera_comfort|ending).",
+         .description = "Push a frontend screen (title|saveload|loading|gameplay|pause|settings|camera_comfort|ending|credits).",
          .input_schema_json = R"({"type":"object","properties":{"screen":{"type":"string"}},"required":["screen"]})"},
         [this, ensure_enabled, make_status](std::string_view params) -> Result<std::string> {
             auto p = parse_p<ScreenParams>(params, "flow.push");

@@ -1,0 +1,829 @@
+{
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666666666666666,
+  "seed": 7,
+  "gravity": [
+   0,
+   -9.81,
+   0
+  ]
+ },
+ "entities": [
+  {
+   "id": "cam",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6,
+      1.9,
+      4.6
+     ],
+     "rotation_euler_deg": [
+      -9.458059155408865,
+      1.7357045889283886,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 55,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": true
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      -48,
+      28,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1,
+      0.95,
+      0.88
+     ],
+     "intensity_lux": 60000,
+     "cast_shadows": true,
+     "shadow_max_distance": 30
+    }
+   }
+  },
+  {
+   "id": "sky",
+   "components": {
+    "SkyAtmosphere": {
+     "dynamic_sky": true,
+     "sun_intensity": 20
+    },
+    "PostProcessVolume": {
+     "taa_enabled": true,
+     "bloom_intensity": 0.03,
+     "auto_exposure_enabled": false,
+     "exposure_ev": 0.0,
+     "tonemap_look": 1
+    }
+   }
+  },
+  {
+   "id": "floor",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.1,
+      -1
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      16,
+      0.2,
+      14
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/floor.yun.mat.json"
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      8.0,
+      0.1,
+      7.0
+     ]
+    }
+   }
+  },
+  {
+   "id": "wall",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      1.6,
+      -6.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      16,
+      3.2,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall.yun.mat.json"
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      8.0,
+      1.6,
+      0.1
+     ]
+    }
+   }
+  },
+  {
+   "id": "table",
+   "components": {
+    "Transform": {
+     "position": [
+      3.15,
+      0.4,
+      -1.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.7,
+      0.8,
+      0.8
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/table.yun.mat.json"
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.85,
+      0.4,
+      0.4
+     ]
+    }
+   }
+  },
+  {
+   "id": "cam_storage_shelf",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.77175,
+      2.7179,
+      1.6162999999999998
+     ],
+     "rotation_euler_deg": [
+      -22.25757559781857,
+      -22.145180038223288,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "storage_shelf",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.3,
+      0.0,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/storage_shelf.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 80
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/storage_shelf.collision.glb"
+    }
+   }
+  },
+  {
+   "id": "cam_cabinet_file",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.6165,
+      2.2122,
+      0.7433999999999998
+     ],
+     "rotation_euler_deg": [
+      -22.25757559781857,
+      -22.145180038223284,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "cabinet_file",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0.0,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/cabinet_file.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 152.14
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.18744037,
+      1.0000966,
+      0.4129402
+     ],
+     "center": [
+      0.0011942312,
+      1.0000889,
+      -5.9604645e-08
+     ]
+    }
+   }
+  },
+  {
+   "id": "cam_ibc_tank",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.9642499999999998,
+      1.6469,
+      0.36929999999999996
+     ],
+     "rotation_euler_deg": [
+      -22.257575597818565,
+      -22.14518003822328,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ibc_tank",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.0,
+      0.0,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/ibc_tank.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 180.55
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/ibc_tank.collision.glb"
+    }
+   }
+  },
+  {
+   "id": "cam_hv_generator",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.2308,
+      1.2634400000000001,
+      -0.20432000000000006
+     ],
+     "rotation_euler_deg": [
+      -22.25757559781857,
+      -22.145180038223284,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "hv_generator",
+   "components": {
+    "Transform": {
+     "position": [
+      0.5,
+      0.0,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/hv_generator.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 16.06
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.30990133,
+      0.46568432,
+      0.48619112
+     ],
+     "center": [
+      -1.0550022e-05,
+      0.46555856,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "id": "cam_drum_steel",
+   "components": {
+    "Transform": {
+     "position": [
+      0.9910000000000001,
+      1.0912,
+      -0.5036
+     ],
+     "rotation_euler_deg": [
+      -22.257575597818565,
+      -22.145180038223284,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "drum_steel",
+   "components": {
+    "Transform": {
+     "position": [
+      1.6,
+      0.0,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/drum_steel.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 102.3
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/drum_steel.collision.glb"
+    }
+   }
+  },
+  {
+   "id": "cam_chair",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6677000000000002,
+      1.56364,
+      1.5450799999999996
+     ],
+     "rotation_euler_deg": [
+      -22.25757559781857,
+      -22.145180038223284,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "chair",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -0.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      -60,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/chair.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 51.66
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/chair.collision.glb"
+    }
+   }
+  },
+  {
+   "id": "cam_monitor",
+   "components": {
+    "Transform": {
+     "position": [
+      2.3564000000000003,
+      1.25448,
+      -1.30144
+     ],
+     "rotation_euler_deg": [
+      -22.25757559781857,
+      -22.145180038223273,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "monitor",
+   "components": {
+    "Transform": {
+     "position": [
+      2.6,
+      0.8,
+      -1.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/monitor.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 3.78
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/monitor.collision.glb"
+    }
+   }
+  },
+  {
+   "id": "cam_pressure_tank",
+   "components": {
+    "Transform": {
+     "position": [
+      2.8143000000000002,
+      1.46876,
+      -0.95228
+     ],
+     "rotation_euler_deg": [
+      -22.25757559781857,
+      -22.145180038223284,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "pressure_tank",
+   "components": {
+    "Transform": {
+     "position": [
+      3.2,
+      0.8,
+      -1.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/pressure_tank.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 55.21
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/pressure_tank.collision.glb"
+    }
+   }
+  },
+  {
+   "id": "cam_water_pump",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5985,
+      0.9652000000000001,
+      -1.5506
+     ],
+     "rotation_euler_deg": [
+      -22.25757559781855,
+      -22.14518003822331,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "water_pump",
+   "components": {
+    "Transform": {
+     "position": [
+      3.7,
+      0.8,
+      -1.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/water_pump.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 1
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/water_pump.collision.glb"
+    }
+   }
+  },
+  {
+   "id": "cam_pipe_bundle",
+   "components": {
+    "Transform": {
+     "position": [
+      1.9550000000000005,
+      3.6459999999999995,
+      5.481999999999999
+     ],
+     "rotation_euler_deg": [
+      -22.257575597818565,
+      -22.145180038223284,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.02,
+     "far_plane": 100,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "pipe_bundle",
+   "components": {
+    "Transform": {
+     "position": [
+      5.0,
+      0.0,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "props/pipe_bundle.glb"
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 3669.05
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "props/pipe_bundle.collision.glb"
+    }
+   }
+  }
+ ]
+}

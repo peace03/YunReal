@@ -1,0 +1,68 @@
+{
+ "empty": {
+  "gpu_ms_runs": [
+   2.115,
+   2.098,
+   2.112
+  ],
+  "gpu_ms": 2.112,
+  "frame_p50_ms": 2.65,
+  "frame_p99_ms": 2.953,
+  "shadow_ms": 0.087,
+  "gbuffer_ms": 0.219,
+  "scene_draws": 3,
+  "scene_materials": 3,
+  "material_texture_mb": 0.0,
+  "vram_usage_mb": 434,
+  "lod_instances": [
+   3,
+   0,
+   0
+  ],
+  "triangles_all_passes": 189
+ },
+ "original": {
+  "gpu_ms_runs": [
+   4.311,
+   4.658,
+   4.722
+  ],
+  "gpu_ms": 4.658,
+  "frame_p50_ms": 5.196,
+  "frame_p99_ms": 7.427,
+  "shadow_ms": 1.916,
+  "gbuffer_ms": 0.877,
+  "scene_draws": 147,
+  "scene_materials": 60,
+  "material_texture_mb": 615.4,
+  "vram_usage_mb": 1165,
+  "lod_instances": [
+   21,
+   13,
+   38
+  ],
+  "triangles_all_passes": 11595534
+ },
+ "optimized": {
+  "gpu_ms_runs": [
+   2.424,
+   2.418,
+   2.436
+  ],
+  "gpu_ms": 2.424,
+  "frame_p50_ms": 2.998,
+  "frame_p99_ms": 4.633,
+  "shadow_ms": 0.173,
+  "gbuffer_ms": 0.398,
+  "scene_draws": 16,
+  "scene_materials": 16,
+  "material_texture_mb": 365.0,
+  "vram_usage_mb": 808,
+  "lod_instances": [
+   11,
+   1,
+   2
+  ],
+  "triangles_all_passes": 400439
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "prop": "pressure_tank",
+ "triangles": 14000,
+ "source_triangles": 203101,
+ "dropped_parts": 55,
+ "hidden_faces": 29313,
+ "surface_m2": 0.695,
+ "uv_used": 0.496,
+ "texture_px": 512,
+ "black_share": 0.0012,
+ "texels_per_m": 432,
+ "bytes": 752280
+}

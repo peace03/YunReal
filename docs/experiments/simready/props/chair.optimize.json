@@ -1,0 +1,13 @@
+{
+ "prop": "chair",
+ "triangles": 13971,
+ "source_triangles": 1106788,
+ "dropped_parts": 134,
+ "hidden_faces": 8437,
+ "surface_m2": 2.482,
+ "uv_used": 0.386,
+ "texture_px": 1024,
+ "black_share": 0.0,
+ "texels_per_m": 404,
+ "bytes": 1096796
+}

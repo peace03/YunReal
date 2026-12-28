@@ -1,0 +1,13 @@
+{
+ "prop": "monitor",
+ "triangles": 4000,
+ "source_triangles": 51057,
+ "dropped_parts": 1,
+ "hidden_faces": 3118,
+ "surface_m2": 0.234,
+ "uv_used": 0.566,
+ "texture_px": 512,
+ "black_share": 0.1678,
+ "texels_per_m": 797,
+ "bytes": 229724
+}
