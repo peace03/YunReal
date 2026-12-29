@@ -1,3 +1,6 @@
+# OpenGame GCD 원본·변환본: 게임 빌드에는 넣을 수 있지만 파일 재배포 금지라 커밋하지 않는다
+opengame_gcd/
+
 # Build & IDE outputs
 build/
 out/

@@ -60,4 +60,5 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 
 ## 연계
 
+- 무료 리깅 캐릭터(NPC·적군·메카·프로토타입): `opengame-gcd` MCP. 선택 기준·재배포 금지·현재 한계는 `yunreal-asset-mesh`.
 - 가져오기·LOD: `yunreal-asset-mesh`. 발소리: `yunreal-audio`(`proc:footsteps`). 성능: `yunreal-perf`.

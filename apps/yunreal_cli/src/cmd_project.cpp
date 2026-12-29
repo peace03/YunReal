@@ -160,8 +160,8 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
            text.find("engine_root") == std::string::npos;
 }
 
-/// Adds or replaces mcpServers.yunreal in .mcp.json, keeping other servers. game-assets is added
-/// only when absent, so a project's own pin or settings survive `project sync`.
+/// Adds or replaces mcpServers.yunreal in .mcp.json, keeping other servers. game-assets and
+/// opengame-gcd are added only when absent, so a project's own settings survive `project sync`.
 [[nodiscard]] bool write_mcp_json(const fs::path& path, const std::string& wrapper_win) {
     glz::generic doc{};
     std::error_code ec;
@@ -178,6 +178,12 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
         assets["command"] = "uvx";
         assets["args"] = glz::generic::array_t{glz::generic("game-assets==0.65.0")};
         doc["mcpServers"]["game-assets"] = assets;
+    }
+    if (!doc["mcpServers"].contains("opengame-gcd")) {
+        glz::generic gcd{};
+        gcd["type"] = "http";
+        gcd["url"] = "https://characters.opengame.io/mcp";
+        doc["mcpServers"]["opengame-gcd"] = gcd;
     }
     std::string out;
     if (glz::write<glz::opts{.prettify = true}>(doc, out)) return false;
@@ -243,7 +249,7 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
         report.updated.emplace_back(".gitignore");
     } else {
         bool changed = false;
-        for (const char* line : {"dist/", ".claude/skills", ".mcp.json"}) {
+        for (const char* line : {"dist/", "opengame_gcd/", ".claude/skills", ".mcp.json"}) {
             if (("\n" + replace_all(ignore, "\r", "") + "\n").find("\n" + std::string(line) + "\n") ==
                 std::string::npos) {
                 if (!ignore.ends_with('\n')) ignore.push_back('\n');

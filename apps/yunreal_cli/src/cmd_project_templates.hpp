@@ -252,7 +252,7 @@ constexpr std::string_view kAgentsMd = R"MD(# @NAME@ — YunReal 외부 게임 �
 - `scripts/main.ts` — TypeScript 게임플레이 (`@yunreal/sdk`, WASD 이동)
 - `scripts/play.luau`, `play.strings.json` — 게임 흐름(타이틀·일시정지·엔딩)과 화면 문구
 - `assets/` — 임포트한 애셋(prefab 등)
-- `.claude/skills` — 엔진 스킬 폴더로 가는 링크(junction), `.mcp.json` — 엔진·game-assets MCP 설정
+- `.claude/skills` — 엔진 스킬 폴더로 가는 링크(junction), `.mcp.json` — 엔진·game-assets·opengame-gcd MCP 설정
 
 ## 실행
 
@@ -295,6 +295,13 @@ yunreal_player --project <이 폴더> --headless --frames 5
 - Sketchfab·Objaverse·SimReady·ABO 에셋은 상표·저작권을 눈으로 확인하고, 의심되면 쓰지 않습니다.
 - 작업이 끝나면 `~/.game-assets/cache`를 지웁니다.
 - 자세한 규칙: `yunreal-asset-mesh` 스킬.
+
+## 캐릭터 (opengame-gcd MCP)
+
+- 환경·소품·텍스처: `game-assets` / 리깅된 NPC·적군·메카·프로토타입 캐릭터: `opengame-gcd` → Character Conditioner / 실사 주인공: GNM 파이프라인(엔진에 아직 없음).
+- 현재 `character.condition`은 GCD GLB를 직접 받지 않습니다. `asset.import`·`anim.import`를 쓰고, 라이선스 값을 다른 SPDX로 꾸미지 않습니다.
+- 받은 파일과 변환본은 `assets/opengame_gcd/`에만 둡니다. 게임 빌드에 넣어 배포·판매할 수 있지만, 파일 자체는 커밋·업로드·공유하지 않고 에셋 팩·템플릿·라이브러리에 넣지 않습니다(표기 의무 없음).
+- 커밋 전 검사: `python -P @ENGINE@/scripts/check_opengame_gcd.py .`
 )MD";
 
 constexpr std::string_view kGitignore = "# build and package output\n"
@@ -302,6 +309,8 @@ constexpr std::string_view kGitignore = "# build and package output\n"
                                         "out/\n"
                                         "build/\n"
                                         "imgui.ini\n"
+                                        "# OpenGame GCD characters: ship in the game, never redistribute the files\n"
+                                        "opengame_gcd/\n"
                                         "# engine link and machine-local engine settings (yunreal sync-project)\n"
                                         ".claude/skills\n"
                                         ".mcp.json\n"

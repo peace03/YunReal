@@ -3,6 +3,10 @@
     "game-assets": {
       "command": "uvx",
       "args": ["game-assets==0.65.0"]
+    },
+    "opengame-gcd": {
+      "type": "http",
+      "url": "https://characters.opengame.io/mcp"
     }
   }
 }
