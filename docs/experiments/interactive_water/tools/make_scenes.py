@@ -124,6 +124,7 @@ def pond_splash():
         camera("impact", (-0.5, 0.75, 4.0), (-10, 11, 0), 40),
         camera("wade", (2.4, 0.8, 1.9), (-14, 0, 0), 40),
         camera("line", (1.35, 0.75, 3.1), (-28, 0, 0), 34),
+        camera("stand", (1.35, 1.6, 5.0), (-25, 0, 0), 45),  # eye height, 3.6 m from the solids
         solid("stone", "sphere", (1.15, -0.02, 1.9), (0.5, 0.36, 0.42), "materials/stone.yun.mat.json"),
         solid("post", "cube", (1.65, 0.0, 1.75), (0.13, 1.5, 0.13), "materials/stone.yun.mat.json"),
     ])

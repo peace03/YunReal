@@ -174,7 +174,7 @@ def gpu(a):
         mhz = [int(line.split(",")[0]) for line in clock.stdout.read().split("\n") if "," in line]
         got = json.loads(result.read_text(encoding="utf-8"))
         row = {"grid": grid, "gpu_mhz": statistics.median(mhz[len(mhz) // 2:])}
-        row.update({k: got[k] for k in sorted(got) if "ripple" in k or "splash" in k or k in ("total", "pbr_water", "pbr_deferred_lighting")})
+        row.update({k: got[k] for k in sorted(got) if "ripple" in k or "splash" in k or k in ("total", "pbr_water", "pbr_water_wet", "pbr_deferred_lighting")})
         rows.append(row)
         print(json.dumps(row), flush=True)
     (OUT / f"gpu_{a.scene}.json").write_text(json.dumps(rows, indent=1), encoding="utf-8")

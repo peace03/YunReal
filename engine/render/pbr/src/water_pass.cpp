@@ -203,9 +203,10 @@ void PbrPipeline::Impl::destroy_water(rhi::IRhiDevice& device) {
     destroy_water_variant(device, pbr_detail::kWaterVariantPlanar);
     destroy_water_variant(device, pbr_detail::kWaterVariantRt);
     auto& w = water;
-    for (auto& m : w.meniscus) {
-        if (m.pso.is_valid()) device.destroy_pipeline(m.pso);
-        if (m.fs.is_valid()) device.destroy_shader(m.fs);
+    for (auto* m : {&w.meniscus[0], &w.meniscus[1], &w.meniscus[2], &w.wet}) {
+        if (m->pso.is_valid()) device.destroy_pipeline(m->pso);
+        if (m->vs.is_valid()) device.destroy_shader(m->vs);
+        if (m->fs.is_valid()) device.destroy_shader(m->fs);
     }
     if (w.pso.is_valid()) device.destroy_pipeline(w.pso);
     for (rhi::ShaderHandle* s : {&w.vs, &w.fs}) {
@@ -330,6 +331,44 @@ rhi::PipelineHandle PbrPipeline::Impl::water_meniscus_pipeline(rhi::IRhiDevice& 
     if (auto r = compile(); !r) {
         m.failed = true;
         log_warn("Water meniscus pipeline compile failed, drawing without it: " + r.error().message);
+    }
+    return m.pso;
+}
+
+rhi::PipelineHandle PbrPipeline::Impl::water_wet_pipeline(rhi::IRhiDevice& device) {
+    auto& m = water.wet;
+    if (m.pso.is_valid() || m.failed) return m.pso;
+    const auto compile = [&]() -> Result<void> {
+        auto dir = pbr_detail::resolve_pbr_shader_dir();
+        if (!dir) return std::unexpected(dir.error());
+        auto compiler = asset::create_slang_compiler();
+        if (!compiler) return std::unexpected(compiler.error());
+        for (auto [dst, entry, stage] : {std::tuple{&m.vs, "vs_wet", rhi::ShaderStage::Vertex},
+                                         std::tuple{&m.fs, "fs_wet", rhi::ShaderStage::Fragment}}) {
+            auto res = pbr_detail::compile_pbr_shader(device, **compiler, *dir, "water_surface.slang", entry, stage, entry,
+                                                      desc.reversed_z, {"WATER_MENISCUS"});
+            if (!res) return std::unexpected(res.error());
+            *dst = *res;
+        }
+        auto pso = device.create_graphics_pipeline({
+            .vertex_shader = m.vs,
+            .fragment_shader = m.fs,
+            .bindings = water_base_bindings(),
+            .color_formats = {rhi::Format::RGBA16_FLOAT},
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .debug_name = "pbr_water_wet_pso",
+            .blend_enable = true,
+            .blend_equation = rhi::BlendEquation::Premultiplied,
+        });
+        if (!pso) return std::unexpected(pso.error());
+        m.pso = *pso;
+        return {};
+    };
+    if (auto r = compile(); !r) {
+        m.failed = true;
+        log_warn("Water wet band pipeline compile failed, drawing without it: " + r.error().message);
     }
     return m.pso;
 }
@@ -669,6 +708,43 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         if (const auto with_line = water_meniscus_pipeline(device, drawn); with_line.is_valid()) pso = with_line;
     }
 
+    const auto bind = [&] {
+        cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
+        cmd_list.set_storage_buffer(0, 1, inst->buffer, inst->offset_bytes, inst->size_bytes);
+        cmd_list.set_texture(0, 2, water.depth_copy);
+        cmd_list.set_texture(0, 3, scene_color_copy);
+        cmd_list.set_texture(0, 4, has_ibl ? ibl.prefilter_cubemap : fallback_cube_tex);
+        cmd_list.set_texture(0, 5, has_ibl ? ibl.irradiance_cubemap : fallback_cube_tex);
+        cmd_list.set_texture(0, 6, w.foam_tex.is_valid() ? w.foam_tex : fallback_white_tex);
+        cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
+        cmd_list.set_texture(0, 8, fft ? fft_tex.disp : water.fallback_fft);
+        cmd_list.set_texture(0, 9, fft ? fft_tex.slope : water.fallback_fft);
+        cmd_list.set_sampler(0, 10, linear_repeat_sampler);
+        cmd_list.set_sampler(0, 11, linear_clamp_sampler);
+        cmd_list.set_sampler(0, 12, point_clamp_sampler);
+        cmd_list.set_uniform_buffer(0, 13, cloud_cb->buffer, cloud_cb->offset_bytes, cloud_cb->size_bytes);
+        cmd_list.set_texture(0, 14, pbr_detail::cloud_shadow_on(atmo.frame) ? atmo.frame.cloud_shadow : fallback_white_tex);
+        cmd_list.set_texture(0, 20, foam_mask ? w.shore_foam_mask_tex : fallback_white_tex);
+        cmd_list.set_texture(0, 21, persist_foam ? fft_tex.slope_div : water.fallback_fft);
+        cmd_list.set_texture(0, 22, ripple ? rp.field : fallback_black_tex);
+    };
+    if (c.meniscus[0] > 0.0f && camera.position[1] > w.sea_level_y) {
+        if (const auto band = water_wet_pipeline(device); band.is_valid()) {
+            cmd_list.begin_render_pass({
+                .color_targets = {hdr_lit},
+                .clear_colors = {{.should_clear = false}},
+                .clear_depth = false,
+                .width = width,
+                .height = height,
+                .debug_name = "pbr_water_wet",
+            });
+            cmd_list.set_pipeline(band);
+            bind();
+            cmd_list.draw({.vertex_count = 3});
+            cmd_list.end_render_pass();
+        }
+    }
+
     cmd_list.begin_render_pass({
         .color_targets = {hdr_lit},
         .clear_colors = {{.should_clear = false}},
@@ -679,24 +755,7 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         .debug_name = "pbr_water",
     });
     cmd_list.set_pipeline(pso);
-    cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
-    cmd_list.set_storage_buffer(0, 1, inst->buffer, inst->offset_bytes, inst->size_bytes);
-    cmd_list.set_texture(0, 2, water.depth_copy);
-    cmd_list.set_texture(0, 3, scene_color_copy);
-    cmd_list.set_texture(0, 4, has_ibl ? ibl.prefilter_cubemap : fallback_cube_tex);
-    cmd_list.set_texture(0, 5, has_ibl ? ibl.irradiance_cubemap : fallback_cube_tex);
-    cmd_list.set_texture(0, 6, w.foam_tex.is_valid() ? w.foam_tex : fallback_white_tex);
-    cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
-    cmd_list.set_texture(0, 8, fft ? fft_tex.disp : water.fallback_fft);
-    cmd_list.set_texture(0, 9, fft ? fft_tex.slope : water.fallback_fft);
-    cmd_list.set_sampler(0, 10, linear_repeat_sampler);
-    cmd_list.set_sampler(0, 11, linear_clamp_sampler);
-    cmd_list.set_sampler(0, 12, point_clamp_sampler);
-    cmd_list.set_uniform_buffer(0, 13, cloud_cb->buffer, cloud_cb->offset_bytes, cloud_cb->size_bytes);
-    cmd_list.set_texture(0, 14, pbr_detail::cloud_shadow_on(atmo.frame) ? atmo.frame.cloud_shadow : fallback_white_tex);
-    cmd_list.set_texture(0, 20, foam_mask ? w.shore_foam_mask_tex : fallback_white_tex);
-    cmd_list.set_texture(0, 21, persist_foam ? fft_tex.slope_div : water.fallback_fft);
-    cmd_list.set_texture(0, 22, ripple ? rp.field : fallback_black_tex);
+    bind();
     if (reflection_tex.is_valid()) {
         cmd_list.set_texture(0, 15, reflection_tex);
     }

@@ -472,9 +472,9 @@
             "splash_droplets": { "type": "number", "minimum": 0.0, "maximum": 4.0, "default": 1.0,
                                  "description": "Number of splash droplets; 0 = film only" },
             "meniscus_strength": { "type": "number", "minimum": 0.0, "maximum": 4.0, "default": 0.0,
-                                   "description": "Thin curved contact line where the water meets whatever stands in it; 0 = off, 1 = natural" },
+                                   "description": "Contact line where the water meets whatever stands in it: groove, highlight, fine bubbles and a wet band on the solid; 0 = off, 1 = natural" },
             "meniscus_width_m": { "type": "number", "minimum": 0.001, "maximum": 0.1, "default": 0.008,
-                                  "description": "Width (m) of the contact line; fades out where it gets much thinner than a pixel" }
+                                  "description": "Width (m) of the contact line (the wet band reaches 8 times as high); fades out where it gets much thinner than a pixel" }
           }
         },
         "Waterfall": {

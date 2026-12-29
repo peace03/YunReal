@@ -20,24 +20,29 @@ capture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(capture)
 REPO, OUT = capture.REPO, capture.OUT
 P2S = REPO / "docs/experiments/prompt_to_scene"
-SCENES = {"pond_splash": None, "flooded_splash": None, "fft_ocean": REPO / "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
+SCENES = {"pond_splash:splash": None, "flooded_splash:splash": None, "pond_splash": None, "flooded_splash": None, "fft_ocean": REPO / "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
           "coast": P2S / "stage3/coast/coast.yun.scene.json", "d12": P2S / "scene_d/forest_cabin_d12.yun.scene.json"}
 
 
 def plain(name):
-    """The scene without splash_* and meniscus_* keys: the base player draws its ripples too."""
+    """The scene without splash_* and meniscus_* keys: the base player draws its ripples too.
+    name:splash keeps the splashes (they must not change when only the meniscus does)."""
+    name, _, keep = name.partition(":")
+    drop = ("meniscus_",) if keep else ("splash_", "meniscus_")
     src = capture.ROOT / "scenes" / f"{name}.yun.scene.json"
     scene = json.loads(src.read_text(encoding="utf-8"))
     for e in scene["entities"]:
         w = e["components"].get("WaterSurface", {})
-        for k in [k for k in w if k.startswith(("splash_", "meniscus_"))]:
+        for k in [k for k in w if k.startswith(drop)]:
             del w[k]
-    path = src.with_name(f"_tmp_plain_{name}.yun.scene.json")
+    path = src.with_name(f"_tmp_plain_{name}_{keep}.yun.scene.json")
     path.write_text(json.dumps(scene), encoding="utf-8")
     return path
 
 
 def shot(name, scene, side, exe, cwd):
+    name, _, splash = name.partition(":")
+    name += splash
     folder = Path(cwd) / "docs/experiments/interactive_water/out" / f"off_{name}_{side}"
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.png"):
@@ -45,8 +50,8 @@ def shot(name, scene, side, exe, cwd):
     p = capture.Player(scene, f"off_{name}_{side}", exe=exe, cwd=cwd)
     p.call("scene.prewarm", frames=2)
     images = []
-    for _ in range(2):
-        p.call("sim.step", steps=30)
+    for steps in (44, 6, 10) if splash else (30, 30):  # the ball is in at about step 38
+        p.call("sim.step", steps=steps)
         p.call("render.capture_aov", width=1280, height=720, aovs=["lit"], frames=8, output_dir=folder.relative_to(cwd).as_posix())
         images.append(np.asarray(Image.open(max(folder.glob("*.png"), key=lambda f: f.stat().st_mtime)).convert("RGB")).astype(int))
     return np.stack(images), p.close()

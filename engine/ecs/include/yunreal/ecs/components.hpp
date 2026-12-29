@@ -781,8 +781,9 @@ struct WaterSurface {
     // Splashes from the same contacts: a tearing film where a body falls in or ploughs fast, and droplets.
     f32 splash_strength = 0.0f; // 0 = off (default, bit-identical); 1 = natural. Same one body as the ripples
     f32 splash_droplets = 1.0f; // number of droplets (0 = film only)
-    /// Meniscus: the thin curved line where the water climbs whatever stands in it; 0 = off (default,
-    /// bit-identical), 1 = natural.
+    /// Contact line where the water meets whatever stands in it: a thin groove and highlight, fine bubbles in
+    /// patches, and a dark glossy wet band 8 x meniscus_width_m up the solid; 0 = off (default, bit-identical),
+    /// 1 = natural.
     f32 meniscus_strength = 0.0f;
     f32 meniscus_width_m = 0.008f;
 };

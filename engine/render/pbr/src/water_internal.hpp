@@ -83,6 +83,7 @@ inline constexpr u32 kWaterVariantNone = 2u;
 /// Water fragment shader with the contact line (WATER_MENISCUS), compiled on first use. A separate
 /// shader because even an untaken branch changes how the driver rounds the rest of the water.
 struct WaterMeniscusVariant {
+    rhi::ShaderHandle vs{}; ///< `wet` only
     rhi::ShaderHandle fs{};
     rhi::PipelineHandle pso{};
     bool failed = false;
@@ -189,6 +190,7 @@ struct WaterPassState {
     u32 last_patch_count = 0;
     std::array<WaterReflectionVariant, 2> variants{}; ///< kWaterVariantPlanar, kWaterVariantRt
     std::array<WaterMeniscusVariant, 3> meniscus{};   ///< by reflection variant, kWaterVariantNone = SSR
+    WaterMeniscusVariant wet{};                       ///< wet band on solids standing in the water (fs_wet)
     std::function<PbrRayScene()> ray_scene;
     bool inject_variant_failure = false;
     bool warned_rt = false;

@@ -149,7 +149,7 @@ TEST_CASE("Splash size follows the hit and stays inside its limits", "[pbr][wate
     CHECK(rig.device->validation_error_count() == 0u);
 }
 
-TEST_CASE("The meniscus touches only the water next to a solid", "[pbr][water][splash][vulkan]") {
+TEST_CASE("The meniscus touches only the water next to a solid and a wet band on it", "[pbr][water][splash][vulkan]") {
     water_test::Rig rig;
     if (!rig.init(true)) return;
     // A step in the bed: solid ground 0.3 m above the water for x < 0, 1 m deep water for x > 0.1.
@@ -165,16 +165,25 @@ TEST_CASE("The meniscus touches only the water next to a solid", "[pbr][water][s
     const auto wet = rig.render(cam, water_test::sun_light());
     u32 near_count = 0;
     u32 far_count = 0;
+    u32 wall_darker = 0;
+    u32 wall_brighter = 0;
+    u32 dry_top = 0;
     for (u32 y = 0; y < rig.height; ++y) {
         for (u32 x = 0; x < rig.width; ++x) {
             if (plain.at(x, y) == wet.at(x, y)) continue;
             const Vec3 p = water_test::pixel_on_plane(cam, x, y, 0.0f);
             (p.x < 0.25f ? near_count : far_count) += 1u;
+            // Behind the waterline: the wall above the water, then the flat top 0.3 m up.
+            if (p.x < 0.0f) (wet.at(x, y)[1] < plain.at(x, y)[1] ? wall_darker : wall_brighter) += 1u;
+            if (water_test::pixel_on_plane(cam, x, y, 0.3f).x < -0.05f) dry_top += 1u;
         }
     }
-    INFO("near " << near_count << " far " << far_count);
+    INFO("near " << near_count << " far " << far_count << " wall darker " << wall_darker << " brighter " << wall_brighter << " top " << dry_top);
     CHECK(near_count > 40u);
     CHECK(far_count == 0u);
+    CHECK(wall_darker > 20u);
+    CHECK(wall_darker > 4u * wall_brighter);
+    CHECK(dry_top == 0u);
     CHECK(near_count < rig.width * rig.height / 10u);
     CHECK(rig.device->validation_error_count() == 0u);
 }

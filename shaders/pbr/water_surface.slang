@@ -496,19 +496,14 @@ float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
 
 #ifdef WATER_MENISCUS
 // Contact line: how close a solid stands to the surface point P. Eight points of the water plane around
-// it (radius w) are looked up in the opaque depth: one lies inside a solid when something a little in
-// front of it hides it there. xy: direction to the solid, z: 0 (further than w) to 1 (touching).
-float3 contact_line(float3 P, float2 pixel, out float fade) {
+// it (radius r) are looked up in the opaque depth: one lies inside a solid when something just in front of
+// it hides it there. xy: direction to the solid, z: 0 (further than r) to 1 (touching).
+float3 contact_ring(float3 P, float3 V, float turn, float r) {
     float4 c0 = mul(view_proj, float4(P, 1.0f));
-    // Never thinner than about a pixel and a half; a widened line gets weaker instead.
-    float w = max(meniscus.y, 1.5f * meniscus.z * max(c0.w, 0.0f));
-    fade = meniscus.y / w;
-    if (fade < 0.12f || c0.w <= camera_pos_near.w || camera_pos_near.y <= P.y) {
-        return float3(0.0f, 0.0f, 0.0f);
-    }
-    float4 cx = mul(view_proj, float4(1.0f, 0.0f, 0.0f, 0.0f)) * w;
-    float4 cz = mul(view_proj, float4(0.0f, 0.0f, 1.0f, 0.0f)) * w;
-    float turn = ign(pixel, reflection.z);
+    float4 cx = mul(view_proj, float4(1.0f, 0.0f, 0.0f, 0.0f)) * r;
+    float4 cz = mul(view_proj, float4(0.0f, 0.0f, 1.0f, 0.0f)) * r;
+    // The water behind a solid is hidden by more than this: no line up its silhouette.
+    float reach = 1.6f * r / max(length(V.xz), 0.15f);
     float2 toward = float2(0.0f, 0.0f);
     float hits = 0.0f;
     for (int i = 0; i < 8; ++i) {
@@ -521,12 +516,111 @@ float3 contact_line(float3 P, float2 pixel, out float fade) {
         }
         float d = g_depth_snapshot.SampleLevel(g_point_clamp, uv, 0.0f);
         float over = YR_CLIP_VIEW_DEPTH(c, camera_pos_near.w, sun_dir_far.w) - linear_view_depth(d);
-        if (!is_far_depth(d) && over > 0.0f && over < 0.15f) {
+        if (!is_far_depth(d) && over > 0.0f && over < reach) {
             toward += dir;
             hits += 1.0f;
         }
     }
     return float3(toward / max(length(toward), 1e-3f), saturate(hits / 4.0f));
+}
+
+// Fine bubbles caught at the contact line: rings of two sizes; past the pixel size only their mean is left.
+float bubble_layer(float2 xz, float cell, float pixel_m) {
+    float2 p = xz / cell;
+    float2 id = floor(p);
+    float radius = 0.24f + 0.22f * detile_hash(id + 3.1f);
+    float2 center = 0.5f + (0.5f - radius) * (2.0f * float2(detile_hash(id), detile_hash(id + 17.7f)) - 1.0f);
+    float d = length(p - id - center) / radius;
+    float seen = smoothstep(1.0f, 0.85f, d) * (0.35f + 0.65f * smoothstep(0.35f, 0.9f, d));
+    return lerp(seen, 0.32f, smoothstep(0.35f, 0.9f, pixel_m / cell));
+}
+
+float bubbles(float2 xz, float pixel_m) {
+    return max(bubble_layer(xz, 0.005f, pixel_m), 0.8f * bubble_layer(xz + 0.37f, 0.009f, pixel_m));
+}
+
+// How far up a solid the water wets it (m), and the height of the surface at a world position.
+float wet_reach() { return 8.0f * meniscus.y; }
+
+float surface_height(float2 xz) {
+    float h = grid.z + sample_waves(xz, sun_radiance_time.w, 0.05f).displacement.y;
+    return (water_flags() & kFlagRipple) != 0u ? h + ripple_at(xz).x : h;
+}
+
+[shader("vertex")]
+float4 vs_wet(uint vid : SV_VertexID) : SV_Position {
+    return float4(vid == 1u ? 3.0f : -1.0f, vid == 2u ? 3.0f : -1.0f, 0.5f, 1.0f);
+}
+
+// The wet band on solids standing in the water, blended over the lit scene before the water is drawn:
+// rgb is added, a darkens (premultiplied). Flat ground is left alone (the terrain has its own wet shore).
+[shader("fragment")]
+float4 fs_wet(float4 position : SV_Position) : SV_Target0 {
+    float2 suv = position.xy * screen.xy;
+    float d = g_depth_snapshot.SampleLevel(g_point_clamp, suv, 0.0f);
+    if (is_far_depth(d)) {
+        discard;
+    }
+    float3 P = uv_depth_to_world(suv, d);
+    float reach = wet_reach();
+    float rough_h = P.y - grid.z;
+    if (rough_h > 2.0f * reach + 0.6f || rough_h < -0.6f) {
+        discard;
+    }
+    float h = P.y - surface_height(P.xz);
+    if (h > 1.5f * reach || h < -reach) {
+        discard;
+    }
+    // Normal from the closer depth neighbour on each axis.
+    float2 px = float2(screen.x, 0.0f);
+    float2 py = float2(0.0f, screen.y);
+    float3 r = uv_depth_to_world(suv + px, g_depth_snapshot.SampleLevel(g_point_clamp, suv + px, 0.0f)) - P;
+    float3 l = P - uv_depth_to_world(suv - px, g_depth_snapshot.SampleLevel(g_point_clamp, suv - px, 0.0f));
+    float3 b = uv_depth_to_world(suv + py, g_depth_snapshot.SampleLevel(g_point_clamp, suv + py, 0.0f)) - P;
+    float3 u = P - uv_depth_to_world(suv - py, g_depth_snapshot.SampleLevel(g_point_clamp, suv - py, 0.0f));
+    float3 n = cross(dot(b, b) < dot(u, u) ? b : u, dot(r, r) < dot(l, l) ? r : l);
+    float3 V = normalize(camera_pos_near.xyz - P);
+    float3 N = n / max(length(n), 1e-12f);
+    N = dot(N, V) < 0.0f ? -N : N;
+    float steep = 1.0f - smoothstep(0.8f, 0.96f, N.y);
+    if (steep <= 0.0f) {
+        discard;
+    }
+    // Water must really stand at its foot: open there, not a floor just above the level.
+    float2 out_dir = N.xz / max(length(N.xz), 1e-3f);
+    float3 foot = float3(P.x + 0.04f * out_dir.x, P.y - h, P.z + 0.04f * out_dir.y);
+    float4 cf = mul(view_proj, float4(foot, 1.0f));
+    float2 fuv = clip_to_uv(cf);
+    if (cf.w > camera_pos_near.w && all(fuv > 0.0f) && all(fuv < 1.0f)) {
+        float fd = g_depth_snapshot.SampleLevel(g_point_clamp, fuv, 0.0f);
+        float over = YR_CLIP_VIEW_DEPTH(cf, camera_pos_near.w, sun_dir_far.w) - linear_view_depth(fd);
+        if (!is_far_depth(fd) && over > 0.01f && over < 1.0f) {
+            discard;
+        }
+    }
+    if ((water_flags() & kFlagBounded) != 0u) {
+        steep *= water_region_weight(foot.xz, bounds, disc);
+    }
+    // An uneven upper edge: the last waves did not all reach as high.
+    float along = 0.8f * detile_noise(P.xz * 7.0f) + 0.2f * detile_noise(P.xz * 23.0f + 9.3f);
+    float top = reach * (0.7f + 0.6f * along);
+    float strength = min(meniscus.x, 2.0f);
+    float wet = steep * (1.0f - smoothstep(0.45f * top, top, h));
+    float film = steep * exp(-max(h, 0.0f) / max(meniscus.y, meniscus.z * cf.w)); // the climbing surface itself
+    float3 L = normalize(sun_dir_far.xyz);
+    float3 sun = sun_radiance_time.rgb *
+                 sample_cloud_shadow(g_cloud_shadow, g_linear_clamp, cloud_shadow_params, cloud_shadow_base.x, P, L);
+    float NdotL = saturate(dot(N, L));
+    // The sun glint only where the solid is lit: its own brightness tells.
+    float lit = saturate(dot(g_scene_color.SampleLevel(g_point_clamp, suv, 0.0f).rgb, float3(0.33f, 0.34f, 0.33f)) /
+                         max(0.33f * dot(sun, float3(1.0f, 1.0f, 1.0f)) * NdotL * 0.1f, 1e-4f));
+    float3 Nf = normalize(N + float3(0.0f, 0.9f * film, 0.0f));
+    float3 F = fresnel_schlick(saturate(dot(Nf, V)), float3(0.03f, 0.03f, 0.03f));
+    F = min(F, 0.08f); // the band stays darker than the dry solid at grazing angles
+    float3 H = normalize(V + L);
+    float3 gloss = F * sky_reflection(reflect(-V, Nf)) +
+                   min(distribution_ggx(Nf, H, 0.16f) * 0.012f, 1.5f) * sun * NdotL * lit * smoothstep(0.5f, 1.0f, lit);
+    return float4(gloss * wet * strength, saturate(0.52f * wet * strength));
 }
 #endif // WATER_MENISCUS
 
@@ -654,19 +748,27 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     float3 straight = g_scene_color.SampleLevel(g_linear_clamp, suv, 0.0f).rgb;
     color = lerp(straight, color, max(edge_alpha, foam));
 #ifdef WATER_MENISCUS
-    {
-        float fade;
-        float3 contact = contact_line(P, input.position.xy, fade);
-        if (contact.z > 0.0f) {
-            // The surface climbs the solid: light under it is bent away (a dark line) and the slope
-            // mirrors another part of the sky (a bright one).
-            float m = contact.z * (1.0f - foam);
-            float3 Nm = normalize(float3(N.x - 1.3f * m * contact.x, N.y, N.z - 1.3f * m * contact.y));
-            float3 Hm = normalize(V + L);
+    // The surface climbs a solid it touches. From the solid outward: a dark groove (light under the slope is
+    // bent away), a rim where the slope mirrors the sky, and fine bubbles caught in patches along it.
+    float pixel_m = meniscus.z * max(mul(view_proj, float4(P, 1.0f)).w, 0.0f);
+    float w_out = max(3.0f * meniscus.y, 3.0f * pixel_m); // never thinner than a few pixels: weaker instead
+    float fade = 3.0f * meniscus.y / w_out;
+    if (fade > 0.15f && camera_pos_near.y > P.y) {
+        float turn = ign(input.position.xy, reflection.z);
+        float3 outer = contact_ring(P, V, turn, w_out);
+        if (outer.z > 0.0f) {
+            float groove = contact_ring(P, V, frac(turn + 0.5f), max(meniscus.y, 1.3f * pixel_m)).z * (1.0f - foam);
+            float rim = outer.z * (1.0f - 0.8f * groove) * (1.0f - foam);
+            float m = max(groove, 0.6f * rim);
+            float3 Nm = normalize(float3(N.x - 1.3f * m * outer.x, N.y, N.z - 1.3f * m * outer.y));
             float3 Fm = fresnel_schlick(saturate(dot(Nm, V)), float3(0.02f, 0.02f, 0.02f));
             float NdotLm = saturate(dot(Nm, L));
-            float3 line = color * (1.0f - 0.45f * m) + (Fm - F) * m * sky_reflection(reflect(-V, Nm)) +
-                          min(distribution_ggx(Nm, Hm, 0.15f) * 0.01f, 3.0f) * m * sun * NdotLm;
+            float3 sky = sky_reflection(float3(0.0f, 1.0f, 0.0f));
+            float3 line = color * (1.0f - 0.5f * groove) + max(Fm - F, 0.0f) * m * sky_reflection(reflect(-V, Nm)) +
+                          0.14f * rim * sky + min(distribution_ggx(Nm, H, 0.15f) * 0.01f, 3.0f) * m * sun * NdotLm;
+            float patch_noise = detile_noise(input.base_xz * 9.0f + 0.02f * t) * 0.7f + detile_noise(input.base_xz * 31.0f) * 0.3f;
+            float caught = outer.z * outer.z * smoothstep(0.4f, 0.75f, patch_noise) * bubbles(input.base_xz, pixel_m);
+            line = lerp(line, foam_lit, 0.8f * caught);
             color = lerp(color, max(line, 0.0f), saturate(meniscus.x * fade));
         }
     }

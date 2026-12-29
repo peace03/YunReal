@@ -722,6 +722,8 @@ struct PbrPipeline::Impl {
     void destroy_water_variant(rhi::IRhiDevice& device, u32 variant);
     /// Water pipeline with the contact line for a reflection variant; invalid when it does not compile.
     [[nodiscard]] rhi::PipelineHandle water_meniscus_pipeline(rhi::IRhiDevice& device, u32 variant);
+    /// Wet band drawn on solids before the water; invalid when it does not compile.
+    [[nodiscard]] rhi::PipelineHandle water_wet_pipeline(rhi::IRhiDevice& device);
     /// Every water body over hdr_lit, in order: each snapshots depth/hdr_lit, then writes its surface
     /// into both targets.
     [[nodiscard]] Result<void> render_water(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,

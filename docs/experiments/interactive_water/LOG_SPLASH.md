@@ -1,6 +1,6 @@
 # 상호작용 물 2순위 — 물 튐(막·물방울)과 물 경계선
 
-측정 환경: RTX 3070 Laptop 8 GB, Windows 11, 헤드리스, 2026-12-29, 기준 커밋 `b2e75d5`(1순위 완료 상태). 1순위 기록은 [LOG.md](LOG.md), 남은 한계는 [IMPOSSIBLE.md](IMPOSSIBLE.md) 3절에 있습니다.
+측정 환경: RTX 3070 Laptop 8 GB, Windows 11, 헤드리스, 2026-12-29, 기준 커밋 `b2e75d5`(1순위 완료 상태). 이후 물 경계선 보완은 [LOG_MENISCUS.md](LOG_MENISCUS.md), 1순위 기록은 [LOG.md](LOG.md), 남은 한계는 [IMPOSSIBLE.md](IMPOSSIBLE.md) 3절에 있습니다.
 
 ## 결론
 

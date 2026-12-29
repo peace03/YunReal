@@ -371,6 +371,34 @@
    }
   },
   {
+   "id": "stand",
+   "components": {
+    "Transform": {
+     "position": [
+      1.35,
+      1.6,
+      5.0
+     ],
+     "rotation_euler_deg": [
+      -25,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 45,
+     "near_plane": 0.05,
+     "far_plane": 400,
+     "primary": false
+    }
+   }
+  },
+  {
    "id": "stone",
    "components": {
     "Transform": {
