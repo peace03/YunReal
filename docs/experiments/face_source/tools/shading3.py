@@ -11,7 +11,7 @@ from shading2 import flesh, skin as skin2
 def skin(O):
     mt = skin2(O); t = mt.node_tree; g = G.__new__(G); g.m, g.t, g.b, g.out = mt, t, t.nodes["Principled BSDF"], t.nodes["Material Output"]; b, m = g.b, g.math
     src = lambda n: (b.inputs[n].links[0].from_socket if b.inputs[n].is_linked else b.inputs[n].default_value)
-    lip, wet, lid, thin, shine, cheek, inner, scalp = (g.attr(k) for k in ("lip", "wet", "lid", "thin", "shine", "peach", "inner", "scalp")); lipm = g.rng(lip, 0.15, 0.9)
+    lip, wet, lid, thin, shine, cheek, inner, scalp, cover = (g.attr(k) for k in ("lip", "wet", "lid", "thin", "shine", "peach", "inner", "scalp", "cover")); hid = m("MAXIMUM", scalp, g.rng(cover, 0.15, 0.7)); lipm = g.rng(lip, 0.15, 0.9)
     if O.get("photo"):  # colour ratio taken from the matched picture, light removed (project_tex.py)
         r = g.n("ShaderNodeAttribute", {"attribute_name": "photo"}).outputs["Color"]; g.set(b.inputs["Base Color"], g.mix(O["photo"], src("Base Color"), g.mix(1.0, src("Base Color"), g.mix(1.0, r, (2.0, 2.0, 2.0), "MULTIPLY"), "MULTIPLY")))
     g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", g.attr("socket"), O.get("socket", 0.30)), src("Base Color"), (0.590, 0.300, 0.215)))  # warmer, darker skin around the eyes
@@ -21,16 +21,17 @@ def skin(O):
     sc = m("MULTIPLY", src("Subsurface Scale"), m("MULTIPLY_ADD", thin, O.get("thin_gain", 1.6), 1.0)); g.set(b.inputs["Subsurface Scale"], sc)
     rad = g.n("ShaderNodeMix", {"data_type": "VECTOR"}); g.set(rad.inputs[0], thin); rad.inputs[4].default_value = b.inputs["Subsurface Radius"].default_value[:]; rad.inputs[5].default_value = O.get("thin_radius", (1.25, 0.36, 0.18)); g.set(b.inputs["Subsurface Radius"], rad.outputs[1])
     # velvet: the finest down that is not modelled as strands
-    g.set(b.inputs["Sheen Weight"], m("MULTIPLY", O.get("sheen", 0.10), m("MULTIPLY", m("SUBTRACT", 1.0, lipm), m("SUBTRACT", 1.0, m("MAXIMUM", inner, scalp))))); b.inputs["Sheen Roughness"].default_value = 0.42; b.inputs["Sheen Tint"].default_value = (1.0, 0.86, 0.76, 1)
+    g.set(b.inputs["Sheen Weight"], m("MULTIPLY", O.get("sheen", 0.10), m("MULTIPLY", m("SUBTRACT", 1.0, lipm), m("SUBTRACT", 1.0, m("MAXIMUM", inner, hid))))); b.inputs["Sheen Roughness"].default_value = 0.42; b.inputs["Sheen Tint"].default_value = (1.0, 0.86, 0.76, 1)
     # clear coat: thin and wet over the lips, the older weak one elsewhere
     slit = g.attr("slit"); g.set(b.inputs["Coat Weight"], m("MAXIMUM", src("Coat Weight"), m("MULTIPLY", m("MULTIPLY", lipm, m("SUBTRACT", 1.0, slit)), O.get("lip_coat", 0.45)))); g.set(b.inputs["Coat Roughness"], m("MULTIPLY_ADD", lipm, O.get("lip_coat_rough", 0.20) - 0.27, 0.27))
+    if O.get("hid_matte"): g.set(b.inputs["Coat Weight"], m("MULTIPLY", src("Coat Weight"), m("SUBTRACT", 1.0, hid))); g.set(b.inputs["Specular IOR Level"], m("MULTIPLY", src("Specular IOR Level"), m("MULTIPLY_ADD", hid, -O["hid_matte"], 1.0)))  # a light from behind sparkles on skin under hair
     # two lobes: 85 % wide, 15 % tight
     c = t.nodes.new("ShaderNodeBsdfPrincipled"); c.subsurface_method = b.subsurface_method
     for i, j in zip(b.inputs, c.inputs):
         if i.is_linked: t.links.new(i.links[0].from_socket, j)
         elif hasattr(i, "default_value") and i.type != "SHADER": j.default_value = i.default_value[:] if hasattr(i.default_value, "__len__") else i.default_value
-    g.set(b.inputs["Roughness"], m("MINIMUM", m("MAXIMUM", m("MULTIPLY", ro, O.get("lobe_wide", 1.12)), 0.18), 0.85)); g.set(c.inputs["Roughness"], m("MAXIMUM", m("MULTIPLY", ro, O.get("lobe_tight", 0.58)), 0.14))
-    mx = g.n("ShaderNodeMixShader", i0=O.get("lobe_mix", 0.15)); g.set(mx.inputs[1], b.outputs[0]); g.set(mx.inputs[2], c.outputs[0]); t.links.new(mx.outputs[0], g.out.inputs[0]); return mt
+    g.set(b.inputs["Roughness"], m("MINIMUM", m("MAXIMUM", m("MULTIPLY", ro, O.get("lobe_wide", 1.12)), 0.18), 0.85)); g.set(c.inputs["Roughness"], m("MAXIMUM", m("MULTIPLY", ro, O.get("lobe_tight", 0.58)), O.get("tight_min", 0.14)))
+    mx = g.n("ShaderNodeMixShader"); g.set(mx.inputs[0], m("MULTIPLY", O.get("lobe_mix", 0.15), m("SUBTRACT", 1.0, hid) if O.get("hid_matte") else 1.0)); g.set(mx.inputs[1], b.outputs[0]); g.set(mx.inputs[2], c.outputs[0]); t.links.new(mx.outputs[0], g.out.inputs[0]); return mt
 
 
 def clear(name, ior=1.337, rough=0.0, tint=(1, 1, 1)):
@@ -57,14 +58,16 @@ def eyeball(O):
 
 
 def hair3(name, O):
-    g = G(name); h = g.n("ShaderNodeBsdfHairPrincipled", {"model": "CHIANG", "parametrization": "MELANIN"}); I = h.inputs
-    for k, v in (("Melanin", O.get("melanin", 0.80)), ("Melanin Redness", O.get("redness", 0.42)), ("Roughness", O.get("hair_rough", 0.30)), ("Radial Roughness", O.get("hair_radial", 0.52)), ("Random Color", 0.22), ("Random Roughness", 0.20), ("Coat", 0.0)): I[k].default_value = v
+    g = G(name); h = g.n("ShaderNodeBsdfHairPrincipled", {"model": "CHIANG", "parametrization": "COLOR" if O.get("hair_col") else "MELANIN"}); I = h.inputs
+    for k, v in (("Melanin", O.get("melanin", 0.80)), ("Melanin Redness", O.get("redness", 0.42)), ("Roughness", O.get("hair_rough", 0.30)), ("Radial Roughness", O.get("hair_radial", 0.52)), ("Random Color", 0.22), ("Random Roughness", 0.20), ("Coat", 0.0), ("Color", (*O.get("hair_col", (0, 0, 0)), 1))):
+        if k in I: I[k].default_value = v
     ior = O.get("hair_ior", 1.5); g.set(I["IOR"], g.math("MULTIPLY_ADD", g.attr("dull"), O.get("root_ior", 1.12) - ior, ior)); g.set(I["Offset"], np.radians(2.5)); g.t.links.new(h.outputs[0], g.out.inputs[0]); return g.m
 
 
-def soft(name, melanin, red, rough):
-    g = G(name); h = g.n("ShaderNodeBsdfHairPrincipled", {"model": "CHIANG", "parametrization": "MELANIN"})
-    for k, v in (("Melanin", melanin), ("Melanin Redness", red), ("Roughness", rough), ("Radial Roughness", 0.5), ("Random Color", 0.2), ("Random Roughness", 0.15)): h.inputs[k].default_value = v
+def soft(name, melanin, red, rough, col=None):
+    g = G(name); h = g.n("ShaderNodeBsdfHairPrincipled", {"model": "CHIANG", "parametrization": "COLOR" if col else "MELANIN"})
+    for k, v in (("Melanin", melanin), ("Melanin Redness", red), ("Roughness", rough), ("Radial Roughness", 0.5), ("Random Color", 0.2), ("Random Roughness", 0.15), ("Color", (*(col or (0, 0, 0)), 1))):
+        if k in h.inputs: h.inputs[k].default_value = v
     g.t.links.new(h.outputs[0], g.out.inputs[0]); return g.m
 
 
@@ -95,7 +98,7 @@ def build(name, z, O, mesh, mat, S):
     if "look" in z.files: O = {**{k: tuple(q) if isinstance(q, list) else q for k, q in json.loads(str(z["look"])).items()}, **O}
     at = {k[2:]: z[k] for k in z.files if k.startswith("a_")}; objs = [mesh(name, z["v"], z["f"], skin(O), attrs=at)] + eyes(z, O, mesh, S)
     for k, c in (("teeth", (0.60, 0.55, 0.47, 1)), ("gums", (0.40, 0.12, 0.11, 1)), ("tongue", (0.40, 0.12, 0.11, 1))): objs.append(mesh(k, z["p_%s_v" % k], z["p_%s_f" % k], mat(k, Base_Color=c, Roughness=0.3)))
-    n = int(z["n_lash"]); objs.append(strands("lash", z["hair"][:n], z["hair_r"][:n], soft("lash", 1.0, 0.2, 0.35), S)); objs.append(strands("brow", z["hair"][n:], z["hair_r"][n:] * O.get("brow_r", 1.0), soft("brow", O.get("brow_melanin", 0.62), O.get("brow_redness", 0.25), 0.42), S))
+    n = int(z["n_lash"]); objs.append(strands("lash", z["hair"][:n], z["hair_r"][:n], soft("lash", 1.0, 0.2, 0.35), S)); objs.append(strands("brow", z["hair"][n:], z["hair_r"][n:] * O.get("brow_r", 1.0), soft("brow", O.get("brow_melanin", 0.62), O.get("brow_redness", 0.25), 0.42, O.get("brow_col")), S))
     if O.get("fuzz", 1): objs.append(strands("fuzz", z["fuzz"], z["fuzz_r"] * O.get("fuzz_r", 1.25), soft("fuzz", 0.10, 0.5, 0.45), S))
     if "groom" in z.files: objs.append(strands("groom", z["groom"], z["groom_r"], hair3("groom", O), S, z["groom_dull"]))
     if O.get("glint"):

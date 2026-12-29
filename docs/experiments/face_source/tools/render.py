@@ -101,6 +101,11 @@ for name in NAMES:
     z = np.load(os.path.join(WORK, name + ".npz"))
     if O.get("gaze") == "camera": mc = json.load(open(O["views"][0][4:])); O["gaze_at"] = (-np.array(mc["R"]).T @ np.array(mc["t"])).tolist()  # both eyes look into the matched camera
     objs = (shading3 if "a_thin" in z.files and O["mode"] == "skin" else shading2 if "fuzz" in z.files and O["mode"] == "skin" else shading).build(name, z, O, mesh, mat, S)
+    if "look" in z.files and json.loads(str(z["look"])).get("rim_split") and O.get("light") == "three":  # lights from behind graze the pores: thousands of facets sparkle at any sample count; the skin takes only their diffuse part, the hair keeps the shine
+        hair, rest = bpy.data.collections.new("hair"), bpy.data.collections.new("rest")
+        for o in objs: (hair if o.name.startswith("groom") else rest).objects.link(o)
+        for k in ("rim", "rim2"):
+            a = bpy.data.objects[k]; q = bpy.data.objects.new(k + "_hair", a.data.copy()); q.matrix_world = a.matrix_basis.copy(); q.data.energy *= json.loads(str(z["look"]))["rim_split"]; S.collection.objects.link(q); q.light_linking.receiver_collection = hair; a.light_linking.receiver_collection = rest; a.visible_glossy = False
     for view in O["views"]:
         if view.startswith("cam:"): mc = json.load(open(view[4:])); match(mc); view = os.path.basename(view[4:]).split(".")[0]
         else: aim(view)

@@ -35,16 +35,31 @@ def heal(v, w, its):
     return v
 
 
+def full(v, w, its):
+    """heal without the loss of volume: only bumps go, the wide part of the change is put back."""
+    h = heal(v, w, its); s = P.get("keep_mm")
+    if not s: return h
+    s *= 1e-3; ids = np.where(np.linalg.norm(v - h, axis=1) > 1e-7)[0]; near = np.where(cKDTree(v[ids][::4]).query(v, distance_upper_bound=2.5 * s)[0] < 9)[0]; k = near[::3]; T = cKDTree(h[k]); dl = (v - h)[k]; o = h.copy()
+    for a in range(0, len(near), 4000):
+        q = near[a:a + 4000]; dd, i = T.query(h[q], k=400, distance_upper_bound=3 * s, workers=-1); g = np.where(np.isfinite(dd), np.exp(-0.5 * (np.minimum(dd, 1) / s) ** 2), 0); o[q] += (dl[np.minimum(i, len(k) - 1)] * g[..., None]).sum(1) / np.maximum(g.sum(1), 1e-9)[:, None]
+    return o
+
+
 ax, y, d = np.abs(v[:, 0]), v[:, 1], v[:, 2]
 lobe = np.array([P.get("lobe_y", -0.079), P.get("lobe_z", -0.064)])
 r = np.hypot((y - lobe[0]) / P.get("lobe_ry", 0.026), (d - lobe[1]) / P.get("lobe_rz", 0.030)); w = sm(1.0, 0.45, r) * (ax > 0.035) * sm(P.get("lobe_top", -0.0600), P.get("lobe_top", -0.0600) - 0.005, y)
 v = heal(v, w, P["lobe_its"])
-jaw = np.concatenate([np.linspace(L[a], L[a + 1], 12) for a in (3, 4, 5, 6, 9, 10, 11, 12)]); w = sm(0.015, 0.004, cKDTree(jaw).query(v)[0]) * (np.abs(v[:, 0]) < 0.068)
-v = heal(v, 0.8 * w, P.get("jaw_its", 14))
+jaw = np.concatenate([np.linspace(L[a], L[a + 1], 12) for a in (3, 4, 5, 6, 9, 10, 11, 12)]); w = sm(P.get("jaw_r", 0.015), 0.004, cKDTree(jaw).query(v)[0]) * (np.abs(v[:, 0]) < 0.068)
+v = full(v, 0.8 * w, P.get("jaw_its", 14))
+if P.get("cheek_its"): q = P.get("cheek", [0.047, -0.062, 0.020, 0.026]); v = full(v, 0.6 * np.exp(-0.5 * (((np.abs(v[:, 0]) - q[0]) / q[2]) ** 2 + ((v[:, 1] - q[1]) / q[3]) ** 2) ** 2) * sm(-0.085, -0.065, v[:, 2]) * sm(0.004, 0.013, cKDTree(v[(np.abs(v[:, 0]) > 0.064) & (v[:, 1] > -0.066) & (v[:, 1] < 0.01) & (v[:, 2] > -0.10) & (v[:, 2] < -0.048)]).query(v)[0]) * sm(0.008, 0.028, cKDTree(np.concatenate([np.linspace(L[a], L[a + 1], 8) for a in range(48, 59)])).query(v)[0]), P["cheek_its"])  # lower cheek
+if P.get("lobe_up"): g = P["lobe_up"]; v[:, 1] += g[0] * 1e-3 * np.exp(-0.5 * (((v[:, 1] - g[1]) / 0.008) ** 2 + ((v[:, 2] - g[2]) / 0.011) ** 2)) * sm(0.050, 0.060, np.abs(v[:, 0]))  # rounder ear lobe
 for s in (48, 54): v[:, 1] += P.get("smile_mm", 0.9) * 1e-3 * np.exp(-0.5 * ((v - L[s]) ** 2).sum(1) / 0.0075 ** 2)
 # wing of the nose: the step to the cheek a little shallower
 n, _ = normals(v); wing = np.array([0.0175, -0.0375]); g = np.exp(-0.5 * (((ax - wing[0]) / 0.0035) ** 2 + ((y - wing[1]) / 0.008) ** 2)) * (d > 0.0)
 v = v + n * (g * P["wing_mm"] * 1e-3)[:, None]
+if P.get("ala_mm"):  # rounded wing and the groove behind it, lost in the smooth fit
+    q = P.get("ala", [0.0145, -0.0365]); th = np.degrees(np.arctan2(y - q[1] + 0.001, ax - q[0] + 0.002)); r = np.hypot(ax - q[0] + 0.002, y - q[1] + 0.001); g = 0.9 * np.exp(-0.5 * (((ax - q[0]) / 0.0028) ** 2 + ((y - q[1]) / 0.0034) ** 2)) - 0.8 * np.exp(-0.5 * ((r - 0.0070) / 0.0016) ** 2) * sm(-50, -10, th) * sm(80, 25, th)
+    v = v + normals(v)[0] * (g * (d > 0.0) * P["ala_mm"] * 1e-3)[:, None]
 # nobody is symmetric: smooth offsets away from the lids and the lip line
 c = rng.uniform([-0.07, -0.10, 0.0], [0.07, 0.06, 0.04], (14, 3)); a = rng.normal(0, 1, (14, 3)); F = np.zeros((N, 3))
 for ci, ai in zip(c, a): F += np.exp(-0.5 * ((v - ci) ** 2).sum(1) / 0.017 ** 2)[:, None] * ai
