@@ -75,13 +75,13 @@ co = bpy.data.objects.new("cam", cam); S.collection.objects.link(co); S.camera =
 
 def aim(view):
     from mathutils import Vector
-    ang = {"front": 0, "q45": 45, "side": 90, "eye": 8, "mouth": 0, "face": 0}[view]
+    ang = {"front": 0, "q45": 45, "side": 90, "sideL": -90, "eye": 8, "mouth": 0, "face": 0}[view]
     dist, tgt = 0.92, Vector((0, 0.03, -0.022))
     cam.lens = 85
     if view == "eye": cam.lens, tgt = 330, Vector((0.012, -0.02, 0.002))
     if view == "face": cam.lens, tgt = 150, Vector((0, -0.02, -0.03))
     a = math.radians(ang)
-    if view in ("q45", "side"): tgt = Vector((0, {"q45": 0.05, "side": 0.075}[view], -0.022))
+    if view in ("q45", "side", "sideL"): tgt = Vector((0, {"q45": 0.05}.get(view, 0.075), -0.022))
     co.location = tgt + Vector((-math.sin(a) * dist, -math.cos(a) * dist, 0.0))
     co.rotation_euler = (tgt - co.location).to_track_quat("-Z", "Y").to_euler()
 
