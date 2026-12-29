@@ -57,8 +57,12 @@ for s in (48, 54): v[:, 1] += P.get("smile_mm", 0.9) * 1e-3 * np.exp(-0.5 * ((v 
 # wing of the nose: the step to the cheek a little shallower
 n, _ = normals(v); wing = np.array([0.0175, -0.0375]); g = np.exp(-0.5 * (((ax - wing[0]) / 0.0035) ** 2 + ((y - wing[1]) / 0.008) ** 2)) * (d > 0.0)
 v = v + n * (g * P["wing_mm"] * 1e-3)[:, None]
+if P.get("nostril_in"):  # nostrils closer together, so that the wing gets a wall of its own
+    g = P["nostril_in"] * 1e-3 * np.exp(-0.5 * (((ax - 0.0125) / 0.0032) ** 2 + ((y - L[33][1] - 0.001) / 0.0055) ** 2)) * sm(0.0, 0.006, d); v[:, 0] -= np.sign(v[:, 0]) * g; ax = np.abs(v[:, 0])
+for cx, cy, sx, sy, mm in P.get("puff", []):  # soft volumes, mm along the normal, both sides
+    v = v + normals(v)[0] * (mm * 1e-3 * np.exp(-0.5 * (((ax - cx * 1e-3) / (sx * 1e-3)) ** 2 + ((v[:, 1] - cy * 1e-3) / (sy * 1e-3)) ** 2)) * sm(-0.03, 0.0, v[:, 2]))[:, None]
 if P.get("ala_mm"):  # rounded wing and the groove behind it, lost in the smooth fit
-    q = P.get("ala", [0.0145, -0.0365]); th = np.degrees(np.arctan2(y - q[1] + 0.001, ax - q[0] + 0.002)); r = np.hypot(ax - q[0] + 0.002, y - q[1] + 0.001); g = 0.9 * np.exp(-0.5 * (((ax - q[0]) / 0.0028) ** 2 + ((y - q[1]) / 0.0034) ** 2)) - 0.8 * np.exp(-0.5 * ((r - 0.0070) / 0.0016) ** 2) * sm(-50, -10, th) * sm(80, 25, th)
+    q = P.get("ala", [0.0145, -0.0365]); th = np.degrees(np.arctan2(y - q[1] + 0.001, ax - q[0] + 0.002)); r = np.hypot(ax - q[0] + 0.002, y - q[1] + 0.001); g = P.get("ala_out", 0.9) * np.exp(-0.5 * (((ax - q[0]) / 0.0028) ** 2 + ((y - q[1]) / 0.0034) ** 2)) - P.get("ala_groove", 0.8) * np.exp(-0.5 * ((r - P.get("ala_r", 0.0070)) / P.get("ala_w", 0.0016)) ** 2) * sm(-50, -10, th) * sm(80, 25, th)
     v = v + normals(v)[0] * (g * (d > 0.0) * P["ala_mm"] * 1e-3)[:, None]
 # nobody is symmetric: smooth offsets away from the lids and the lip line
 c = rng.uniform([-0.07, -0.10, 0.0], [0.07, 0.06, 0.04], (14, 3)); a = rng.normal(0, 1, (14, 3)); F = np.zeros((N, 3))
@@ -66,6 +70,10 @@ for ci, ai in zip(c, a): F += np.exp(-0.5 * ((v - ci) ** 2).sum(1) / 0.017 ** 2)
 eyes = z["eye"]; ed = np.min([np.linalg.norm(v - q[:3], axis=1) for q in eyes], 0)
 lipd = cKDTree(L[60:68]).query(v)[0]
 v += F * P["asym_mm"] * 1e-3 * (sm(0.022, 0.036, ed) * sm(0.004, 0.014, lipd) * sm(-0.045, -0.01, v[:, 2]))[:, None]
+if P.get("ear_mm"):  # the smooth fitted ear gets a bowl, the ridge around it and the groove under the rim
+    q = P.get("ear", [-0.0245, -0.0690, 0.0300, 0.0205, 0.25]); a, b = v[:, 1] - q[0], v[:, 2] - q[1]; a, b = a * np.cos(q[4]) + b * np.sin(q[4]), b * np.cos(q[4]) - a * np.sin(q[4]); rn = np.hypot(a / q[2], b / q[3]); th = np.arctan2(a, -b)
+    nn = normals(v)[0]; side = sm(0.15, 0.55, nn[:, 0] * np.sign(v[:, 0])) * (np.abs(v[:, 0]) > 0.060) * sm(1.05, 0.95, rn); arc = sm(-1.0, -0.4, th)
+    v[:, 0] += np.sign(v[:, 0]) * side * P["ear_mm"] * 1e-3 * (-1.0 * G(rn - 0.80, 0.07) * arc + 0.8 * G(rn - 0.60, 0.08) * arc - 2.4 * np.exp(-0.5 * (((a + 0.002) / 0.0085) ** 2 + ((b - 0.002) / 0.0065) ** 2)))
 n, area = normals(v); front = sm(0.0, 0.35, n[:, 2]) * (v[:, 2] > -0.03)
 x, y, d = v.T; ax = np.abs(x)
 B = lambda cx, cy, sx, sy, s=(1, -1): sum(G(x - q * cx, sx) * G(y - cy, sy) for q in s)
@@ -84,6 +92,8 @@ O["lines"] = np.clip(0.85 * B(0.030, -0.0125, 0.013, 0.004) * front + 0.30 * G(x
 low = np.concatenate([z[k] for k in z if k.startswith("margin")]); O["wet"] = sm(0.0013, 0.0003, cKDTree(low).query(v)[0])
 O["slit"] = sm(0.0011, 0.0002, cKDTree(np.concatenate([np.linspace(L[a], L[b], 20) for a, b in ((60, 61), (61, 62), (62, 63), (63, 64), (60, 67), (67, 66), (66, 65), (65, 64))])).query(v)[0])
 sock = z["a_inner"] * (ed < 0.022); O["wet"] = np.maximum(O["wet"], sm(0.0, 0.5, sock)); z["a_inner"] = np.where(ed < 0.022, 0, z["a_inner"]).astype("f4"); z["a_liner"] = z["a_liner"] * (1 - 0.8 * sm(0.5, 0.0, np.min([np.abs(v[:, 0] - m[np.argmin(np.abs(m[:, 0])), 0]) for m in (z["margin0"], z["margin1"])], 0) / 0.005))
+O["lipin"] = sm(0.0055, 0.0006, cKDTree(np.concatenate([np.linspace(L[a], L[a + 1], 20) for a in range(60, 67)])).query(v)[0])
+O["earin"] = (np.abs(v[:, 0]) > 0.060) * sm(-0.105, -0.095, d) * sm(-0.040, -0.048, d) * sm(-0.068, -0.058, y) * sm(0.012, 0.004, y)
 for k, q in O.items(): z["a_" + k] = q.astype("f4")
 z["v"] = v.astype("f4")
 # peach fuzz: short, pale, lying down and out; none on lips, lids and under the hair

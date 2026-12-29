@@ -11,7 +11,10 @@ WORK, IN, OUT = sys.argv[1:4]
 P = {"seed": 7, "strands": 115000, "large": 260, "mid": 3000, "part_x": 0.004, "part_wave": 0.0012, "part_gap": 0.0006, "loft": 0.0070, "thick": 0.0070, "rise": 0.36, "end": -0.098, "end_front": -0.084, "layer": 0.036, "curl": 0.016,
      "open": 57, "squeeze": 1.45, "pull_large": 0.50, "pull_mid": 0.74, "fly": 0.030, "wave": 0.0016, "twist": 0.5, "radius_um": 40, "tip": 0.22, "baby": 3500, "wisps": 1, "wisp_n": 1.7, "clear_y": 0.022, "clear_deg": 53, "dull_mm": 48,
      # tucked behind the ears (0 = off, the older groom): opening angle by height, droop over the temple, share of loose locks left (+x) and right (-x)
-     "tuck": 0, "tuck_y": [0.012, -0.020, -0.050, -0.095], "tuck_deg": [97, 100, 92, 80], "tuck_pow": 1.0, "droop": 25, "press": 0.6, "lift0": 0.22, "stray": 0.0, "loose": [0.05, 0.20], "flare": 0.0, "rag": 1.0, "hairline_up": 0.0, "part_light": 0.45, "crown": 0, "burn": 0}
+     "tuck": 0, "tuck_y": [0.012, -0.020, -0.050, -0.095], "tuck_deg": [97, 100, 92, 80], "tuck_pow": 1.0, "droop": 25, "press": 0.6, "lift0": 0.22, "stray": 0.0, "loose": [0.05, 0.20], "flare": 0.0, "rag": 1.0, "hairline_up": 0.0, "part_light": 0.45, "crown": 0, "burn": 0,
+     # uneven ends: longest overshoot, mean shortening of locks and of single strands (metres), sideways drift of the tips (radians); clean = no strand across the ear
+     "cut": 0.012, "lock_short": 0.0, "strand_short": 0.0035, "tip_drift": 0.0, "over_ear": 0,  # 1 all strands pass just over the ear, 1.2 spread upwards by 0.2 rad
+      "gravity": 0.0, "sideburn": 0, "ear_clean": 0}
 if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]) if sys.argv[4].startswith("{") else json.load(open(sys.argv[4])))
 rng = np.random.default_rng(P["seed"]); K = 32; U = np.linspace(0, 1, K)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -66,15 +69,18 @@ def comb(r0, da, dend, dl, depth, tk=None):
     e0 = edge(P["tuck_y"][0]); aa = np.where(tk > 0, np.maximum(aa, e0 + (np.pi - e0) * sq), aa); press = tk * np.exp(-sq / 0.10)
     a = sg * (aa + da); ph = np.degrees(np.abs(a)); top = sm(0.02, 0.085, r0[:, 1]); front = sm(105, 60, ph)
     lift = (0.0012 + P["thick"] * depth + P["loft"] * (0.35 + 0.65 * top) * (0.25 + 0.75 * depth)) * dl
-    dend = np.maximum(dend, -0.012) if P["tuck"] else dend; end = P["end"] + (P["end_front"] - P["end"]) * front + P["layer"] * depth * top - 0.004 * sm(120, 170, ph) + dend
+    dend = np.maximum(dend, -P["cut"]) if P["tuck"] else dend; end = P["end"] + (P["end_front"] - P["end"]) * front + P["layer"] * depth * top - 0.004 * sm(120, 170, ph) + dend
     ue = az(a); om = np.arccos(np.clip((u0 * ue).sum(1), -1, 1))[:, None, None]; t = np.linspace(0, 1, 26)[None, :, None]; dirs = (np.sin((1 - t) * om) * u0[:, None] + np.sin(t * om) * ue[:, None]) / np.sin(om)
     if P["tuck"]:  # hangs over the temple first, then runs back over the top of the ear
         el = np.arcsin(np.clip(dirs[..., 1], -1, 1)); la = np.arctan2(dirs[..., 0], dirs[..., 2]); tt = t[..., 0]; el = el - (np.radians(P["droop"]) * tk * (om[:, 0, 0] / 1.4) ** 2 * (0.75 + 0.5 * depth) * np.exp(-sq / 0.30))[:, None] * (tt ** 1.5 * (1 - tt) / 0.186)
+        if P["over_ear"]: lo = np.interp(np.degrees(np.abs(la)), [35, 55, 72], [-0.30, -0.13, -0.015]) + (P["over_ear"] - 1) * (0.6 * depth + 0.4 * (1 - press))[:, None] * sm(40, 70, np.degrees(np.abs(la))) * sm(1.0, 0.8, tt); el = np.where(tk[:, None] > 0, 0.5 * (el + lo + np.sqrt((el - lo) ** 2 + 0.03 ** 2)), el)  # never below the top of the ear and up again: that kink reads as a tuft
         dirs = np.stack([np.sin(la) * np.cos(el), np.sin(el), np.cos(la) * np.cos(el)], -1)
     prof = P["lift0"] + (1 - P["lift0"]) * sm(0, P["rise"], t[..., 0]); dome = C + dirs * (skull(unit(dirs)) + 0.0004 + lift[:, None] * prof * (1 - P["press"] * press[:, None] * sm(0.55, 1.0, t[..., 0])))[..., None]
+    if P["gravity"]:  # past the widest point of the head hair hangs down, it does not follow the skull inwards
+        h = dome - C; hr = np.maximum(np.hypot(h[..., 0], h[..., 2]), 1e-6); gr = (P["gravity"] * (1 - press))[:, None]; k = 1 + gr * (np.maximum.accumulate(hr, 1) / hr - 1) * sm(0.35, 0.8, t[..., 0]); dome = C + np.stack([h[..., 0] * k, h[..., 1], h[..., 2] * k], -1)
     R = np.linalg.norm(dome[:, -1] - C, axis=1); y = C[1] + (end - C[1])[:, None] * np.linspace(0, 1, 24)[None, 1:]; drop = C[1] - y; q = drop / drop[:, -1:]
     aY = np.where(tk[:, None] > 0, np.sign(a)[:, None] * (edge(y) + (np.pi - edge(y)) * sq[:, None] + da[:, None]), a[:, None])
-    base = np.maximum(atz(colr, aY), skull(ue)[:, None]) + lift[:, None] * (1 - P["press"] * press[:, None] * sm(0.10, 0.05, drop)); rr = R[:, None] + (base - R[:, None]) * sm(0, 0.03, drop) + P["flare"] * np.sin(aY) ** 2 * sm(0.03, 0.10, drop) + (atz(earb, a) * (1 - tk) * (0.35 + 0.65 * depth))[:, None] * sm(-0.004, 0.022, drop) * sm(0.125, 0.07, drop) - P["curl"] * (1.0 + 0.9 * sm(115, 165, ph))[:, None] * sm(0.025, 0.115, drop) ** 1.1 - 0.003 * front[:, None] * q
+    base = np.maximum(atz(colr, aY), skull(ue)[:, None]) + lift[:, None] * (1 - P["press"] * press[:, None] * sm(0.10, 0.05, drop)); base = base + P["gravity"] * (1 - press[:, None]) * np.maximum(R[:, None] - base, 0); rr = R[:, None] + (base - R[:, None]) * sm(0, 0.03, drop) + P["flare"] * np.sin(aY) ** 2 * sm(0.03, 0.10, drop) + (atz(earb, a) * (1 - tk) * (0.35 + 0.65 * depth))[:, None] * sm(-0.004, 0.022, drop) * sm(0.125, 0.07, drop) - P["curl"] * (1.0 + 0.9 * sm(115, 165, ph))[:, None] * sm(0.025, 0.115, drop) ** 1.1 - 0.003 * front[:, None] * q
     fall = C + az(aY + np.sign(a)[:, None] * 0.045 * (front * (1 - tk))[:, None] * q) * rr[..., None]; fall[..., 1] = y; path = np.concatenate([dome, fall], 1)
     lowr = (u0[:, 1] < 0.10) & ((tk == 0) | (np.abs(np.arctan2(u0[:, 0], u0[:, 2])) > np.radians(100)))  # nape and sideburns hang straight down
     if lowr.any():
@@ -99,12 +105,16 @@ nb, nm = len(big), len(mid); bA, bE, bL, bD = rng.normal(0, 0.030, nb), rng.norm
 mA, mE, mL, mD = bA[ib] + rng.normal(0, 0.022, nm), bE[ib] + rng.normal(0, 0.0065, nm), bL[ib] * rng.uniform(0.92, 1.08, nm), np.clip(bD[ib] + rng.normal(0, 0.20, nm), 0, 1)
 tB = tM = tS = None
 if P["tuck"]: tB = (rng.uniform(size=nb) > np.where(big[:, 0] > part(big[:, 2]), *P["loose"])) * 1.0; tM = np.where(rng.uniform(size=nm) < P["stray"], 0.0, tB[ib]); tS = np.where(rng.uniform(size=N) < 0.3 * P["stray"], 0.0, tM[im])
-bE, mE = bE * P["rag"], mE * P["rag"]; PB = comb(big, bA, bE, bL, bD, tB); PM = comb(mid, mA, mE, mL, mD, tM); wav = lambda n, amp, fr: (amp * rng.normal(0, 1, (n, 1, 3)) * np.sin(U[None, :, None] * fr * rng.uniform(0.7, 1.3, (n, 1, 1)) + rng.uniform(0, 6.3, (n, 1, 3)))) * U[None, :, None]
+bE, mE = bE * P["rag"], mE * P["rag"]
+if P["lock_short"]: mE = mE + rng.exponential(P["lock_short"], nm)
+PB = comb(big, bA, bE, bL, bD, tB); PM = comb(mid, mA, mE, mL, mD, tM); wav = lambda n, amp, fr: (amp * rng.normal(0, 1, (n, 1, 3)) * np.sin(U[None, :, None] * fr * rng.uniform(0.7, 1.3, (n, 1, 1)) + rng.uniform(0, 6.3, (n, 1, 3)))) * U[None, :, None]
 PB += wav(nb, P["wave"], 6); PM += wav(nm, P["wave"] * 0.45, 9); PM += (PB[ib] - PM) * (P["pull_large"] * sm(0.10, 0.95, U))[None, :, None]
-fly = rng.uniform(size=N) < P["fly"]; path = comb(root, mA[im] + rng.normal(0, 0.012, N), mE[im] + rng.exponential(0.0035, N) * P["rag"], mL[im] * np.where(fly, rng.uniform(1.0, 1.22, N), 1.0), np.clip(mD[im] + rng.normal(0, 0.16, N), 0, 1), tS)
+fly = rng.uniform(size=N) < P["fly"]; path = comb(root, mA[im] + rng.normal(0, 0.012, N), mE[im] + rng.exponential(P["strand_short"], N) * P["rag"], mL[im] * np.where(fly, rng.uniform(1.0, 1.22, N), 1.0), np.clip(mD[im] + rng.normal(0, 0.16, N), 0, 1), tS)
 off = path - PM[im]; tw = P["twist"] * rng.normal(0, 1, nm)[im][:, None] * U[None] ** 1.5; co, si = np.cos(tw), np.sin(tw); off = np.stack([off[..., 0] * co - off[..., 2] * si, off[..., 1], off[..., 0] * si + off[..., 2] * co], -1)
 pull = np.clip(P["pull_mid"] * rng.uniform(0.75, 1.15, N) * rng.uniform(0.75, 1.1, nm)[im], 0, 0.96) * np.where(fly, 0.25, 1); path = PM[im] + off * (1 - pull[:, None] * sm(0.06, 0.85, U)[None])[..., None]
 path += (root - path[:, 0])[:, None] * (1 - sm(0, 0.12, U))[None, :, None] + wav(N, 0.00028, 11) + wav(N, 0.0011, 8) * fly[:, None, None]
+if P["tip_drift"]:  # the last centimetres of every lock lean a little to one side and in or out: pointed, open ends
+    q = path - C; dr = (P["tip_drift"] * rng.normal(0, 1, nm))[im][:, None] * sm(0.62, 1.0, U)[None]; co, si = np.cos(dr), np.sin(dr); sc = 1 + (0.06 * rng.normal(-0.25, 1, nm))[im][:, None] * sm(0.60, 1.0, U)[None]; path = C + np.stack([(q[..., 0] * co + q[..., 2] * si) * sc, q[..., 1], (q[..., 2] * co - q[..., 0] * si) * sc], -1)
 rad = P["radius_um"] * 1e-6 * rng.uniform(0.75, 1.15, N) * np.where(fly, 0.7, 1); G = [path]; GR = [rad[:, None] * (1 - (1 - P["tip"]) * sm(0.55, 1.0, U)[None])]
 
 # ---- forehead wisps and baby hair
@@ -126,9 +136,19 @@ if P["burn"]:  # loose hair before the ear: short and fine, plus two or three lo
     on = lambda y, d, o: np.stack([np.where(s > 0, v[sd[1]][tr[1].query(np.c_[y, d])[1], 0] + o, v[sd[-1]][tr[-1].query(np.c_[y, d])[1], 0] - o), y, d], 1); lng = rng.uniform(size=n) < 0.10; L0 = np.where(lng, rng.uniform(0.055, 0.105, n), rng.uniform(0.010, 0.034, n))
     p0, p2 = on(yr, zr, 0.0), on(yr - L0, zr - 0.10 * L0 + rng.normal(0, 0.07, n) * L0, np.where(lng, 0.003, 0.0012)); p1 = 0.5 * (p0 + p2); p1[:, 0] += s * np.where(lng, 0.007, 0.0025); p1[:, 2] += 0.12 * L0; t = U[None, :, None]
     G.append((1 - t) ** 2 * p0[:, None] + 2 * t * (1 - t) * p1[:, None] + t * t * p2[:, None] + wav(n, 0.0004, 7)); GR.append(np.where(lng, 36e-6, rng.uniform(16e-6, 32e-6, n))[:, None] * (1 - 0.85 * U[None]))
+if P["sideburn"]:  # small pointed tufts under the edge of the hair before the ear, down and a little back
+    for s in (1, -1):
+        i = np.where((v[:, 0] * s > 0.03) & out & ~ear)[0]; tr = cKDTree(v[i][:, 1:]); on = lambda y, d, o: np.stack([v[i[tr.query(np.c_[y, d])[1]], 0] + s * o, y, d], 1)
+        for k in range(P["sideburn"]):
+            n = int(rng.integers(5, 16)); far = k % 7 == 0; c0 = np.array([rng.uniform(0.004, 0.020), 0.0]); c0[1] = -0.031 - 0.75 * (0.020 - c0[0]) + rng.normal(0, 0.003); L0 = rng.uniform(0.050, 0.085) if far else rng.uniform(0.012, 0.030); sl = rng.uniform(-0.10, 0.45); u = rng.normal(0, 1, (n, 2)); ln = L0 * rng.uniform(0.6, 1.05, n)
+            y0, d0 = c0[0] + 0.0022 * u[:, 0], c0[1] + 0.0022 * u[:, 1]; y1, d1 = y0 - ln, d0 - sl * ln * 0.8 - 0.0014 * u[:, 1] + rng.normal(0, 0.0012, n); p0, p2 = on(y0, d0, 0.0), on(y1, d1, 0.0035 if far else 0.0012); pm = 0.5 * (p0 + p2); pm[:, 0] += s * (0.006 if far else 0.0025); pm[:, 2] += 0.16 * ln; t = U[None, :, None]
+            G.append((1 - t) ** 2 * p0[:, None] + 2 * t * (1 - t) * pm[:, None] + t * t * p2[:, None] + wav(n, 0.0004, 6)); GR.append(rng.uniform(18e-6, 34e-6, n)[:, None] * (1 - 0.85 * U[None]))
 g, r = np.concatenate(G), np.concatenate(GR)
 
 # ---- nothing inside the head, nothing in front of the eyes
+if P["ear_clean"]:  # pushed off the ear, strands curl up into a tuft: they are left out, and the ear pushes nothing
+    d = cKDTree(v[ear & out]).query(g.reshape(-1, 3), distance_upper_bound=0.004, workers=-1)[0].reshape(g.shape[:2]); a = np.degrees(np.arctan2(np.abs(g[..., 0]), g[..., 2] - C[2])); long = np.linalg.norm(g[:, -1] - g[:, 0], axis=1) > 0.04
+    k = ~(((d < 0.0016) & (a < 97)).any(1) & (np.abs(g[:, 0, 0]) < 0.0705) & long); print("off the ear", int((~k).sum())); g, r = g[k], r[k]; out = out & ~ear
 T = cKDTree(v[out]); vo, no = v[out], vn[out]
 for _ in range(2):
     d, i = T.query(g.reshape(-1, 3), workers=-1); q = g.reshape(-1, 3); dp = ((q - vo[i]) * no[i]).sum(1); m = np.where((d < 0.02) & (dp < 0.0006), 0.0006 - dp, 0).reshape(g.shape[:2]); m[:, 0] = 0; m = gaussian_filter(m, (0, 2.0)) * 1.3 if P["tuck"] else m; m = m * sm(0, 0.10, U)[None]; g = g + (m[..., None] * no[i].reshape(g.shape))

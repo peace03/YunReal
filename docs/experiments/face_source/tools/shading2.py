@@ -23,7 +23,7 @@ def skin(O):
     f1, f2 = cells(1500.0), cells(2900.0)
     # ---- colour: melanin and blood vary on their own scales
     base = g.mix(g.rng(n20, 0.34, 0.66), O.get("tone_a", (0.675, 0.425, 0.306)), O.get("tone_b", (0.745, 0.500, 0.375)))
-    base = g.mix(m("MULTIPLY", g.rng(n8, 0.48, 0.70), 0.30), base, (0.60, 0.345, 0.215))
+    base = g.mix(m("MULTIPLY", g.rng(n8, 0.48, 0.70), O.get("mottle", 0.30)), base, (0.60, 0.345, 0.215))
     base = g.mix(m("MULTIPLY", sallow, 0.35), base, (0.735, 0.500, 0.345))
     patch = g.rng(g.noise(co0, 210, 4, 0.7), 0.36, 0.68); red = m("MULTIPLY", blood, m("MULTIPLY_ADD", patch, 0.65, 0.35))
     base = g.mix(m("MULTIPLY", red, O.get("blood", 0.62)), base, (0.665, 0.250, 0.195))
@@ -39,7 +39,7 @@ def skin(O):
     base = g.mix(m("MULTIPLY", wet, 0.65), base, (0.60, 0.285, 0.245))
     ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.006).outputs["AO"]; cave = g.rng(ao, 0.22, 0.04)
     dark = m("MAXIMUM", m("MAXIMUM", inner, cave), m("MULTIPLY", slit, 0.75)); base = g.mix(dark, base, (0.105, 0.026, 0.022))
-    base = g.mix(m("MULTIPLY", g.attr("liner"), O.get("liner", 0.55)), base, (0.10, 0.045, 0.035)); base = g.mix(m("MULTIPLY", g.attr("scalp"), O.get("scalp", 0.40)), base, O.get("scalp_col", (0.25, 0.170, 0.135)))
+    base = g.mix(m("MULTIPLY", g.attr("liner"), O.get("liner", 0.55)), base, O.get("liner_col", (0.10, 0.045, 0.035))); base = g.mix(m("MULTIPLY", g.attr("scalp"), O.get("scalp", 0.40)), base, O.get("scalp_col", (0.25, 0.170, 0.135)))
     g.set(b.inputs["Base Color"], base)
     # ---- shine: oily centre over dry sides, broken up by the relief
     ro = m("MULTIPLY_ADD", shine, -0.13, O.get("rough", 0.50)); ro = m("ADD", ro, m("MULTIPLY_ADD", n3, 0.36, -0.18)); ro = m("ADD", ro, m("MULTIPLY_ADD", n1, 0.22, -0.11)); ro = m("MULTIPLY_ADD", m("MULTIPLY", p1, pores), 0.12, ro)

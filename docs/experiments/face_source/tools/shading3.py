@@ -15,6 +15,8 @@ def skin(O):
     if O.get("photo"):  # colour ratio taken from the matched picture, light removed (project_tex.py)
         r = g.n("ShaderNodeAttribute", {"attribute_name": "photo"}).outputs["Color"]; g.set(b.inputs["Base Color"], g.mix(O["photo"], src("Base Color"), g.mix(1.0, src("Base Color"), g.mix(1.0, r, (2.0, 2.0, 2.0), "MULTIPLY"), "MULTIPLY")))
     g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", g.attr("socket"), O.get("socket", 0.30)), src("Base Color"), (0.590, 0.300, 0.215)))  # warmer, darker skin around the eyes
+    if O.get("lip_in"): g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", m("MULTIPLY", lipm, g.attr("lipin")), O.get("lip_in_mix", 0.8)), src("Base Color"), O["lip_in"]))  # redder towards the inside, the rim fades into the skin
+    if O.get("ear_ao"): ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.014).outputs["AO"]; g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", m("MULTIPLY", g.rng(ao, 0.80, 0.25), g.attr("earin")), O["ear_ao"]), src("Base Color"), (0.30, 0.105, 0.070)))  # deep parts of the ear, warmer and darker
     # zones: oily middle, matte cheeks, moist lids and lips
     ro = m("ADD", src("Roughness"), m("MULTIPLY", cheek, O.get("z_cheek", 0.10))); ro = m("MULTIPLY_ADD", shine, -O.get("z_oil", 0.09), ro); ro = m("MULTIPLY_ADD", g.rng(lid, 0.3, 1.0), -O.get("z_lid", 0.07), ro); ro = m("MULTIPLY_ADD", lipm, -O.get("z_lip", 0.05), ro)
     # thickness: light travels further where little tissue is in the way
@@ -61,7 +63,11 @@ def hair3(name, O):
     g = G(name); h = g.n("ShaderNodeBsdfHairPrincipled", {"model": "CHIANG", "parametrization": "COLOR" if O.get("hair_col") else "MELANIN"}); I = h.inputs
     for k, v in (("Melanin", O.get("melanin", 0.80)), ("Melanin Redness", O.get("redness", 0.42)), ("Roughness", O.get("hair_rough", 0.30)), ("Radial Roughness", O.get("hair_radial", 0.52)), ("Random Color", 0.22), ("Random Roughness", 0.20), ("Coat", 0.0), ("Color", (*O.get("hair_col", (0, 0, 0)), 1))):
         if k in I: I[k].default_value = v
-    ior = O.get("hair_ior", 1.5); g.set(I["IOR"], g.math("MULTIPLY_ADD", g.attr("dull"), O.get("root_ior", 1.12) - ior, ior)); g.set(I["Offset"], np.radians(2.5)); g.t.links.new(h.outputs[0], g.out.inputs[0]); return g.m
+    ior = O.get("hair_ior", 1.5); g.set(I["IOR"], g.math("MULTIPLY_ADD", g.attr("dull"), O.get("root_ior", 1.12) - ior, ior)); g.set(I["Offset"], np.radians(2.5)); o = h.outputs[0]
+    if O.get("hair_along"):  # strands running along the line of sight mirror the lights uncoloured (grazing angle, any IOR) and turn grey: there they shade each other instead
+        q = g.n("ShaderNodeNewGeometry"); d = g.n("ShaderNodeVectorMath", {"operation": "DOT_PRODUCT"}); g.t.links.new(q.outputs["Tangent"], d.inputs[0]); g.t.links.new(q.outputs["Incoming"], d.inputs[1])
+        df = g.n("ShaderNodeBsdfDiffuse"); df.inputs["Color"].default_value = (*O.get("hair_along_col", (0.012, 0.007, 0.005)), 1); mx = g.n("ShaderNodeMixShader"); g.set(mx.inputs[0], g.math("MULTIPLY", g.rng(g.math("ABSOLUTE", d.outputs["Value"]), 0.60, 0.92), O["hair_along"])); g.t.links.new(o, mx.inputs[1]); g.t.links.new(df.outputs[0], mx.inputs[2]); o = mx.outputs[0]
+    g.t.links.new(o, g.out.inputs[0]); return g.m
 
 
 def soft(name, melanin, red, rough, col=None):
@@ -91,7 +97,14 @@ def eyes(z, O, mesh, S):
         mm = z["margin%d" % i]; ci = mm[np.argmin(np.abs(mm[:, 0]))]; k0 = L[42 if s > 0 else 39]; v, f, _, _ = uv_ball((0, 0, 0), 1.0, 32, 18)
         objs.append(mesh("caruncle", v * [0.0024, 0.0016, 0.0022] + [0.5 * (ci[0] + k0[0]) + s * 0.0003, 0.5 * (ci[1] + k0[1]) + 0.0002, k0[2] - 0.0036], f, flesh()))
         p = mm[::4]; t = np.linspace(0, 1, len(p)); v, f = tube(p + [0, -0.00012, 0.0], 0.00036 * np.sin(np.pi * np.clip(t, 0.05, 0.95)) ** 0.4); objs.append(mesh("waterline", v, f, flesh()))
+        if O.get("lash_line_mm") and "upper%d" % i in z.files:  # the dense roots of the upper lashes read as one dark line, a little longer than the lid at the outer corner
+            u = z["upper%d" % i]; u = u[np.argsort(np.abs(u[:, 0]))][::4]; e = u[-1] - u[-4]; u = np.r_[u, u[-1] + e / np.linalg.norm(e) * np.array([[0.0007], [0.0015]]) + [[0, 0.0002, -0.0003], [0, 0.0005, -0.0008]]]
+            t = np.linspace(0, 1, len(u)); v, f = tube(u + [0, 0.0001, 0.0001], O["lash_line_mm"] * 1e-3 * np.interp(t, [0, 0.12, 0.6, 0.9, 1], [0.15, 0.55, 1.0, 0.9, 0.1])); objs.append(mesh("lashline", v, f, dark()))
     return objs
+
+
+def dark():
+    g = G("lashline"); g.b.inputs["Base Color"].default_value = (0.012, 0.007, 0.006, 1); g.b.inputs["Roughness"].default_value = 0.7; g.b.inputs["Specular IOR Level"].default_value = 0.1; return g.m
 
 
 def build(name, z, O, mesh, mat, S):

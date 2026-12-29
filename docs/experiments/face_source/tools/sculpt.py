@@ -267,7 +267,7 @@ def main():
     A["pore"] = np.clip(ch(0.026, -0.030, 0.014, 0.014) + G(v[:, 0], 0.014) * G(v[:, 1] - nose[1], 0.014) * front + 0.35, 0, 1)
     eye_d = np.min([np.linalg.norm((v - e[:3]) * [0.62, 1, 0.6], axis=1) for e in eyes], 0)
     edge = cKDTree(np.concatenate([zz for zz in liner])).query(v)[0] if liner else np.full(len(v), 1.0)
-    A["liner"] = sm(0.00115, 0.0002, edge)
+    A["liner"] = sm(P.get("liner_mm", 1.15) * 1e-3, 0.0002, edge)
     A["lid"] = sm(0.0185, 0.0125, eye_d) * front; A["inner"] = attrs["inner"]
     # lashes and brows (strands of 8 points)
     st, sr = [], []
@@ -281,7 +281,7 @@ def main():
         s = np.sign(e[0]); lid_report.append((round(float(1000 * np.ptp(xs)), 1), round(float(1000 * (up - dn).max()), 1)))
         x0, x1 = xs.min(), xs.max(); tin = lambda x: (x - x0) / (x1 - x0) if s > 0 else (x1 - x) / (x1 - x0)
         clump = rng.uniform(0.05, 0.985, 34)
-        for cnt, yy, L0, up_s in ((105, up, 6.6e-3, 1), (44, dn, 3.0e-3, -1)):
+        for cnt, yy, L0, up_s in ((int(105 * P.get("lashes", 1)), up, 6.6e-3, 1), (44, dn, 3.0e-3, -1)):
             for t in np.sort(rng.uniform(0.05, 0.985, cnt)):
                 tc = clump[np.argmin(np.abs(clump - t))]; x = x0 + t * (x1 - x0); u = tin(x); y = np.interp(x, xs, yy); r0 = np.array([x, y + up_s * 0.0003, zat(x, y) + 0.0004])
                 fan = (u - 0.42) * 1.35 * s + rng.normal(0, 0.07) + (tc - t) * 9.0; ln = L0 * (0.55 + 0.5 * sm(0.0, 0.75, u)) * rng.uniform(0.72, 1.08)
@@ -303,7 +303,7 @@ def main():
     if engine: out["fit"] = z["fit"]
     out.update({"a_" + k: a.astype("f4") for k, a in A.items()})
     for k, p in parts.items(): out[k] = p.astype("f4"); out[k[:-1] + "f"] = z[k[:-1] + "f"]
-    for i, m in enumerate(margin): out["margin%d" % i] = m
+    for i, m in enumerate(margin): out["margin%d" % i] = m; out["upper%d" % i] = liner[i]
     np.savez(WORK + "/" + OUT + ".npz", **out)
     print(OUT, len(v), "verts; eye opening w,h mm", lid_report, "ball z", np.round(eyes[:, 2] * 1000, 1), "lm face h", round(1000 * (L[27, 1] - L[8, 1]), 1))
 

@@ -1,26 +1,29 @@
-"""v5 against v6: the older light and the three point light kept apart, and the overlay on the three matched views in a file of its own.
+"""One version against the next (v5 and v6 unless --heads says otherwise): the older light and the three point light kept apart, and the overlay on the three matched views in a file of its own.
 Local sheets only: both heads come from a picture, never commit the output.
 python -I sheet6.py <render dir> <out.jpg>                                    comparison sheet
 python -I sheet6.py <render dir> <out.jpg> <views json> <errors json>    overlay sheet; errors = {"head": {"view": {group: px}}, ...}
+add --heads v6,v7 for another pair
 render dir: <head>_hair_<view><tag>.png, for the overlay <head>_hair_cam_<head>_hair_<view>.png"""
 import json, sys
 from PIL import Image, ImageDraw, ImageFont
 
-D, OUT = sys.argv[1:3]; F = lambda s: ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", s); W = "v5", "v6"; BG, FG = (18, 19, 22), (232, 232, 232)
+W = ("v5", "v6")
+if "--heads" in sys.argv: i = sys.argv.index("--heads"); W = tuple(sys.argv[i + 1].split(",")); del sys.argv[i:i + 2]
+D, OUT = sys.argv[1:3]; F = lambda s: ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", s); BG, FG = (18, 19, 22), (232, 232, 232)
 if len(sys.argv) > 3:
     V = json.load(open(sys.argv[3])); E = json.load(open(sys.argv[4], encoding="utf-8")); pics = [Image.open(v["image"]).convert("RGB") for v in V]; cw, ch = 640, round(640 * pics[0].height / pics[0].width); s = Image.new("RGB", (cw * 5, 60 + 3 * (ch + 34) + 480), BG); d = ImageDraw.Draw(s)
     d.text((12, 12), "참조 3면과 정렬 카메라 렌더의 50 % 겹침 · 로컬 전용(커밋·업로드 금지)", font=F(28), fill=FG); y = 60; ko = {"left": "좌측면", "front": "정면", "right": "우측면"}; ks = {"geo": "표면점 중앙값", "eyes": "눈", "brows": "눈썹", "nose": "코", "mouth": "입", "jaw": "턱선", "all": "랜드마크 전체", "outline": "옆 윤곽선"}
     for v, p in zip(V, pics):
         p = p.resize((cw, ch), 3); R = [Image.open("%s/%s_hair_cam_%s_hair_%s.png" % (D, n, n, v["name"])).convert("RGB").resize((cw, ch), 1) for n in W]
-        for k, (t, i) in enumerate((("참조", p), ("v5", R[0]), ("v5 겹침", Image.blend(p, R[0], 0.5)), ("v6", R[1]), ("v6 겹침", Image.blend(p, R[1], 0.5)))): s.paste(i, (k * cw, y + 34)); d.text((k * cw + 8, y + 3), "%s · %s" % (ko[v["name"]], t), font=F(21), fill=FG)
+        for k, (t, i) in enumerate((("참조", p), (W[0], R[0]), (W[0] + " 겹침", Image.blend(p, R[0], 0.5)), (W[1], R[1]), (W[1] + " 겹침", Image.blend(p, R[1], 0.5)))): s.paste(i, (k * cw, y + 34)); d.text((k * cw + 8, y + 3), "%s · %s" % (ko[v["name"]], t), font=F(21), fill=FG)
         y += ch + 34
-    d.text((12, y + 10), "오차(px, 참조 패널 448×756 기준, 약 2 px = 1 mm, 작을수록 가까움). v5·v6 모두 머리카락이 있는 렌더로, 같은 절차로 측정", font=F(24), fill=FG)
+    d.text((12, y + 10), "오차(px, 참조 패널 448×756 기준, 약 2 px = 1 mm, 작을수록 가까움). %s·%s 모두 머리카락이 있는 렌더로, 같은 절차로 측정" % W, font=F(24), fill=FG)
     for c, k in enumerate([None] + list(ks)):
         d.text((12 + (0 if c == 0 else 300 + (c - 1) * 330), y + 60), "" if k is None else ks[k], font=F(23), fill=FG)
-        for q, (v, n) in enumerate((v["name"], n) for v in V for n in W): d.text((12 + (0 if c == 0 else 300 + (c - 1) * 330), y + 108 + q * 50), "%s %s" % (ko[v], n) if k is None else str(E[n][v].get(k, "-")), font=F(23), fill=FG if n == "v6" else (150, 150, 155))
+        for q, (v, n) in enumerate((v["name"], n) for v in V for n in W): d.text((12 + (0 if c == 0 else 300 + (c - 1) * 330), y + 108 + q * 50), "%s %s" % (ko[v], n) if k is None else str(E[n][v].get(k, "-")), font=F(23), fill=FG if n == W[1] else (150, 150, 155))
     s.save(OUT, quality=90); print(OUT, s.size); sys.exit()
 V = (("front", "정면"), ("q45", "45도"), ("side", "측면"), ("face", "근접(150 mm)")); C = 480; SPOT = (("눈", 0.34, 0.37), ("볼", 0.27, 0.50), ("코", 0.50, 0.50), ("입", 0.50, 0.68), ("앞머리", 0.33, 0.17)); H = 48 + 2 * (44 + 2 * (750 + 28) + 2 * (C + 28))
-s = Image.new("RGB", (2400, H), BG); d = ImageDraw.Draw(s); d.text((10, 10), "GNM 얼굴: v5와 v6 · 같은 카메라, 렌즈 85 mm, 같은 샘플 수 · 크롭은 근접 렌더의 1:1 화소", font=F(22), fill=FG); y = 48
+s = Image.new("RGB", (2400, H), BG); d = ImageDraw.Draw(s); d.text((10, 10), "GNM 얼굴: %s와 %s · 같은 카메라, 렌즈 85 mm, 같은 샘플 수 · 크롭은 근접 렌더의 1:1 화소" % W, font=F(22), fill=FG); y = 48
 for tag, t in (("", "기존 조명"), ("_3p", "3점 조명(45도 주광 + 약한 보조광 + 뒤쪽 테두리광)")):
     d.rectangle((0, y, 2400, y + 40), fill=(52, 60, 74)); d.text((10, y + 5), t, font=F(22), fill=(255, 255, 255)); y += 44; im = lambda n, v: Image.open("%s/%s_hair_%s%s.png" % (D, n, v, tag)).convert("RGB")
     for n in W:
