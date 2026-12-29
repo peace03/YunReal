@@ -50,9 +50,9 @@ def gnm_sample(cls_gender, cls_eth, z):
     return x
 
 
-def gnm(name, identity):
+def gnm(name, identity, vertices=None):
     z = np.load(SRC + "/gnm/gnm_head.npz")
-    v = z["template_vertex_positions"] + np.tensordot(identity, z["vertex_identity_basis"], 1)
+    v = z["template_vertex_positions"] + np.tensordot(identity, z["vertex_identity_basis"], 1) if vertices is None else vertices
     g = {str(n): z["vertex_groups"][i] > 0.5 for i, n in enumerate(z["vertex_group_names"])}
     q, uv = z["quads"], z["quad_uvs"]
     on = lambda k: g[k][q].all(1)

@@ -53,7 +53,7 @@ def skin(O):
     h = m("MULTIPLY_ADD", f1, O.get("cell_mm", 0.034), h); h = m("MULTIPLY_ADD", f2, O.get("cell2_mm", 0.018), h); h = m("MULTIPLY_ADD", n3, O.get("mid_mm", 0.16), h); h = m("MULTIPLY_ADD", n8, 0.22, h); h = m("MULTIPLY_ADD", n1, 0.035, h)
     mp = g.n("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (0.16, 0.16, 1.0); g.set(mp.inputs["Vector"], co); cross = g.rng(g.noise(mp.outputs[0], 900, 3, 0.55), 0.40, 0.56); h = m("MULTIPLY_ADD", m("MULTIPLY", cross, lines), 0.055, h)
     h = m("MULTIPLY", h, m("SUBTRACT", 1.0, edge)); ml = g.n("ShaderNodeMapping"); ml.inputs["Scale"].default_value = (1.0, 0.22, 0.14); g.set(ml.inputs["Vector"], co0)
-    crease = g.rng(g.noise(ml.outputs[0], 800, 3, 0.6), 0.36, 0.52); h = m("MULTIPLY_ADD", m("MULTIPLY", crease, edge), 0.10, h); h = m("MULTIPLY_ADD", m("MULTIPLY", n3, edge), 0.12, h)
+    crease = g.rng(g.noise(ml.outputs[0], 800, 3, 0.6), 0.36, 0.52); h = m("MULTIPLY_ADD", m("MULTIPLY", crease, edge), O.get("lip_line_mm", 0.10), h); h = m("MULTIPLY_ADD", m("MULTIPLY", n3, edge), 0.12, h)
     g.set(b.inputs["Normal"], g.n("ShaderNodeBump", Height=h, Strength=O.get("bump", 1.0), Distance=0.001).outputs[0])
     return g.m
 

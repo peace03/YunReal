@@ -63,9 +63,11 @@ def area(name, loc, target, size, power, color=(1, 1, 1)):
 w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True
 w.node_tree.nodes["Background"].inputs[0].default_value = (0.42, 0.47, 0.53, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.35
 C = (0, 0.02, -0.02)
-area("key", (-0.75, -1.25, 0.65), C, 0.6, 26, (1, 0.96, 0.91))
-area("fill", (1.1, -1.1, 0.05), C, 1.0, 7, (0.9, 0.95, 1))
-area("rim", (0.8, 1.0, 0.7), C, 0.9, 11)
+if O.get("light") == "three":  # portrait set: key 45 degrees to the side and above, weak fill, strong light from behind on the other side
+    w.node_tree.nodes["Background"].inputs[1].default_value = O.get("world", 0.10)
+    area("key", (-0.95, -0.95, 0.95), C, 0.5, O.get("key", 38), (1, 0.95, 0.89)); area("fill", (1.15, -1.15, 0.0), C, 1.2, O.get("fill", 3.2), (0.88, 0.94, 1)); area("rim", (0.85, 1.05, 0.62), C, 0.5, O.get("rim", 26), (0.94, 0.97, 1)); area("rim2", (-1.05, 0.95, 0.45), C, 0.4, O.get("rim2", 12), (0.94, 0.97, 1))
+else:
+    area("key", (-0.75, -1.25, 0.65), C, 0.6, 26, (1, 0.96, 0.91)); area("fill", (1.1, -1.1, 0.05), C, 1.0, 7, (0.9, 0.95, 1)); area("rim", (0.8, 1.0, 0.7), C, 0.9, 11)
 
 cam = bpy.data.cameras.new("cam"); cam.lens = 85; cam.sensor_width = 36; cam.sensor_fit = "VERTICAL"; cam.sensor_height = 36
 co = bpy.data.objects.new("cam", cam); S.collection.objects.link(co); S.camera = co
@@ -84,13 +86,24 @@ def aim(view):
     co.rotation_euler = (tgt - co.location).to_track_quat("-Z", "Y").to_euler()
 
 
+def match(c):
+    """A measured camera: x_image = f * (R p + t) / z + (cx, cy), p in the head's own axes (Y up, +Z front), image y down."""
+    from mathutils import Matrix, Vector
+    R, t = np.array(c["R"]), np.array(c["t"]); M = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]]); A = M @ np.stack([R[0], -R[1], -R[2]], 1); p = M @ (-R.T @ t); W = np.eye(4); W[:3, :3] = A; W[:3, 3] = p
+    S.render.resolution_x, S.render.resolution_y = c["w"] * c.get("scale", 1), c["h"] * c.get("scale", 1); cam.sensor_fit = "HORIZONTAL"; cam.sensor_width = 36; cam.lens = c["f"] / c["w"] * 36; cam.clip_start = 0.01
+    cam.shift_x, cam.shift_y = 0.5 - c["cx"] / c["w"], (c["cy"] - c["h"] / 2) / c["w"]; co.matrix_world = Matrix(W.tolist())
+
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import shading, shading2  # noqa: E402  (same folder)
+import shading, shading2, shading3  # noqa: E402  (same folder)
 
 for name in NAMES:
     z = np.load(os.path.join(WORK, name + ".npz"))
-    objs = (shading2 if "fuzz" in z.files and O["mode"] == "skin" else shading).build(name, z, O, mesh, mat, S)
+    if O.get("gaze") == "camera": mc = json.load(open(O["views"][0][4:])); O["gaze_at"] = (-np.array(mc["R"]).T @ np.array(mc["t"])).tolist()  # both eyes look into the matched camera
+    objs = (shading3 if "a_thin" in z.files and O["mode"] == "skin" else shading2 if "fuzz" in z.files and O["mode"] == "skin" else shading).build(name, z, O, mesh, mat, S)
     for view in O["views"]:
-        aim(view); S.render.filepath = os.path.join(OUT, "%s_%s%s.png" % (name, view, O["tag"]))
+        if view.startswith("cam:"): mc = json.load(open(view[4:])); match(mc); view = os.path.basename(view[4:]).split(".")[0]
+        else: aim(view)
+        S.render.filepath = os.path.join(OUT, "%s_%s%s.png" % (name, view, O["tag"]))
         bpy.ops.render.render(write_still=True)
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
