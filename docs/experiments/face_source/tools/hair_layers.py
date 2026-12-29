@@ -16,7 +16,9 @@ P = {"seed": 7, "strands": 115000, "large": 260, "mid": 3000, "part_x": 0.004, "
      "cut": 0.012, "lock_short": 0.0, "strand_short": 0.0035, "tip_drift": 0.0, "over_ear": 0,  # 1 all strands pass just over the ear, 1.2 spread upwards by 0.2 rad
       "gravity": 0.0, "sideburn": 0, "ear_clean": 0,
      # share of the locks along the front hairline (left +x, right -x) that fall free before the ear and frame the cheek; how far forward (radians), how much shorter (metres)
-     "frame": [0, 0], "frame_fwd": 0.10, "frame_up": 0.022}
+     "frame": [0, 0], "frame_fwd": 0.10, "frame_up": 0.022,
+     # height at the roots (metres), growing with the distance from the parting (from, to) and behind its end, where strands of both sides cover each other; so the crown rises and no notch opens over the parting
+     "part_end": -0.112, "vol": 0.0, "vol_ramp": [0.002, 0.035], "vol_front": 0.4, "vol_side": 0.0, "vol_fade": [0.15, 0.85], "vol_back": 1.0, "short_max": 9.0}
 if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]) if sys.argv[4].startswith("{") else json.load(open(sys.argv[4])))
 rng = np.random.default_rng(P["seed"]); K = 32; U = np.linspace(0, 1, K)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -44,7 +46,7 @@ colr = np.max([skull(unit(az(grid) + [0, h, 0])) / np.sqrt(1 + h * h) for h in (
 ev = v[ear]; ea = np.arctan2(ev[:, 0], ev[:, 2] - C[2]); er = np.hypot(ev[:, 0], ev[:, 2] - C[2]); need = np.array([er[np.abs(ea - g) < 0.10].max(initial=0) for g in grid]); earb = gaussian_filter(np.maximum(need - colr, 0), 5, mode="wrap") * 1.05
 colr = gaussian_filter(colr, 2, mode="wrap"); atz = lambda q, a: np.interp((a + np.pi) % (2 * np.pi) - np.pi, grid, q)
 part = lambda zz: P["part_x"] + P["part_wave"] * np.sin(zz * 95 + 1.0) + 0.0008 * np.sin(zz * 260)
-pz = np.linspace(0.010, -0.112, 60); pd = unit(np.stack([part(pz), np.full(60, 0.09), pz - C[2]], 1))
+pline = lambda e: (lambda pz: unit(np.stack([part(pz), np.full(60, 0.09), pz - C[2]], 1)))(np.linspace(0.010, e, 60)); pd, pd2 = pline(-0.112), pline(P["part_end"])
 
 # ---- roots: even over the scalp, thinning out at the hairline and along the parting
 c = v[tri].mean(1); area = np.linalg.norm(fn, axis=1); jig = 0.0022 * np.sin(c[:, 0] * 420) + 0.0016 * np.sin(c[:, 0] * 1130 + c[:, 2] * 700); over = c[:, 1] - hairline(c) - jig
@@ -62,7 +64,9 @@ def resample(p, k=K):
 
 def comb(r0, da, dend, dl, depth, tk=None):
     """Path of every root: r0 (n,3); da azimuth offset, dend length offset, dl lift factor, depth 0 (against the skull) .. 1 (top layer)."""
-    n = len(r0); u0 = unit(r0 - C); j = np.argmax(u0 @ pd.T, 1); p = pd[j]; g = u0 - p * (u0 * p).sum(1)[:, None]; near = np.linalg.norm(g, axis=1)
+    n = len(r0); u0 = unit(r0 - C); j = np.argmax(u0 @ pd.T, 1); p = pd[j]
+    if P["part_end"] != -0.112: j2 = np.argmax(u0 @ pd2.T, 1); w2 = sm(0.060, 0.085, r0[:, 1])[:, None]; p = unit(p * (1 - w2) + pd2[j2] * w2); j = np.where(w2[:, 0] > 0.5, j2, j)  # only the top fans out from the shorter parting; the sides would be dragged forwards
+    g = u0 - p * (u0 * p).sum(1)[:, None]; near = np.linalg.norm(g, axis=1)
     side = np.where(r0[:, 0] > part(r0[:, 2]), 1.0, -1.0); lat = np.stack([side, 0 * side, np.full(n, -0.12)], 1); lt = unit(lat - p * (lat * p).sum(1)[:, None]); mixw = np.where((j > 0) & (j < 59), 0.45, 0.45 * sm(0.30, 0.0, near))[:, None]
     g = unit(unit(g + 1e-6 * lt) * (1 - mixw) + lt * mixw); h = unit(g - u0 * (g * u0).sum(1)[:, None])
     ang = np.arctan2(u0[:, 1], np.maximum(-h[:, 1], 1e-3)); ue = u0 * np.cos(ang)[:, None] + h * np.sin(ang)[:, None]; a = np.arctan2(ue[:, 0], ue[:, 2]); sg = np.where(np.abs(a) < 0.7, side, np.sign(a)); aa = np.abs(np.where(np.abs(a) < 0.7, 0.0, a))
@@ -71,13 +75,15 @@ def comb(r0, da, dend, dl, depth, tk=None):
     e0 = edge(P["tuck_y"][0]); aa = np.where(tk > 0, np.maximum(aa, e0 + (np.pi - e0) * sq), aa); press = tk * np.exp(-sq / 0.10)
     a = sg * (aa + da); ph = np.degrees(np.abs(a)); top = sm(0.02, 0.085, r0[:, 1]); front = sm(105, 60, ph)
     lift = (0.0012 + P["thick"] * depth + P["loft"] * (0.35 + 0.65 * top) * (0.25 + 0.75 * depth)) * dl
+    zr = r0[:, 2]; vol = P["vol"] * sm(0.03, 0.075, r0[:, 1]) * np.maximum(sm(*P["vol_ramp"], np.abs(r0[:, 0] - part(zr))) * (P["vol_front"] + (1 - P["vol_front"]) * sm(0.02, -0.04, zr)), P["vol_back"] * sm(P["part_end"] + 0.03, P["part_end"] - 0.03, zr)) * (0.45 + 0.55 * depth) * dl
+    dend = np.minimum(dend, P["short_max"])  # a lock cut too short would end in a tuft beside the eye
     dend = np.maximum(dend, -P["cut"]) if P["tuck"] else dend; end = P["end"] + (P["end_front"] - P["end"]) * front + P["layer"] * depth * top - 0.004 * sm(120, 170, ph) + dend
     ue = az(a); om = np.arccos(np.clip((u0 * ue).sum(1), -1, 1))[:, None, None]; t = np.linspace(0, 1, 26)[None, :, None]; dirs = (np.sin((1 - t) * om) * u0[:, None] + np.sin(t * om) * ue[:, None]) / np.sin(om)
     if P["tuck"]:  # hangs over the temple first, then runs back over the top of the ear
         el = np.arcsin(np.clip(dirs[..., 1], -1, 1)); la = np.arctan2(dirs[..., 0], dirs[..., 2]); tt = t[..., 0]; el = el - (np.radians(P["droop"]) * tk * (om[:, 0, 0] / 1.4) ** 2 * (0.75 + 0.5 * depth) * np.exp(-sq / 0.30))[:, None] * (tt ** 1.5 * (1 - tt) / 0.186)
         if P["over_ear"]: lo = np.interp(np.degrees(np.abs(la)), [35, 55, 72], [-0.30, -0.13, -0.015]) + (P["over_ear"] - 1) * (0.6 * depth + 0.4 * (1 - press))[:, None] * sm(40, 70, np.degrees(np.abs(la))) * sm(1.0, 0.8, tt); el = np.where(tk[:, None] > 0, 0.5 * (el + lo + np.sqrt((el - lo) ** 2 + 0.03 ** 2)), el)  # never below the top of the ear and up again: that kink reads as a tuft
         dirs = np.stack([np.sin(la) * np.cos(el), np.sin(el), np.cos(la) * np.cos(el)], -1)
-    prof = P["lift0"] + (1 - P["lift0"]) * sm(0, P["rise"], t[..., 0]); dome = C + dirs * (skull(unit(dirs)) + 0.0004 + lift[:, None] * prof * (1 - P["press"] * press[:, None] * sm(0.55, 1.0, t[..., 0])))[..., None]
+    prof = P["lift0"] + (1 - P["lift0"]) * sm(0, P["rise"], t[..., 0]); dome = C + dirs * (skull(unit(dirs)) + 0.0004 + (lift[:, None] + vol[:, None] * (1 - (1 - P["vol_side"]) * sm(*P["vol_fade"], t[..., 0]))) * prof * (1 - P["press"] * press[:, None] * sm(0.55, 1.0, t[..., 0])))[..., None]
     if P["gravity"]:  # past the widest point of the head hair hangs down, it does not follow the skull inwards
         h = dome - C; hr = np.maximum(np.hypot(h[..., 0], h[..., 2]), 1e-6); gr = (P["gravity"] * (1 - press))[:, None]; k = 1 + gr * (np.maximum.accumulate(hr, 1) / hr - 1) * sm(0.35, 0.8, t[..., 0]); dome = C + np.stack([h[..., 0] * k, h[..., 1], h[..., 2] * k], -1)
     R = np.linalg.norm(dome[:, -1] - C, axis=1); y = C[1] + (end - C[1])[:, None] * np.linspace(0, 1, 24)[None, 1:]; drop = C[1] - y; q = drop / drop[:, -1:]

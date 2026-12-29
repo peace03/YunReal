@@ -88,6 +88,8 @@ O["socket"] = np.clip(sm(0.031, 0.0175, ed) * sm(0.012, 0.017, ed) * (0.55 + 0.7
 O["sallow"] = np.clip((0.55 * B(0.018, -0.056, 0.012, 0.010) + 0.4 * G(x, 0.045) * G(y - 0.045, 0.02) + 0.35 * B(0.042, -0.065, 0.014, 0.014)) * front, 0, 1)
 O["under"] = np.clip(B(0.028, -0.0145, 0.0125, 0.0042) * front, 0, 1)
 O["shine"] = np.clip((P.get("shine_nose", 1.0) * G(x, 0.009) * sm(-0.048, -0.030, y) * sm(0.03, 0.0, y) + 0.8 * G(x, 0.032) * G(y - 0.045, 0.018) + P.get("shine_eye", 0.55) * B(0.037, -0.018, 0.011, 0.007) + 0.6 * G(x, 0.010) * G(y - chin[1] - 0.012, 0.008) + 0.5 * G(x, 0.006) * G(y + 0.054, 0.004)) * front, 0, 1)
+if P.get("glow"):  # dewy zones, wide and without an edge: cheekbones, tip of the nose, brow bone, [x, y, sx, sy, amount] in mm; x 0 = middle
+    for cx, cy, sx, sy, q in P["glow"]: O["shine"] = np.maximum(O["shine"], q * B(cx * 1e-3, cy * 1e-3, sx * 1e-3, sy * 1e-3, (1, -1) if cx else (1,)) * front)
 O["pores"] = np.clip(0.30 + (0.75 * B(0.026, -0.030, 0.013, 0.013) + 0.9 * G(x, 0.012) * G(y - tip[1], 0.013) + 0.35 * G(x, 0.03) * G(y - 0.045, 0.02) + 0.35 * G(x, 0.014) * G(y - chin[1] - 0.012, 0.010)) * front, 0, 1) * sm(0.0165, 0.023, ed)
 O["lines"] = np.clip(0.85 * B(0.030, -0.0125, 0.013, 0.004) * front + 0.30 * G(x, 0.035) * G(y - 0.045, 0.02) * front + 0.45 * sm(-0.105, -0.125, y) * sm(-0.20, -0.17, y), 0, 1)
 low = np.concatenate([z[k] for k in z if k.startswith("margin")]); O["wet"] = sm(0.0013, 0.0003, cKDTree(low).query(v)[0])

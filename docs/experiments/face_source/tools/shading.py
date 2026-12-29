@@ -124,6 +124,10 @@ def build(name, z, O, mesh, mat, S):
     S.cycles_curves.shape = "THICK" if hasattr(S.cycles_curves, "shape") else S.cycles_curves.shape
     look = O["mode"] == "skin"
     clay = skin(O) if look else mat("clay", Base_Color=(0.55, 0.5, 0.47, 1), Roughness=0.45)
+    if not look and O.get("wire"):  # mesh lines, faces marked by mesh_check.py (a_bad) in red
+        t = clay.node_tree; w, x, y, r = (t.nodes.new(k) for k in ("ShaderNodeWireframe", "ShaderNodeMix", "ShaderNodeMix", "ShaderNodeAttribute")); w.use_pixel_size = True; w.inputs[0].default_value = O["wire"]; r.attribute_name = "bad"
+        for q, c in ((y, (0.9, 0.03, 0.02, 1)), (x, (0.06, 0.07, 0.09, 1))): q.data_type = "RGBA"; q.inputs[7].default_value = c
+        y.inputs[6].default_value = (0.55, 0.5, 0.47, 1); t.links.new(r.outputs["Fac"], y.inputs[0]); t.links.new(y.outputs[2], x.inputs[6]); t.links.new(w.outputs[0], x.inputs[0]); t.links.new(x.outputs[2], t.nodes["Principled BSDF"].inputs["Base Color"])
     white = mat("tooth", Base_Color=(0.72, 0.68, 0.6, 1), Roughness=0.2); gum = mat("gum", Base_Color=(0.42, 0.12, 0.11, 1), Roughness=0.3)
     at = {k[2:]: z[k] for k in z.files if k.startswith("a_")}
     objs = [mesh(name, z["v"], z["f"], clay, attrs=at, sub=0 if len(z["v"]) > 40000 else 2)]

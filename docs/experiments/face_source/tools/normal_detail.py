@@ -21,6 +21,7 @@ seg = lambda ids: np.concatenate([np.linspace(L[a], L[b], 20) for a, b in ids]);
 ear = np.load(W + "/gnm_%s.npz" % CAM)["ear"].astype(float); ear = ear[cKDTree(v[:len(ear)]).query(v)[1]]; ear = ms(2.0).solve(ear); y, ax, d = v[:, 1], np.abs(v[:, 0]), v[:, 2]
 jaw = np.concatenate([L[a] + (L[a + 1] - L[a]) * np.linspace(0, 1, 12)[:, None] for a in range(1, 15)]); under = jaw[cKDTree(jaw[:, [0, 2]]).query(np.c_[v[:, 0], d])[1], 1]
 keep = keep * np.maximum(sm(P["top"] + 0.003, P["top"] - 0.003, y) * sm(0.064, 0.054, ax) * sm(-0.001, 0.007, y - under), sm(0.35, 0.8, ear))  # painted brows, stray hair and the neck are no relief
+if P.get("corner"): keep = keep * sm(P["corner"][0] * 1e-3, P["corner"][1] * 1e-3, cKDTree(L[[36, 39, 42, 45]]).query(v)[0])  # deep narrow pockets at the corners of the eyes
 h = np.zeros(N); V = []
 for w in json.load(open(VJ)):
     a = np.asarray(Image.open(w["image"]).convert("RGB")).astype("f8"); lum = gaussian_filter(a.mean(2), 0.7); m = binary_dilation(lum < 80, iterations=2) | binary_dilation((a.max(2) - a.min(2) < 16) & (lum > 170), iterations=2); V.append((camera("%s/cam_%s_s_%s.json" % (W, CAM, w["name"])), np.load("%s/nr_%s.npy" % (W, w["name"])), (~m).astype(float), w["side"]))

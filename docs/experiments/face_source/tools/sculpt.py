@@ -148,6 +148,12 @@ sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 
 G = lambda x, s: np.exp(-0.5 * (x / s) ** 2)
 
 
+def off_ball(v, e, lo, hi, deep):
+    """mm; every radius below hi is squeezed into lo..hi in the same order, so nothing in front of the eyeball passes anything else. The lining (deep 0 at the lid rim .. 1) closes the
+    socket right across the opening: it dives into the opaque ball instead, also in order."""
+    d = v - e[:3]; r = np.linalg.norm(d, axis=1); x = (r - e[3]) * 1e3; q = lambda x, lo, hi: np.where(x < hi, lo + (hi - lo) * np.exp(np.minimum(x - hi, 0) / (hi - lo)), x); g = q(x, lo, hi); g = g + deep * sm(9, 4, x) * (np.where(x > -4, -1.2 - 2.8 * np.exp(-(x + 4) / 2.8), x) - g); w = sm(-0.1, 0.25, d[:, 2] / np.maximum(r, 1e-6)); return e[:3] + d * (1 + w * (g - x) * 1e-3 / np.maximum(r, 1e-6))[:, None]
+
+
 def clear(d, r, ball, gap_mm):
     """Distance the lid keeps from the ball centre: over the cornea bulge (same profile as shading.uv_ball) plus a gap."""
     a = np.arccos(np.clip(d[:, 2] / np.maximum(r, 1e-9), -1, 1)); return ball * (1 + 0.03 * np.exp(-(a / 0.38) ** 4)) + gap_mm * 1e-3
@@ -223,12 +229,17 @@ def main():
     if engine: eyes = z["fit"][:, 10:14]  # the engine's own eyeballs
     attrs = {"inner": (z["inner"].astype("f8") if "inner" in z.files else np.zeros(len(v)))}
     for _ in range(0 if engine else P["sub"]): v, f, attrs = subdivide(v, f, attrs)
+    if P.get("lining"):  # how deep in the lining: rings from the skin
+        q = f[f[:, 3] >= 0]; E = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], q[:, [2, 3]], q[:, [3, 0]]]); deep = np.where(attrs["inner"] > 0.02, 99.0, 0.0); K = P.get("dive", 10)
+        for _ in range(K): np.minimum.at(deep, E[:, 0], deep[E[:, 1]] + 1); np.minimum.at(deep, E[:, 1], deep[E[:, 0]] + 1)
+        deep = sm(0, K, deep)
     # lids: off the ball, then crease and lower roll
     if not engine:
         for e, ids in zip(eyes, ([42, 43, 44, 45, 46, 47], [39, 38, 37, 36, 41, 40])):
             hole = signed(v[:, :2], spline(L[ids][:, :2])) > 0.0012  # socket lining seen through the opening goes behind the ball
-            behind = hole & (np.linalg.norm(v - e[:3], axis=1) < e[3] + 0.004); v[behind, 2] = np.minimum(v[behind, 2], e[2] - 0.002)
-            for _ in range(2):
+            if not P.get("lining"): behind = hole & (np.linalg.norm(v - e[:3], axis=1) < e[3] + 0.004); v[behind, 2] = np.minimum(v[behind, 2], e[2] - 0.002)
+            if P.get("lining"): v = off_ball(v, e, P["lid_gap"] * 0.6, P["lid_gap"] * 2, deep)
+            for _ in range(0 if P.get("lining") else 2):
                 d = v - e[:3]; r = np.linalg.norm(d, axis=1); need = clear(d, r, e[3], P["lid_gap"])
                 m = (r < need) & (d[:, 2] > 0.15 * r); v[m] = e[:3] + d[m] / r[m, None] * need[m, None]
             n, _ = normals(v, f); a, b = L[ids[0]], L[ids[3]]; u = np.clip((v[:, 0] - a[0]) / (b[0] - a[0]), -0.6, 1.6)
@@ -242,6 +253,7 @@ def main():
             low = v[:, 1] - bot + 0.0036
             dv = dv * along + P["aegyo"] * (G(low, 0.0016) - 0.7 * G(low + 0.0042, 0.0012)) * sm(0.0, 0.3, u) * sm(1.1, 0.7, u)
             v += n * (dv * front * 1e-3)[:, None]
+            if P.get("lining"): v = off_ball(v, e, 0.14, 0.42, deep); continue
             d = v - e[:3]; r = np.linalg.norm(d, axis=1); need = clear(d, r, e[3], 0.28); m = (r < need) & (d[:, 2] > 0.15 * r) & ~hole; v[m] = e[:3] + d[m] / r[m, None] * need[m, None]
     n, tris = normals(v, f)
     margin, liner, cuts = [], [], []

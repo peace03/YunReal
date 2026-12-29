@@ -30,6 +30,11 @@ for i, e in enumerate(z["eye"]):
 for cx, cy, sx, sy, rot, amt in P["blush"]:  # edges fade over centimetres
     p, q = ax - cx, v[:, 1] - cy; p, q = p * np.cos(rot) + q * np.sin(rot), q * np.cos(rot) - p * np.sin(rot); M["blush"] = np.maximum(M["blush"], amt * np.exp(-0.5 * ((p / sx) ** 2 + (q / sy) ** 2)) * sm(-0.055, -0.02, v[:, 2]))
 ld = cKDTree(np.concatenate([np.linspace(L[a], L[a + 1], 20) for a in range(60, 67)] + [np.linspace(L[67], L[60], 20)])).query(v)[0]; M["lip"] = z["a_lip"] * 1.0; o = np.concatenate([np.linspace(L[a], L[a + 1], 20) for a in range(48, 59)] + [np.linspace(L[59], L[48], 20)]); M["lipedge"] = z["a_lip"] * sm(P["lip_edge_mm"] * 1e-3, 0.0002, cKDTree(o).query(v)[0]); M["lipin"] = sm(P["lip_in_mm"] * 1e-3, 0.0008, ld)
+if P.get("brow"):  # powder under the brow hairs: soft edges, open towards the nose, pointed towards the temple; lower edge firmer than the upper one
+    B = P["brow"]; M["brow"] = np.zeros(N)
+    for s, ids in ((1, [22, 23, 24, 25, 26]), (-1, [21, 20, 19, 18, 17])):
+        c = L[ids][:, :2]; t0 = np.linspace(0, 1, 5); x = np.linspace(-0.04, 1.04, 120); pc = np.polyfit(t0, c[:, 0], 3), np.polyfit(t0, c[:, 1], 3); q = np.c_[np.polyval(pc[0], x), np.polyval(pc[1], x) - B["down_mm"] * 1e-3]; d, k = cKDTree(q).query(v[:, :2]); h = v[:, 1] - q[k, 1]; w = B["half_mm"] * 1e-3 * np.interp(x[k], [0, 0.15, 0.6, 0.85, 1.04], B.get("shape", [0.85, 1.0, 1.0, 0.72, 0.25]))
+        M["brow"] = np.maximum(M["brow"], np.where(h > 0, sm(1.35, 0.30, d / w), sm(1.15, 0.55, d / w)) * np.interp(x[k], [-0.04, 0.05, 0.16, 0.38, 0.75, 1.04], [0.0, 0.08, 0.35, 0.85, 1.0, 0.75]) * (v[:, 2] > -0.03) * (v[:, 0] * s > 0))
 ed = np.min([np.linalg.norm(v - e[:3], axis=1) for e in z["eye"]], 0); M["base"] = (1 - z["a_lip"]) * (1 - z["a_inner"]) * sm(0.0165, 0.021, ed)
 for k, m in M.items(): z["a_mk_" + k] = np.clip(m, 0, 1).astype("f4")
 z["mk_lash"], z["mk_lash_r"] = np.array(st, "f4"), np.array(sr, "f4"); np.savez(WORK + "/" + OUT + ".npz", **z); print(OUT, "make-up masks", {k: (round(float(m.max()), 2), int((m > 0.1).sum())) for k, m in M.items()}, "lashes", len(st))
