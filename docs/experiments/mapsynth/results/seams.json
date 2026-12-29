@@ -1,0 +1,134 @@
+{
+ "scan_bark": {
+  "diff": 0.86,
+  "diff_inner_p99": 1.19,
+  "nor_gl": 1.04,
+  "nor_gl_inner_p99": 1.14,
+  "rough": 0.84,
+  "rough_inner_p99": 1.18,
+  "disp": 1.18,
+  "disp_inner_p99": 1.39,
+  "blotch_std_16x16": 2.47
+ },
+ "scan_rock_face": {
+  "diff": 1.04,
+  "diff_inner_p99": 1.11,
+  "nor_gl": 1.57,
+  "nor_gl_inner_p99": 1.58,
+  "rough": 1.02,
+  "rough_inner_p99": 1.17,
+  "disp": 1.86,
+  "disp_inner_p99": 1.91,
+  "blotch_std_16x16": 6.82
+ },
+ "scan_forest_floor": {
+  "diff": 1.29,
+  "diff_inner_p99": 1.12,
+  "nor_gl": 1.23,
+  "nor_gl_inner_p99": 1.1,
+  "rough": 1.81,
+  "rough_inner_p99": 1.53,
+  "disp": 1.26,
+  "disp_inner_p99": 1.3,
+  "blotch_std_16x16": 2.81
+ },
+ "scan_mud_leaves": {
+  "diff": 0.98,
+  "diff_inner_p99": 1.21,
+  "nor_gl": 1.34,
+  "nor_gl_inner_p99": 1.25,
+  "rough": 0.97,
+  "rough_inner_p99": 1.19,
+  "disp": 1.0,
+  "disp_inner_p99": 1.54,
+  "blotch_std_16x16": 3.67
+ },
+ "gen_bark": {
+  "diff": 1.15,
+  "diff_inner_p99": 1.65,
+  "nor_gl": 0.99,
+  "nor_gl_inner_p99": 1.47,
+  "rough": 1.12,
+  "rough_inner_p99": 1.67,
+  "disp": 1.74,
+  "disp_inner_p99": 3.2,
+  "blotch_std_16x16": 3.15
+ },
+ "gen_rock_face": {
+  "diff": 1.01,
+  "diff_inner_p99": 1.59,
+  "nor_gl": 0.92,
+  "nor_gl_inner_p99": 1.29,
+  "rough": 1.0,
+  "rough_inner_p99": 2.01,
+  "disp": 0.94,
+  "disp_inner_p99": 1.82,
+  "blotch_std_16x16": 7.8
+ },
+ "gen_forest_floor": {
+  "diff": 1.12,
+  "diff_inner_p99": 1.14,
+  "nor_gl": 0.97,
+  "nor_gl_inner_p99": 1.17,
+  "rough": 1.13,
+  "rough_inner_p99": 1.16,
+  "disp": 0.88,
+  "disp_inner_p99": 1.3,
+  "blotch_std_16x16": 1.0
+ },
+ "gen_mud_leaves": {
+  "diff": 1.02,
+  "diff_inner_p99": 1.25,
+  "nor_gl": 1.21,
+  "nor_gl_inner_p99": 1.29,
+  "rough": 1.24,
+  "rough_inner_p99": 1.44,
+  "disp": 1.1,
+  "disp_inner_p99": 1.56,
+  "blotch_std_16x16": 3.22
+ },
+ "preset_bark": {
+  "diff": 0.97,
+  "diff_inner_p99": 1.57,
+  "nor_gl": 0.97,
+  "nor_gl_inner_p99": 1.47,
+  "rough": 0.99,
+  "rough_inner_p99": 1.65,
+  "disp": 1.51,
+  "disp_inner_p99": 16.63,
+  "blotch_std_16x16": 3.48
+ },
+ "preset_rock_face": {
+  "diff": 1.35,
+  "diff_inner_p99": 2.05,
+  "nor_gl": 1.19,
+  "nor_gl_inner_p99": 2.18,
+  "rough": 4.03,
+  "rough_inner_p99": 5.47,
+  "disp": 1.58,
+  "disp_inner_p99": 2.52,
+  "blotch_std_16x16": 7.95
+ },
+ "preset_forest_floor": {
+  "diff": 1.12,
+  "diff_inner_p99": 1.2,
+  "nor_gl": 1.22,
+  "nor_gl_inner_p99": 1.17,
+  "rough": 1.25,
+  "rough_inner_p99": 1.27,
+  "disp": 1.16,
+  "disp_inner_p99": 1.35,
+  "blotch_std_16x16": 2.55
+ },
+ "preset_mud_leaves": {
+  "diff": 0.9,
+  "diff_inner_p99": 1.26,
+  "nor_gl": 0.89,
+  "nor_gl_inner_p99": 1.27,
+  "rough": 1.1,
+  "rough_inner_p99": 1.68,
+  "disp": 0.98,
+  "disp_inner_p99": 1.31,
+  "blotch_std_16x16": 4.15
+ }
+}

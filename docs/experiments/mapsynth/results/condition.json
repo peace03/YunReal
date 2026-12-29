@@ -1,0 +1,54 @@
+{
+ "boulder": {
+  "triangles": 20480,
+  "lods": [
+   {
+    "triangles": 20480,
+    "target_error": 0
+   },
+   {
+    "triangles": 10240,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 4096,
+    "target_error": 0.05
+   }
+  ],
+  "collider_shape": "convex",
+  "hull_count": 4,
+  "fit_ratio": 1.516459,
+  "size_m": [
+   1.5082262,
+   1.1426408,
+   1.3868434
+  ],
+  "warnings": []
+ },
+ "trunk": {
+  "triangles": 49408,
+  "lods": [
+   {
+    "triangles": 49408,
+    "target_error": 0
+   },
+   {
+    "triangles": 24703,
+    "target_error": 0.01
+   },
+   {
+    "triangles": 9880,
+    "target_error": 0.05
+   }
+  ],
+  "collider_shape": "convex",
+  "hull_count": 4,
+  "fit_ratio": 1.3536619,
+  "size_m": [
+   1.2731574,
+   2.6,
+   1.2050465
+  ],
+  "warnings": []
+ }
+}
