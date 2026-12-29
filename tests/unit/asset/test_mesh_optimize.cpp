@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <random>
 
 using namespace yr;
@@ -206,4 +209,95 @@ TEST_CASE("meshlet statistics with and without meshlet optimization", "[asset][e
     CHECK(plain.cone_reject_rate > 0.05f);
     CHECK(plain.cone_reject_rate < 0.95f);
     CHECK(opt.cone_reject_rate > 0.0f);
+}
+
+TEST_CASE("quality LODs keep seams, stay under the error cap and own their vertices", "[asset][simready]") {
+    const MeshAsset m = optimize_mesh_order(shuffled_sphere(48, 64));
+    const QualityLods q = generate_quality_lods(m, {.max_error = {0.01f, 0.024f}});
+    CHECK(q.welded_vertices < m.vertices.size() + 1u);
+    CHECK(q.levels[1].triangles <= m.indices.size() / 3 * 55 / 100);
+    CHECK(q.levels[2].triangles < q.levels[1].triangles);
+    CHECK(q.levels[1].error_radius <= 0.0101f);
+    CHECK(q.levels[2].error_radius <= 0.0241f);
+    for (const MeshAsset& lod : q.meshes) {
+        REQUIRE_FALSE(lod.indices.empty());
+        REQUIRE(lod.submeshes.size() == 1);
+        CHECK(lod.submeshes.front().index_count == lod.indices.size());
+        CHECK(std::ranges::max(lod.indices) < lod.vertices.size());
+        // Smooth normals of a sphere point along the position; a triangle across the UV seam would span most of u.
+        for (const Vertex& v : lod.vertices) {
+            const f32 len = std::sqrt(v.position[0] * v.position[0] + v.position[1] * v.position[1] + v.position[2] * v.position[2]);
+            const f32 along = (v.position[0] * v.normal[0] + v.position[1] * v.normal[1] + v.position[2] * v.normal[2]) / len;
+            CHECK(along > 0.9f);
+        }
+        for (usize i = 0; i < lod.indices.size(); i += 3) {
+            const f32 a = lod.vertices[lod.indices[i]].uv0[0];
+            const f32 b = lod.vertices[lod.indices[i + 1]].uv0[0];
+            const f32 c = lod.vertices[lod.indices[i + 2]].uv0[0];
+            CHECK((std::max)({a, b, c}) - (std::min)({a, b, c}) < 0.5f);
+        }
+    }
+    CHECK(generate_quality_lods(MeshAsset{}).meshes[0].indices.empty());
+}
+
+TEST_CASE("glTF MSFT_lod nodes become the mesh's LOD ranges", "[asset][simready]") {
+    const auto dir = std::filesystem::temp_directory_path() / "yr_msft_lod_test";
+    std::filesystem::create_directories(dir);
+    // Mesh 0: a quad (2 triangles); mesh 1: its first triangle; mesh 2: a triangle with another material.
+    const std::array<f32, 12> positions{0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};
+    const std::array<u32, 6> indices{0, 1, 2, 0, 2, 3};
+    {
+        std::ofstream bin(dir / "lod.bin", std::ios::binary);
+        bin.write(reinterpret_cast<const char*>(positions.data()), sizeof(positions));
+        bin.write(reinterpret_cast<const char*>(indices.data()), sizeof(indices));
+    }
+    const auto load = [&](std::string_view extension, u32 lod_node) {
+        const auto path = dir / "lod.gltf";
+        std::ofstream(path, std::ios::trunc) << std::format(
+            R"({{"asset":{{"version":"2.0"}}{0},"scene":0,"scenes":[{{"nodes":[0]}}],
+"nodes":[{{"mesh":0,"extensions":{{"MSFT_lod":{{"ids":[{1}]}}}}}},{{"mesh":1}},{{"mesh":2}}],
+"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}},"indices":1,"material":0}}]}},
+{{"primitives":[{{"attributes":{{"POSITION":0}},"indices":2,"material":0}}]}},
+{{"primitives":[{{"attributes":{{"POSITION":0}},"indices":2,"material":1}}]}}],
+"materials":[{{}},{{}}],
+"accessors":[{{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+{{"bufferView":1,"componentType":5125,"count":6,"type":"SCALAR"}},{{"bufferView":1,"componentType":5125,"count":3,"type":"SCALAR"}}],
+"bufferViews":[{{"buffer":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":24}}],
+"buffers":[{{"uri":"lod.bin","byteLength":72}}]}})",
+            extension, lod_node);
+        return load_gltf_scene(path.string());
+    };
+    constexpr std::string_view kUsed = R"(,"extensionsUsed":["MSFT_lod"])";
+
+    const auto plain = load("", 1);
+    REQUIRE(plain.has_value());
+    CHECK(plain->meshes.size() == 3);
+    CHECK(plain->meshes[0].lods.parts.empty());
+    const usize plain_vertices = plain->meshes[0].vertices.size();
+
+    const auto authored = load(kUsed, 1);
+    REQUIRE(authored.has_value());
+    REQUIRE(authored->meshes.size() == 2); // the LOD-only mesh is gone, the unrelated mesh stays
+    const MeshAsset& mesh = authored->meshes[0];
+    REQUIRE(mesh.lods.parts.size() == 1);
+    const LodRanges& part = mesh.lods.parts[0];
+    CHECK(part[0].index_count == 6);
+    CHECK(part[1].first_index == 6);
+    CHECK(part[1].index_count == 3);
+    CHECK(part[2].first_index == part[1].first_index); // one authored level: the far range repeats it
+    CHECK(part[2].index_count == 3);
+    CHECK(mesh.vertices.size() == plain_vertices); // colliders and bounds only see LOD0
+    CHECK_FALSE(mesh.lods.vertices.empty());
+    CHECK(std::ranges::all_of(mesh.lods.indices, [&](u32 i) {
+        return i >= mesh.vertices.size() && i < mesh.vertices.size() + mesh.lods.vertices.size();
+    }));
+    CHECK(generate_mesh_lods(mesh).indices == mesh.lods.indices);
+
+    const auto mismatch = load(kUsed, 2);
+    REQUIRE(mismatch.has_value());
+    CHECK(mismatch->meshes[0].lods.parts.empty());
+    CHECK_FALSE(mismatch->warnings.empty());
+
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
 }

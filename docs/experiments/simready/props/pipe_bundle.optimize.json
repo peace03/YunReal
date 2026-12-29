@@ -1,8 +1,19 @@
 {
  "prop": "pipe_bundle",
- "triangles": 6998,
+ "triangles": 6999,
  "source_triangles": 46888,
  "dropped_parts": 0,
- "hidden_faces": 3830,
- "bytes": 593924
+ "hidden_faces": 0,
+ "bytes": 10163544,
+ "lod_triangles": [
+  6999,
+  5893,
+  4673
+ ],
+ "texture_mb": 9.4,
+ "albedo_floor_share": {
+  "opaque__rubber__black_glossy_standard_a": 0.0272,
+  "opaque__wood__new_standard_a": 0.0,
+  "opaque__plastic__gray_a": 0.0
+ }
 }

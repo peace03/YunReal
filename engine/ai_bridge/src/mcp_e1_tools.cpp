@@ -45,6 +45,14 @@ struct MeshOptimizeParams {
     std::string cache_path;  ///< optional .yrscene (lossless, or quantized with quantize_cache)
     bool quantize_cache = false;
     std::string lod_glb_dir; ///< optional: <stem>_lod1.glb / <stem>_lod2.glb
+    bool quality = false;    ///< generate_quality_lods (own vertices) instead of index-only LODs
+    f32 normal_weight = 1.0f;
+    f32 uv_weight = 1.0f;
+    f32 crease_deg = 40.0f;
+    bool protect_creases = true;
+    bool lock_border = false;
+    bool prune = true;
+    std::array<f32, 2> max_errors{0.01f, 0.024f}; ///< quality mode: LOD1 / LOD2 caps, bounding radius units
 };
 
 struct MeshOptimizeMesh {
@@ -77,6 +85,7 @@ struct MeshOptimizeResponse {
     f64 scene_decode_ms = 0.0;      ///< lossless .yrscene decode from memory, median
     f64 cache_file_load_ms = 0.0;   ///< read_scene_cache(cache_path), median (when written)
     f64 lod_ms = 0.0;
+    std::vector<std::vector<asset::AutoLodLevel>> quality_lods; ///< per mesh, with quality
     std::vector<std::string> written;
 };
 
@@ -172,12 +181,24 @@ Result<std::string> mesh_optimize(const McpEngineHooks& hooks, const fs::path& s
         }
         resp.cache_file_load_ms = median(t);
     }
+    std::array<asset::SceneAsset, asset::kMeshLodCount> quality_scenes;
+    if (p.quality) {
+        quality_scenes.fill(scene);
+        for (usize i = 0; i < scene.meshes.size(); ++i) {
+            asset::QualityLods q = asset::generate_quality_lods(
+                scene.meshes[i], {.ratios = p.ratios, .max_error = p.max_errors, .normal_weight = p.normal_weight,
+                                  .uv_weight = p.uv_weight, .crease_deg = p.crease_deg, .protect_creases = p.protect_creases,
+                                  .lock_border = p.lock_border, .prune = p.prune});
+            resp.quality_lods.emplace_back(q.levels.begin(), q.levels.end());
+            for (usize l = 0; l < q.meshes.size(); ++l) quality_scenes[l + 1].meshes[i] = std::move(q.meshes[l]);
+        }
+    }
     if (!p.lod_glb_dir.empty()) {
         auto dir = tool_paths::confine(hooks, from_utf8(p.lod_glb_dir), scene_dir, base_dir(scene_dir));
         if (!dir) return std::unexpected(dir.error());
         const std::string stem = to_utf8(src->stem());
         for (u32 level = 0; level < asset::kMeshLodCount; ++level) {
-            auto glb = asset::encode_scene_glb(asset::make_lod_scene(scene, lods, level));
+            auto glb = asset::encode_scene_glb(p.quality ? quality_scenes[level] : asset::make_lod_scene(scene, lods, level));
             if (!glb) return std::unexpected(glb.error());
             const fs::path out = *dir / from_utf8(stem + "_lod" + std::to_string(level) + ".glb");
             if (auto w = write_bytes(out, *glb); !w) return std::unexpected(w.error());
@@ -288,9 +309,12 @@ void register_e1_tools(IMcpToolRegistry& registry, const McpEngineHooks& hooks,
                 "optimization, vertex + index codec sizes (lossless and 16-bit quantized) with decode time, and glTF "
                 "load vs .yrscene decode time (`runs` medians). max_error > 0 caps each LOD's error (bounding radius "
                 "units) instead of forcing the ratio. cache_path writes a .yrscene (the runtime's "
-                "YR_MESH_CACHE_DIR format); lod_glb_dir writes <stem>_lod0/1/2.glb.",
+                "YR_MESH_CACHE_DIR format); lod_glb_dir writes <stem>_lod0/1/2.glb. "
+                "quality builds LODs with their own vertices for assets that lose their shape: welds, protects UV seams "
+                "and creases, moves positions / normals / UVs together and stops at max_errors (bounding radius units); "
+                "store them as glTF MSFT_lod nodes and the loader uses them instead of its load-time LODs.",
             .input_schema_json =
-                R"({"type":"object","properties":{"source_path":{"type":"string"},"ratios":{"type":"array","items":{"type":"number","exclusiveMinimum":0,"maximum":1},"minItems":2,"maxItems":2},"max_error":{"type":"number","minimum":0,"default":0},"runs":{"type":"integer","minimum":1,"maximum":20,"default":5},"cache_path":{"type":"string"},"quantize_cache":{"type":"boolean","default":false},"lod_glb_dir":{"type":"string"}},"required":["source_path"]})",
+                R"({"type":"object","properties":{"source_path":{"type":"string"},"ratios":{"type":"array","items":{"type":"number","exclusiveMinimum":0,"maximum":1},"minItems":2,"maxItems":2},"max_error":{"type":"number","minimum":0,"default":0},"runs":{"type":"integer","minimum":1,"maximum":20,"default":5},"cache_path":{"type":"string"},"quantize_cache":{"type":"boolean","default":false},"lod_glb_dir":{"type":"string"},"quality":{"type":"boolean","default":false},"normal_weight":{"type":"number","minimum":0,"default":1},"uv_weight":{"type":"number","minimum":0,"default":1},"crease_deg":{"type":"number","minimum":0,"maximum":180,"default":40},"protect_creases":{"type":"boolean","default":true},"lock_border":{"type":"boolean","default":false},"prune":{"type":"boolean","default":true},"max_errors":{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2}},"required":["source_path"]})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<MeshOptimizeParams>(params_json, "mesh.optimize");

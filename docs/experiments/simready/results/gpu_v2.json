@@ -1,0 +1,160 @@
+{
+ "empty": {
+  "gpu_ms_runs": [
+   2.092,
+   2.076,
+   2.077
+  ],
+  "gpu_ms": 2.077,
+  "frame_p50_ms": 2.623,
+  "frame_p99_ms": 3.244,
+  "scene_draws": 3,
+  "scene_materials": 3,
+  "material_texture_mb": 0.0,
+  "vram_usage_mb": 434,
+  "lod_instances": [
+   3,
+   0,
+   0
+  ],
+  "triangles_all_passes": 189,
+  "passes_ms": {
+   "csm_cascade_0": 0.023,
+   "csm_cascade_1": 0.034,
+   "pbr_gbuffer": 0.215,
+   "pbr_gtao": 0.283,
+   "atmo_sky_view_lut": 0.023,
+   "atmo_aerial_perspective": 0.025,
+   "sky_ibl_prefilter_face": 0.033,
+   "pbr_deferred_lighting": 0.568,
+   "PostFx_Sky": 0.072,
+   "PostFx_VolumetricFogInject": 0.043,
+   "PostFx_VolumetricFogIntegrate": 0.034,
+   "PostFx_VolumetricFogApply": 0.075,
+   "PostFx_TAA": 0.259,
+   "PostFx_BloomPrefilter": 0.032,
+   "PostFx_BloomUp": 0.024,
+   "PostFx_TonemapAgX": 0.177
+  }
+ },
+ "original": {
+  "gpu_ms_runs": [
+   5.031,
+   4.65,
+   4.601
+  ],
+  "gpu_ms": 4.65,
+  "frame_p50_ms": 5.152,
+  "frame_p99_ms": 6.034,
+  "scene_draws": 147,
+  "scene_materials": 59,
+  "material_texture_mb": 615.4,
+  "vram_usage_mb": 1182,
+  "lod_instances": [
+   21,
+   13,
+   38
+  ],
+  "triangles_all_passes": 11587942,
+  "passes_ms": {
+   "csm_cascade_0": 0.232,
+   "csm_cascade_1": 0.474,
+   "csm_cascade_2": 0.603,
+   "csm_cascade_3": 0.554,
+   "pbr_gbuffer": 0.867,
+   "pbr_gtao": 0.291,
+   "atmo_sky_view_lut": 0.022,
+   "atmo_aerial_perspective": 0.025,
+   "sky_ibl_prefilter_face": 0.032,
+   "pbr_deferred_lighting": 0.545,
+   "PostFx_Sky": 0.072,
+   "PostFx_VolumetricFogInject": 0.042,
+   "PostFx_VolumetricFogIntegrate": 0.033,
+   "PostFx_VolumetricFogApply": 0.074,
+   "PostFx_TAA": 0.308,
+   "PostFx_BloomPrefilter": 0.032,
+   "PostFx_BloomUp": 0.024,
+   "PostFx_TonemapAgX": 0.238
+  }
+ },
+ "before": {
+  "gpu_ms_runs": [
+   2.383,
+   2.384,
+   2.384
+  ],
+  "gpu_ms": 2.384,
+  "frame_p50_ms": 2.99,
+  "frame_p99_ms": 3.419,
+  "scene_draws": 16,
+  "scene_materials": 16,
+  "material_texture_mb": 365.0,
+  "vram_usage_mb": 808,
+  "lod_instances": [
+   11,
+   1,
+   2
+  ],
+  "triangles_all_passes": 400439,
+  "passes_ms": {
+   "csm_cascade_0": 0.034,
+   "csm_cascade_1": 0.065,
+   "csm_cascade_2": 0.043,
+   "csm_cascade_3": 0.036,
+   "pbr_gbuffer": 0.377,
+   "pbr_gtao": 0.294,
+   "atmo_sky_view_lut": 0.024,
+   "atmo_aerial_perspective": 0.027,
+   "sky_ibl_prefilter_face": 0.035,
+   "pbr_deferred_lighting": 0.577,
+   "PostFx_Sky": 0.074,
+   "PostFx_VolumetricFogInject": 0.044,
+   "PostFx_VolumetricFogIntegrate": 0.034,
+   "PostFx_VolumetricFogApply": 0.077,
+   "PostFx_TAA": 0.267,
+   "PostFx_BloomPrefilter": 0.032,
+   "PostFx_BloomUp": 0.025,
+   "PostFx_TonemapAgX": 0.183
+  }
+ },
+ "optimized": {
+  "gpu_ms_runs": [
+   2.386,
+   2.378,
+   2.345
+  ],
+  "gpu_ms": 2.378,
+  "frame_p50_ms": 2.968,
+  "frame_p99_ms": 3.375,
+  "scene_draws": 18,
+  "scene_materials": 17,
+  "material_texture_mb": 57.8,
+  "vram_usage_mb": 523,
+  "lod_instances": [
+   13,
+   1,
+   2
+  ],
+  "triangles_all_passes": 405399,
+  "passes_ms": {
+   "csm_cascade_0": 0.03,
+   "csm_cascade_1": 0.067,
+   "csm_cascade_2": 0.045,
+   "csm_cascade_3": 0.035,
+   "pbr_gbuffer": 0.383,
+   "pbr_gtao": 0.284,
+   "atmo_sky_view_lut": 0.024,
+   "atmo_aerial_perspective": 0.026,
+   "sky_ibl_prefilter_face": 0.034,
+   "pbr_deferred_lighting": 0.555,
+   "PostFx_Sky": 0.075,
+   "PostFx_VolumetricFogInject": 0.044,
+   "PostFx_VolumetricFogIntegrate": 0.036,
+   "PostFx_VolumetricFogApply": 0.078,
+   "PostFx_TAA": 0.257,
+   "PostFx_BloomPrefilter": 0.033,
+   "PostFx_BloomUp": 0.024,
+   "PostFx_TonemapAgX": 0.176
+  }
+ }
+}

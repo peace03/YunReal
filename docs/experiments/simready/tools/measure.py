@@ -1,8 +1,9 @@
 """SimReady 시험 계측(헤드리스 MCP). GPU를 쓰는 단계는 gpu_exclusive.lock을 잡고 실행한다.
 
   python -P docs/experiments/simready/tools/measure.py condition   # 충돌체·LOD 오차·출처(props/에 저장)
-  python -P docs/experiments/simready/tools/measure.py shots       # 소품별 원본/LOD0/LOD1/LOD2 + 전체 장면 -> 비교 시트
-  python -P docs/experiments/simready/tools/measure.py gpu         # 빈 장면/원본/최적화 1080p GPU 시간, 3회 교차
+  python -P docs/experiments/simready/tools/measure.py shots       # 원본/개선 전/개선 후 캡처 [태그...]
+  python -P docs/experiments/simready/tools/measure.py sheet       # 캡처 -> v2_*.jpg 비교 시트
+  python -P docs/experiments/simready/tools/measure.py gpu         # 빈 장면/원본/개선 전/개선 후 1080p GPU 시간, 3회 교차
   python -P docs/experiments/simready/tools/measure.py physics     # 5 cm 위에서 떨어뜨려 5초 뒤 자세
   python -P docs/experiments/simready/tools/measure.py credits     # 크레딧 화면 캡처와 넘침 검사
 """
@@ -57,7 +58,13 @@ def condition():
     P.write_json(RESULTS / "condition.json", rows)
 
 
-VARIANTS = (("original", "원본", {"kind": "original"}), ("lod0", "최적화 LOD0", {}), ("lod1", "LOD1", {"lod": 1}), ("lod2", "LOD2", {"lod": 2}))
+# tag, scene arguments. "before" is commit 6d02a7e, "converter" the downloaded glb without fix_source.py.
+VARIANTS = {"converter": {"kind": "converter"}, "original": {"kind": "original"},
+            "before_lod0": {"kind": "before"}, "before_lod1": {"kind": "before", "lod": 1}, "before_lod2": {"kind": "before", "lod": 2},
+            "after_lod0": {}, "after_lod1": {"lod": 1}, "after_lod2": {"lod": 2}}
+DETAIL_LABELS = {"gauge": "압력계 확대", "pipe_end": "파이프 끝 확대"}
+LOD_ROWS = ("ibc_tank", "chair", "water_pump", "pipe_bundle", "pipe_end")
+MATERIAL_ROWS = ("drum_steel", "cabinet_file", "monitor", "pressure_tank")
 
 
 def shoot(tag, args):
@@ -65,11 +72,18 @@ def shoot(tag, args):
     p.call("scene.prewarm", frames=2)
     folder = P.OUT / "shots" / tag
     folder.mkdir(parents=True, exist_ok=True)
-    for cam, size in [("cam", (1920, 1080))] + [(f"cam_{n}", (720, 720)) for n in P.PROPS]:
+    views = [("cam", (1920, 1080))] + [(f"cam_{n}", (720, 720)) for n in P.PROPS] + [(c[0], (720, 720)) for c in P.DETAIL_CAMERAS]
+    level = tag[-4:]
+    if level in FAR_PX:  # what a 1080p, 55 degree view shows at the switch distance
+        views += [(f"far_{level}_{n}", (FAR_PX[level],) * 2) for n in P.PROPS]
+    for cam, size in views:
         raw = folder / "raw"
         p.call("render.capture_aov", width=size[0], height=size[1], aovs=["lit"], frames=16, camera_entity=cam, output_dir=capture.rel(raw))
         max(raw.glob("*.png"), key=lambda f: f.stat().st_mtime).replace(folder / f"{cam}.png")
     return close(p)
+
+
+FAR_PX = {"lod1": 250, "lod2": 100}
 
 
 def label(img, xy, text, size=26):
@@ -81,37 +95,56 @@ def label(img, xy, text, size=26):
 
 
 def shots():
+    tags = sys.argv[2:] or list(VARIANTS)
     with ThreadPoolExecutor(2) as pool:  # separate players; two fit in 8 GB of VRAM
-        errors = dict(zip([v[0] for v in VARIANTS], pool.map(lambda v: shoot(v[0], v[2]), VARIANTS)))
+        errors = dict(zip(tags, pool.map(lambda t: shoot(t, VARIANTS[t]), tags)))
     print("validation errors", errors)
-    sheet()
+
+
+def grid(file, rows, columns, picture, caption, side=480):
+    out = Image.new("RGB", ((side + 6) * len(columns) - 6, (side + 6) * len(rows) - 6), "white")
+    for y, row in enumerate(rows):
+        for x, column in enumerate(columns):
+            at = (x * (side + 6), y * (side + 6))
+            img = Image.open(picture(row, column)).convert("RGB")
+            out.paste(img.resize((side, side), Image.LANCZOS if img.width > side else Image.NEAREST), at)
+            label(out, at, caption(row, column), side // 24)
+    for folder in (SHOTS, DOCS):
+        out.save(folder / file, quality=88)
 
 
 def sheet():
     src = P.OUT / "shots"
-    tris = json.loads((RESULTS / "condition.json").read_text(encoding="utf-8"))
+    before = json.loads((P.OUT / "before" / "condition.json").read_text(encoding="utf-8"))
     SHOTS.mkdir(parents=True, exist_ok=True)
-    DOCS.mkdir(parents=True, exist_ok=True)
-    s, names = 480, list(P.PROPS)
-    for part in range(2):
-        rows = names[part * 5:part * 5 + 5]
-        out = Image.new("RGB", (s * 4 + 18, (s + 6) * len(rows)), "white")
-        for y, name in enumerate(rows):
-            source = json.loads((P.ROOT / "props" / f"{name}.optimize.json").read_text(encoding="utf-8"))["source_triangles"]
-            count = [source] + [l["triangles"] for l in tris[name]["lods"]]
-            for x, (tag, text, _) in enumerate(VARIANTS):
-                at = (x * (s + 6), y * (s + 6))
-                out.paste(Image.open(src / tag / f"cam_{name}.png").convert("RGB").resize((s, s), Image.LANCZOS), at)
-                label(out, at, f"{P.PROPS[name][1]} · {text} · {count[x]:,}", 20)
-        for folder in (SHOTS, DOCS):
-            out.save(folder / f"compare_sheet_{part + 1}.jpg", quality=88)
-    out = Image.new("RGB", (1920, 1080 * 2 + 6), "white")
-    for y, (tag, text) in enumerate((("original", "원본"), ("lod0", "최적화(LOD 자동)"))):
-        out.paste(Image.open(src / tag / "cam.png").convert("RGB"), (0, y * 1086))
+    report = {n: json.loads((P.ROOT / "props" / f"{n}.optimize.json").read_text(encoding="utf-8")) for n in P.PROPS}
+    names = {"converter": "받은 그대로", "original": "원본(재질 복원)", "before": "개선 전", "after": "개선 후"}
+
+    def caption(prop, tag):
+        side, _, level = tag.partition("_lod")
+        name = P.PROPS[prop][1] if prop in P.PROPS else DETAIL_LABELS[prop]
+        if not level:
+            return f"{name} · {names[side]}"
+        if prop not in P.PROPS:
+            return f"{name} · {names[side]} LOD{level}"
+        count = (before[prop]["lods"][int(level)]["triangles"] if side == "before" else report[prop]["lod_triangles"][int(level)])
+        return f"{name} · {names[side]} LOD{level} · {count:,}"
+
+    levels = ["original", "before_lod1", "after_lod1", "before_lod2", "after_lod2"]
+    close_up = lambda prop, tag: src / tag / f"cam_{prop}.png"  # noqa: E731
+    grid("v2_lod_sheet.jpg", LOD_ROWS, levels, close_up, caption)
+    grid("v2_lod_sheet_rest.jpg", [*(n for n in P.PROPS if n not in LOD_ROWS), "gauge"], levels, close_up, caption)
+    grid("v2_lod_switch_distance.jpg", list(P.PROPS), levels[1:], lambda prop, tag: src / tag / f"far_{tag[-4:]}_{prop}.png", caption, 300)
+    grid("v2_material_sheet.jpg", (*MATERIAL_ROWS, "gauge"), ("converter", "original", "before_lod0", "after_lod0"), close_up, caption)
+    grid("v2_lod0_sheet.jpg", [*P.PROPS, *DETAIL_LABELS], ("original", "before_lod0", "after_lod0"), close_up, caption)
+    out = Image.new("RGB", (1920, 1086 * 3 - 6), "white")
+    for y, (tag, text) in enumerate((("original", "원본(재질 복원)"), ("before_lod0", "개선 전"), ("after_lod0", "개선 후"))):
+        img = Image.open(src / tag / "cam.png").convert("RGB")
+        out.paste(img, (0, y * 1086))
         label(out, (0, y * 1086), text)
-        Image.open(src / tag / "cam.png").convert("RGB").save(SHOTS / f"scene_{tag}.png")
+        img.save(SHOTS / f"v2_scene_{tag}.png")
     for folder in (SHOTS, DOCS):
-        out.save(folder / "compare_scene.jpg", quality=88)
+        out.save(folder / "v2_scene.jpg", quality=88)
     print("sheets in", SHOTS, DOCS)
 
 
@@ -119,7 +152,7 @@ def gpu():
     """1080p medians. The clock ramps up during the first warm-up, then 60 frames per visit, sides alternated."""
     rows = {}
     for turn in range(3):
-        for kind in ("empty", "original", "optimized"):
+        for kind in ("empty", "original", "before", "optimized"):
             p = player(f"gpu_{kind}", P.scene(kind), validation=False)
             p.call("scene.prewarm", frames=2)
             r = p.call("render.profile_frame", frames=120, warmup_frames=400)
@@ -129,6 +162,17 @@ def gpu():
             close(p)
             print(turn, kind, {k: v for k, v in r.items() if isinstance(v, (int, float))}, flush=True)
     P.write_json(P.OUT / "gpu_raw.json", rows)
+    summary = {}
+    for kind, runs in rows.items():
+        last = runs[-1]
+        passes = {x["pass_name"]: round(x["gpu_time_ms"], 3) for x in last["passes"] if x["gpu_time_ms"] >= 0.02}
+        summary[kind] = {"gpu_ms_runs": [round(r["total_gpu_ms"], 3) for r in runs],
+                         **{out: round(statistics.median(r[key] for r in runs), 3) for out, key in
+                            (("gpu_ms", "total_gpu_ms"), ("frame_p50_ms", "p50_ms"), ("frame_p99_ms", "p99_ms"))},
+                         "scene_draws": last["scene_draws"], "scene_materials": last["scene_materials"],
+                         "material_texture_mb": round(last["material_texture_bytes"] / 1e6, 1), "vram_usage_mb": round(last["vram_usage_mb"]),
+                         "lod_instances": last["mesh_lod_instances"], "triangles_all_passes": sum(x["triangles"] for x in last["passes"]), "passes_ms": passes}
+    P.write_json(RESULTS / "gpu_v2.json", summary)
 
 
 def physics():

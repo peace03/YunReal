@@ -443,10 +443,15 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
             continue;
         }
 
-        const auto vb_bytes = std::span<const u8>(
-            reinterpret_cast<const u8*>(mesh.vertices.data()),
-            mesh.vertices.size() * sizeof(asset::Vertex));
         asset::MeshLods lods = mesh_i < prepared.lods.size() ? std::move(prepared.lods[mesh_i]) : asset::MeshLods{};
+        std::vector<asset::Vertex> with_lod_vertices;
+        if (!lods.vertices.empty()) {
+            with_lod_vertices = mesh.vertices;
+            with_lod_vertices.insert(with_lod_vertices.end(), lods.vertices.begin(), lods.vertices.end());
+        }
+        const std::vector<asset::Vertex>& vb_vertices = lods.vertices.empty() ? mesh.vertices : with_lod_vertices;
+        const auto vb_bytes = std::span<const u8>(
+            reinterpret_cast<const u8*>(vb_vertices.data()), vb_vertices.size() * sizeof(asset::Vertex));
         std::vector<u32> with_lods;
         if (!lods.parts.empty()) {
             with_lods = mesh.indices;

@@ -184,6 +184,152 @@ AutoLodResult generate_auto_lods(const MeshAsset& m, const AutoLodDesc& d) {
     return res;
 }
 
+namespace {
+
+[[nodiscard]] f32 dot3(const std::array<f32, 3>& a, const std::array<f32, 3>& b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/// Zero-length input becomes +Y.
+void normalize3(std::array<f32, 3>& v) {
+    const f32 len = std::sqrt(dot3(v, v));
+    v = len > 1e-12f ? std::array<f32, 3>{v[0] / len, v[1] / len, v[2] / len} : std::array<f32, 3>{0.0f, 1.0f, 0.0f};
+}
+
+struct WeldedRange {
+    std::vector<Vertex> vertices;
+    std::vector<u32> indices;
+    std::vector<u8> locks; ///< meshopt_SimplifyVertex_Protect on UV seams (and creases)
+};
+
+/// One submesh with vertices merged where position and UV match and the normals are within the crease angle.
+[[nodiscard]] WeldedRange weld_range(const MeshAsset& m, const LodRange& range, const QualityLodDesc& d) {
+    WeldedRange out;
+    const std::span<const u32> indices(m.indices.data() + range.first_index, range.index_count);
+    std::vector<u32> position(m.vertices.size());
+    meshopt_generatePositionRemap(position.data(), m.vertices.front().position.data(), m.vertices.size(), sizeof(Vertex));
+    const f32 crease = std::cos(d.crease_deg * 0.01745329252f);
+    std::vector<std::vector<u32>> groups(m.vertices.size()); // welded vertices of each position
+    std::vector<std::array<f32, 3>> seed;                    // first normal of each welded vertex
+    std::vector<u32> welded(m.vertices.size(), ~0u);
+    out.indices.reserve(indices.size());
+    for (const u32 i : indices) {
+        if (welded[i] == ~0u) {
+            const Vertex& v = m.vertices[i];
+            auto& group = groups[position[i]];
+            const auto match = std::ranges::find_if(group, [&](u32 w) {
+                const Vertex& o = out.vertices[w];
+                return std::abs(o.uv0[0] - v.uv0[0]) < 1e-5f && std::abs(o.uv0[1] - v.uv0[1]) < 1e-5f &&
+                       dot3(seed[w], v.normal) >= crease;
+            });
+            if (match != group.end()) {
+                welded[i] = *match;
+                for (usize k = 0; k < 3; ++k) out.vertices[*match].normal[k] += v.normal[k];
+            } else {
+                welded[i] = static_cast<u32>(out.vertices.size());
+                group.push_back(welded[i]);
+                out.vertices.push_back(v);
+                seed.push_back(v.normal);
+            }
+        }
+        out.indices.push_back(welded[i]);
+    }
+    for (Vertex& v : out.vertices) normalize3(v.normal);
+    out.locks.assign(out.vertices.size(), u8{0});
+    for (const auto& group : groups) {
+        for (const u32 a : group) {
+            const bool seam = std::ranges::any_of(group, [&](u32 b) {
+                return a != b && (d.protect_creases || out.vertices[a].uv0 != out.vertices[b].uv0);
+            });
+            if (seam) out.locks[a] = static_cast<u8>(meshopt_SimplifyVertex_Protect);
+        }
+    }
+    return out;
+}
+
+/// Reciprocal mean UV edge length per triangle (meshoptimizer README: 1 / sqrt(mean UV area)); 0 without UVs.
+[[nodiscard]] f32 uv_density_weight(const WeldedRange& w) {
+    f64 area = 0.0;
+    for (usize i = 0; i + 2 < w.indices.size(); i += 3) {
+        const auto& a = w.vertices[w.indices[i]].uv0;
+        const auto& b = w.vertices[w.indices[i + 1]].uv0;
+        const auto& c = w.vertices[w.indices[i + 2]].uv0;
+        area += 0.5 * std::abs(static_cast<f64>((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])));
+    }
+    const f64 mean = w.indices.empty() ? 0.0 : area / static_cast<f64>(w.indices.size() / 3);
+    return mean > 1e-14 ? static_cast<f32>(1.0 / std::sqrt(mean)) : 0.0f;
+}
+
+} // namespace
+
+QualityLods generate_quality_lods(const MeshAsset& m, const QualityLodDesc& d) {
+    QualityLods res;
+    if (!indices_valid(m) || m.indices.empty()) return res;
+    res.bounding_radius = bounding_radius(m);
+    const u64 tris0 = m.indices.size() / 3;
+    res.levels.fill(AutoLodLevel{.triangles = tris0});
+    std::vector<WeldedRange> welded;
+    for (const LodRange& range : source_ranges(m)) {
+        welded.push_back(weld_range(m, range, d));
+        res.welded_vertices += welded.back().vertices.size();
+    }
+    std::vector<std::array<f32, 3>> source(m.vertices.size());
+    std::ranges::transform(m.vertices, source.begin(), [](const Vertex& v) { return v.position; });
+    for (usize l = 1; l < kMeshLodCount; ++l) {
+        MeshAsset& out = res.meshes[l - 1];
+        AutoLodLevel& level = res.levels[l];
+        out.name = m.name;
+        for (usize r = 0; r < welded.size(); ++r) {
+            WeldedRange part = welded[r]; // simplifyWithUpdate writes positions and attributes in place
+            const usize target = static_cast<usize>(static_cast<f64>(part.indices.size() / 3) * d.ratios[l - 1]) * 3u;
+            const f32 uv = d.uv_weight * uv_density_weight(part);
+            // Attributes start at the normal: normal(3) tangent(4, unused) uv0(2).
+            const std::array<f32, 9> weights{d.normal_weight, d.normal_weight, d.normal_weight, 0.0f, 0.0f, 0.0f, 0.0f, uv, uv};
+            unsigned int options = meshopt_SimplifyErrorAbsolute | meshopt_SimplifyErrorClamped | meshopt_SimplifyPermissive;
+            // Submeshes are simplified apart: their shared edges must stay where they are.
+            if (d.lock_border || welded.size() > 1) options |= meshopt_SimplifyLockBorder;
+            if (d.prune) options |= meshopt_SimplifyPrune;
+            f32 error = 0.0f;
+            usize count = part.indices.size();
+            if (count >= 3) {
+                count = meshopt_simplifyWithUpdate(part.indices.data(), count, part.vertices.front().position.data(),
+                                                   part.vertices.size(), sizeof(Vertex), part.vertices.front().normal.data(),
+                                                   sizeof(Vertex), weights.data(), weights.size(), part.locks.data(), target,
+                                                   d.max_error[l - 1] * res.bounding_radius, options, &error);
+            }
+            part.indices.resize(count);
+            for (Vertex& v : part.vertices) normalize3(v.normal);
+            const u32 vertex_base = static_cast<u32>(out.vertices.size());
+            SubMesh sub = r < m.submeshes.size() ? m.submeshes[r] : SubMesh{};
+            sub.first_index = static_cast<u32>(out.indices.size());
+            sub.index_count = static_cast<u32>(count);
+            out.submeshes.push_back(sub);
+            for (const u32 i : part.indices) out.indices.push_back(vertex_base + i);
+            out.vertices.insert(out.vertices.end(), part.vertices.begin(), part.vertices.end());
+            level.meshopt_error = (std::max)(level.meshopt_error, error); // absolute, mesh units
+        }
+        if (!out.indices.empty()) {
+            generate_uv_tangents(out);
+            out = optimize_mesh_order(out); // also drops the vertices no triangle uses
+        }
+        level.triangles = out.indices.size() / 3;
+        level.ratio = static_cast<f32>(static_cast<f64>(level.triangles) / static_cast<f64>(tris0));
+        level.error_radius = res.bounding_radius > 0.0f ? level.meshopt_error / res.bounding_radius : 0.0f;
+        level.permissive = true;
+        // LOD0 vertices -> LOD surface: the LOD triangles are appended after the source positions.
+        std::vector<std::array<f32, 3>> positions = source;
+        for (const Vertex& v : out.vertices) positions.push_back(v.position);
+        std::vector<u32> lod = out.indices;
+        for (u32& i : lod) i += static_cast<u32>(source.size());
+        if (!lod.empty()) {
+            const auto e = measure_surface_distance(positions, m.indices, lod, res.bounding_radius);
+            level.measured_max = e[0];
+            level.measured_mean = e[1];
+        }
+    }
+    return res;
+}
+
 SceneAsset make_lod_scene(const SceneAsset& scene, std::span<const AutoLodResult> lods, u32 level) {
     SceneAsset out = scene;
     for (usize i = 0; i < out.meshes.size() && i < lods.size(); ++i) {

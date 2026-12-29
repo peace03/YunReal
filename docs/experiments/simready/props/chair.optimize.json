@@ -9,5 +9,14 @@
  "texture_px": 1024,
  "black_share": 0.0,
  "texels_per_m": 404,
- "bytes": 1096796
+ "bytes": 5415836,
+ "lod_triangles": [
+  13971,
+  6983,
+  4798
+ ],
+ "texture_mb": 4.2,
+ "albedo_floor_share": {
+  "chair": 0.0
+ }
 }

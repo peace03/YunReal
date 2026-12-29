@@ -19,11 +19,11 @@
          "target_error": 0
       },
       {
-         "triangles": 6997,
+         "triangles": 8279,
          "target_error": 0.01
       },
       {
-         "triangles": 4090,
+         "triangles": 5629,
          "target_error": 0.05
       }
    ],
@@ -56,7 +56,7 @@
       ],
       "acmr": 1.1295092,
       "overdraw": 1.1545422,
-      "ms": 98.4578
+      "ms": 126.0495
    },
    "collider_shape": "convex",
    "collider_center": [
@@ -77,7 +77,7 @@
    "proxy_volume_m3": 0.6961934,
    "fit_ratio": 0.5217,
    "mass_kg": 180.55,
-   "decompose_ms": 7057.4652,
+   "decompose_ms": 9115.5185,
    "material_fixes": [
       {
          "material": "ibc_tank",

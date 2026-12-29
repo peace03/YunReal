@@ -8,29 +8,29 @@
       0
    ],
    "size_m": [
-      0.41845554,
-      0.4952267,
+      0.41832927,
+      0.4952168,
       0.41832858
    ],
-   "triangles": 14000,
+   "triangles": 14199,
    "lods": [
       {
-         "triangles": 14000,
+         "triangles": 14199,
          "target_error": 0
       },
       {
-         "triangles": 6986,
+         "triangles": 7098,
          "target_error": 0.01
       },
       {
-         "triangles": 5175,
+         "triangles": 4887,
          "target_error": 0.05
       }
    ],
    "auto_lod": {
       "levels": [
          {
-            "triangles": 14000,
+            "triangles": 14199,
             "ratio": 1,
             "error_radius": 0,
             "measured_max": 0,
@@ -38,25 +38,25 @@
             "permissive_meshes": 0
          },
          {
-            "triangles": 6991,
-            "ratio": 0.49935713,
-            "error_radius": 0.007902483,
-            "measured_max": 0.010573598,
-            "measured_mean": 0.0006699865,
+            "triangles": 7098,
+            "ratio": 0.49989435,
+            "error_radius": 0.037772737,
+            "measured_max": 0.011924822,
+            "measured_mean": 0.0016644952,
             "permissive_meshes": 0
          },
          {
-            "triangles": 3499,
-            "ratio": 0.24992858,
-            "error_radius": 0.014176531,
-            "measured_max": 0.015718479,
-            "measured_mean": 0.001708721,
-            "permissive_meshes": 1
+            "triangles": 3549,
+            "ratio": 0.24994718,
+            "error_radius": 0.06772374,
+            "measured_max": 0.03421507,
+            "measured_mean": 0.011032217,
+            "permissive_meshes": 2
          }
       ],
-      "acmr": 1.2290714,
-      "overdraw": 1.0415376,
-      "ms": 171.3299
+      "acmr": 1.2395943,
+      "overdraw": 1.0323956,
+      "ms": 168.7789
    },
    "collider_shape": "convex",
    "collider_center": [
@@ -72,13 +72,37 @@
    "collider_radius": 0,
    "collider_height": 0,
    "hull_count": 8,
-   "hull_volume_m3": 0.03860137,
-   "mesh_volume_m3": 0.025934653,
-   "proxy_volume_m3": 0.031704325,
-   "fit_ratio": 1.2224696,
+   "hull_volume_m3": 0.03851867,
+   "mesh_volume_m3": 0.025916804,
+   "proxy_volume_m3": 0.030731551,
+   "fit_ratio": 1.1857771,
    "mass_kg": 55.21,
-   "decompose_ms": 5654.9826,
+   "decompose_ms": 5320.301,
    "material_fixes": [
+      {
+         "material": "m_trans__glass__clean_a01",
+         "field": "base_color.r",
+         "before": 1,
+         "after": 0.9
+      },
+      {
+         "material": "m_trans__glass__clean_a01",
+         "field": "base_color.g",
+         "before": 1,
+         "after": 0.9
+      },
+      {
+         "material": "m_trans__glass__clean_a01",
+         "field": "base_color.b",
+         "before": 1,
+         "after": 0.9
+      },
+      {
+         "material": "m_trans__glass__clean_a01",
+         "field": "roughness",
+         "before": 0.027272739,
+         "after": 0.045
+      },
       {
          "material": "pressure_tank",
          "field": "base_color.r",

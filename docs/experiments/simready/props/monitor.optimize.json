@@ -1,13 +1,22 @@
 {
  "prop": "monitor",
- "triangles": 4000,
+ "triangles": 4199,
  "source_triangles": 51057,
  "dropped_parts": 1,
- "hidden_faces": 3118,
+ "hidden_faces": 3106,
  "surface_m2": 0.234,
- "uv_used": 0.566,
- "texture_px": 512,
- "black_share": 0.1678,
- "texels_per_m": 797,
- "bytes": 229724
+ "uv_used": 0.574,
+ "texture_px": 1024,
+ "black_share": 0.194,
+ "texels_per_m": 1604,
+ "bytes": 3451272,
+ "lod_triangles": [
+  4199,
+  2198,
+  1230
+ ],
+ "texture_mb": 3.1,
+ "albedo_floor_share": {
+  "monitor": 0.1962
+ }
 }

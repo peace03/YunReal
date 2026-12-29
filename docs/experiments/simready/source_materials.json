@@ -1,0 +1,385 @@
+{
+ "cabinet_file_a01": {
+  "m_opaque__plastic__gray_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__plastic__white_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__metal__chrome_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_trans__glass__white_a01": {
+   "density": 2500.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.006,
+   "type": "glass",
+   "glass": {
+    "color": [
+     0.8,
+     0.8,
+     0.8
+    ],
+    "ior": 1.5,
+    "roughness": 0.01
+   }
+  }
+ },
+ "chair_hospital_a01": {
+  "m_opaque__plastic__yellow_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__metal__brushed_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__metal__glossy_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__leather__black_a01": {
+   "density": 860.0,
+   "fill_ratio": 0.4,
+   "thickness_m": 0.003,
+   "type": "leather"
+  },
+  "m_opaque__plastic__black_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__plastic__grainy_black_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__fabric__cotton_black_a01": {
+   "density": 1000.0,
+   "fill_ratio": 0.3,
+   "thickness_m": 0.002,
+   "type": "fabric"
+  },
+  "m_opaque__metal__bronze_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__metal__matte_white_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__plastic__white_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__metal__glossy_clean_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  }
+ },
+ "drum_steel_a01": {
+  "opaque__metal__steel_a": {
+   "density": 8000.0,
+   "fill_ratio": 0.45,
+   "thickness_m": 0.006,
+   "type": "stainless_steel_thin"
+  },
+  "opaque__metal__glossy_a": {
+   "density": 8000.0,
+   "fill_ratio": 0.45,
+   "thickness_m": 0.006,
+   "type": "stainless_steel_thin"
+  },
+  "opaque__metal__aluminium_brushed_a": {
+   "density": 2700.0,
+   "fill_ratio": 0.1,
+   "thickness_m": 0.005,
+   "type": "aluminum"
+  },
+  "opaque__metal__painted_steel_black_a": {
+   "density": 8000.0,
+   "fill_ratio": 0.45,
+   "thickness_m": 0.006,
+   "type": "stainless_steel_thin"
+  }
+ },
+ "engineComponent_water_pump_a01": {
+  "m_opaque__metal__chrome_a01": {
+   "density": 8000.0,
+   "fill_ratio": 0.45,
+   "thickness_m": 0.006,
+   "type": "stainless_steel_thin"
+  },
+  "m_opaque__metal__rough_a01": {
+   "density": 8000.0,
+   "fill_ratio": 0.45,
+   "thickness_m": 0.006,
+   "type": "stainless_steel_thin"
+  },
+  "m_opaque__plastic__black_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  }
+ },
+ "equipment_paintPressurePot_tank_a01": {
+  "m_opaque__metal__glossy_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__metal__painted_black_a01": {
+   "density": 7800.0,
+   "fill_ratio": 0.85,
+   "thickness_m": 0.006,
+   "type": "painted_metal"
+  },
+  "m_opaque__plastic__glossy_white_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_trans__glass__clean_a01": {
+   "density": 2500.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.006,
+   "type": "glass",
+   "glass": {
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "ior": 1.5,
+    "roughness": 0.027272739
+   }
+  },
+  "m_opaque__plastic__black_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__metal__chrome_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__metal__painted_red_a01": {
+   "density": 7800.0,
+   "fill_ratio": 0.85,
+   "thickness_m": 0.006,
+   "type": "painted_metal"
+  },
+  "m_opaque__metal__painted_dark_blue_a01": {
+   "density": 7800.0,
+   "fill_ratio": 0.85,
+   "thickness_m": 0.006,
+   "type": "painted_metal"
+  },
+  "m_opaque__metal__bronzePolished_a01": {
+   "density": 8800.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.008,
+   "type": "bronze"
+  },
+  "m_opaque__plastic__glossy_beige_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__metal__painted_white_a01": {
+   "density": 7800.0,
+   "fill_ratio": 0.85,
+   "thickness_m": 0.006,
+   "type": "painted_metal"
+  },
+  "m_opaque__rubber__glossy_black_a01": {
+   "density": 1200.0,
+   "fill_ratio": 0.8,
+   "thickness_m": 0.01,
+   "type": "rubber"
+  }
+ },
+ "ibcTank_a02": {
+  "opaque__plastic__blue_a": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "opaque__plastic__gray_a": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "opaque__plastic__red_a": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "opaque__plastic__black_a": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "opaque__metal__glossy_a": {
+   "density": 8000.0,
+   "fill_ratio": 0.45,
+   "thickness_m": 0.006,
+   "type": "stainless_steel_thin"
+  }
+ },
+ "monitor_c01": {
+  "m_trans__glass__clean_a01": {
+   "density": 2500.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.006,
+   "type": "glass",
+   "glass": {
+    "color": [
+     0.8,
+     0.8,
+     0.8
+    ],
+    "ior": 1.5,
+    "roughness": 0.01
+   }
+  },
+  "m_opaque__metal__chrome_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__plastic__glossy_white_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__plastic__black_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__plastic__grey_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__plastic__decal_a01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__metal__glossy_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__rubber__black_glossy_a01": {
+   "density": 1200.0,
+   "fill_ratio": 0.8,
+   "thickness_m": 0.01,
+   "type": "rubber"
+  }
+ },
+ "pipe_plastic_gray_b08": {
+  "opaque__rubber__black_glossy_standard_a": {
+   "density": 1200.0,
+   "fill_ratio": 0.8,
+   "thickness_m": 0.01,
+   "type": "rubber"
+  },
+  "opaque__wood__new_standard_a": {
+   "density": 700.0,
+   "fill_ratio": 0.7,
+   "thickness_m": 0.02,
+   "type": "wood"
+  },
+  "opaque__plastic__gray_a": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  }
+ },
+ "storage_shelf_basic_c01": {
+  "m_opaque__metal__painted_storage_shelf_basic_c01": {
+   "density": 7800.0,
+   "fill_ratio": 0.85,
+   "thickness_m": 0.006,
+   "type": "painted_metal"
+  },
+  "m_opaque__plastic__storage_shelf_basic_c01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  }
+ },
+ "Xray_machine_HVgenerator_a01": {
+  "m_opaque__plastic__blackDirty_c01": {
+   "density": 950.0,
+   "fill_ratio": 0.6,
+   "thickness_m": 0.004,
+   "type": "plastic"
+  },
+  "m_opaque__metal__steel_a01": {
+   "density": 7850.0,
+   "fill_ratio": 0.9,
+   "thickness_m": 0.005,
+   "type": "steel"
+  },
+  "m_opaque__metal__paintedRough_white_a01": {
+   "density": 7800.0,
+   "fill_ratio": 0.85,
+   "thickness_m": 0.006,
+   "type": "painted_metal"
+  },
+  "m_opaque__metal__painted_black_a01": {
+   "density": 7800.0,
+   "fill_ratio": 0.85,
+   "thickness_m": 0.006,
+   "type": "painted_metal"
+  }
+ }
+}

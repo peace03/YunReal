@@ -19,11 +19,11 @@
          "target_error": 0
       },
       {
-         "triangles": 3999,
+         "triangles": 4111,
          "target_error": 0.01
       },
       {
-         "triangles": 3999,
+         "triangles": 2150,
          "target_error": 0.05
       }
    ],
@@ -56,7 +56,7 @@
       ],
       "acmr": 1.3229557,
       "overdraw": 1.0086238,
-      "ms": 104.3587
+      "ms": 123.6706
    },
    "collider_shape": "box",
    "collider_center": [
@@ -76,8 +76,8 @@
    "mesh_volume_m3": 0.35137028,
    "proxy_volume_m3": 0.56132203,
    "fit_ratio": 1.5975229,
-   "mass_kg": 16.06,
-   "decompose_ms": 1925.4463,
+   "mass_kg": 213,
+   "decompose_ms": 2246.9056,
    "material_fixes": [
       {
          "material": "hv_generator",

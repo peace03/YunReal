@@ -1,0 +1,129 @@
+{
+ "range": [
+  0.25,
+  1.5
+ ],
+ "median_ratio": 0.513,
+ "props": {
+  "storage_shelf": {
+   "source_kg": 80.0,
+   "hull_m3": 3.7279,
+   "box_m3": 3.7312,
+   "area_m2": 12.88,
+   "source_over_hull_kg_m3": 21,
+   "shell_kg": 206.5,
+   "wall_volume_kg": 1293.7,
+   "source_over_shell": 0.387,
+   "outlier": false,
+   "mass_kg": 80.0
+  },
+  "cabinet_file": {
+   "source_kg": 152.14,
+   "hull_m3": 0.615,
+   "box_m3": 0.6189,
+   "area_m2": 20.97,
+   "source_over_hull_kg_m3": 247,
+   "shell_kg": 133.0,
+   "wall_volume_kg": 124.7,
+   "source_over_shell": 1.144,
+   "outlier": false,
+   "mass_kg": 152.14
+  },
+  "ibc_tank": {
+   "source_kg": 180.55,
+   "hull_m3": 1.5457,
+   "box_m3": 1.5819,
+   "area_m2": 14.92,
+   "source_over_hull_kg_m3": 117,
+   "shell_kg": 392.1,
+   "wall_volume_kg": 1336.0,
+   "source_over_shell": 0.46,
+   "outlier": false,
+   "mass_kg": 180.55
+  },
+  "hv_generator": {
+   "source_kg": 16.06,
+   "hull_m3": 0.5536,
+   "box_m3": 0.5614,
+   "area_m2": 8.97,
+   "source_over_hull_kg_m3": 29,
+   "shell_kg": 413.9,
+   "wall_volume_kg": 130.2,
+   "source_over_shell": 0.039,
+   "outlier": true,
+   "mass_kg": 213.0
+  },
+  "drum_steel": {
+   "source_kg": 102.3,
+   "hull_m3": 0.2784,
+   "box_m3": 0.3661,
+   "area_m2": 4.86,
+   "source_over_hull_kg_m3": 367,
+   "shell_kg": 228.7,
+   "wall_volume_kg": 156.3,
+   "source_over_shell": 0.447,
+   "outlier": false,
+   "mass_kg": 102.3
+  },
+  "chair": {
+   "source_kg": 51.66,
+   "hull_m3": 0.3088,
+   "box_m3": 0.7228,
+   "area_m2": 4.18,
+   "source_over_hull_kg_m3": 167,
+   "shell_kg": 91.1,
+   "wall_volume_kg": 72.5,
+   "source_over_shell": 0.567,
+   "outlier": false,
+   "mass_kg": 51.66
+  },
+  "monitor": {
+   "source_kg": 3.78,
+   "hull_m3": 0.0036,
+   "box_m3": 0.0054,
+   "area_m2": 0.38,
+   "source_over_hull_kg_m3": 1047,
+   "shell_kg": 5.9,
+   "wall_volume_kg": 2.4,
+   "source_over_shell": 0.641,
+   "outlier": false,
+   "mass_kg": 3.78
+  },
+  "pressure_tank": {
+   "source_kg": 55.21,
+   "hull_m3": 0.0407,
+   "box_m3": 0.0868,
+   "area_m2": 1.86,
+   "source_over_hull_kg_m3": 1358,
+   "shell_kg": 78.0,
+   "wall_volume_kg": 170.0,
+   "source_over_shell": 0.708,
+   "outlier": false,
+   "mass_kg": 55.21
+  },
+  "water_pump": {
+   "source_kg": 1.0,
+   "hull_m3": 0.0007,
+   "box_m3": 0.0015,
+   "area_m2": 0.1,
+   "source_over_hull_kg_m3": 1333,
+   "shell_kg": 2.7,
+   "wall_volume_kg": 2.8,
+   "source_over_shell": 0.367,
+   "outlier": false,
+   "mass_kg": 1.0
+  },
+  "pipe_bundle": {
+   "source_kg": 3669.05,
+   "hull_m3": 5.005,
+   "box_m3": 5.2179,
+   "area_m2": 95.06,
+   "source_over_hull_kg_m3": 733,
+   "shell_kg": 390.3,
+   "wall_volume_kg": 328.5,
+   "source_over_shell": 9.402,
+   "outlier": true,
+   "mass_kg": 328.0
+  }
+ }
+}

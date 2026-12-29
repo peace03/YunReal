@@ -9,5 +9,14 @@
  "texture_px": 512,
  "black_share": 0.0,
  "texels_per_m": 1346,
- "bytes": 554340
+ "bytes": 1934008,
+ "lod_triangles": [
+  8999,
+  5318,
+  3928
+ ],
+ "texture_mb": 1.0,
+ "albedo_floor_share": {
+  "water_pump": 0.0
+ }
 }

@@ -2,8 +2,8 @@
 
   blender -b --factory-startup --python-exit-code 1 -P optimize_prop.py -- <prop> <source.glb> <out_dir> [--device OPTIX|CPU]
 
+입력은 fix_source.py가 재질을 고친 glb다. 결과(무손실 PNG)는 finish_prop.py가 LOD와 BC7/BC5를 더해 완성한다.
 PROPS 표가 소품마다 다른 값의 전부다. 난수 시드는 고정이라 같은 입력은 같은 결과를 낸다.
-LOD1/LOD2는 여기서 만들지 않는다. 엔진이 로드할 때 meshoptimizer로 만들고 asset.condition이 오차를 잰다.
 """
 import argparse
 import json
@@ -17,25 +17,33 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-TEXEL_DENSITY = 512.0  # target texels per meter; the atlas side is rounded to a power of two in [512, 2048]
+MAX_BAKE = 2048  # bakes run at twice the final size (props.py TEXTURE_PX) up to this; finish_prop.py scales them down
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from props import TEXTURE_PX  # noqa: E402
+
 GLASS = ("m_trans__glass",)
 
-# tris: LOD0 budget. glass: "keep" = second alpha-blended material, "drop" = removed so the bake sees what is behind it.
+# tris: LOD0 budget. Glass stays a second mesh with the source's transmission material; the bake sees what is behind it.
 # bake False: keeps the tiling source materials and UVs (45 m2 of pipe would get 137 texels/m from one atlas).
 # box: loose parts for which box(sorted size in m, triangles) is true become their bounding box and never collapse;
 # the bake paints the detail back (vent plates with thousands of holes, thin wires that collapse to nothing).
+# grid: flat wire grids modeled as one part become one box per rod.
+# cull False: keeps faces deep inside (the walls of long open pipes look hidden to the 40 test rays).
 # backing: puts a dark box this many meters inside those boxes in the source, so a bake ray through a hole meets something dark.
 # margin: gap between UV islands as a share of the atlas (thin wires make thousands of islands).
+# glass_detail: texel density factor for the small parts behind the glass (printed dial).
+# drop_flat: parts without thickness (printed marks) lose geometry too.
 # min_part: loose parts whose bounding diagonal is under this many meters lose geometry (they stay in the bake).
 PROPS = {
     "ibc_tank": {"tris": 14000, "margin": 0.0008, "min_part": 0.02},
-    "cabinet_file": {"tris": 5000, "glass": "keep", "min_part": 0.0},
-    "storage_shelf": {"tris": 16000, "margin": 0.0006, "min_part": 0.02, "box": lambda size, tris: size[1] < 0.02 and size[2] > 0.3},
-    "monitor": {"tris": 4000, "glass": "drop", "min_part": 0.004},
-    "pipe_bundle": {"tris": 7000, "min_part": 0.0, "bake": False},
+    "cabinet_file": {"tris": 5000, "min_part": 0.0},
+    "storage_shelf": {"tris": 16000, "margin": 0.0006, "min_part": 0.02, "box": lambda size, tris: size[1] < 0.02 and size[2] > 0.3,
+                      "grid": lambda size: size[0] < 0.02 and size[1] > 0.3},
+    "monitor": {"tris": 4000, "min_part": 0.004},
+    "pipe_bundle": {"tris": 7000, "cull": False, "min_part": 0.0, "bake": False},
     "drum_steel": {"tris": 5000, "min_part": 0.0},
     "chair": {"tris": 14000, "min_part": 0.01},
-    "pressure_tank": {"tris": 14000, "glass": "drop", "min_part": 0.006},
+    "pressure_tank": {"tris": 14000, "glass_detail": 5.0, "drop_flat": True, "min_part": 0.006},
     "water_pump": {"tris": 9000, "min_part": 0.003},
     "hv_generator": {"tris": 8000, "min_part": 0.01, "box": lambda size, tris: tris > 100000, "backing": 0.004},
 }
@@ -161,8 +169,32 @@ def box_mesh(name, corners):
     return obj
 
 
-def split_boxes(low, wanted):
-    """Moves the loose parts picked by wanted(size, triangles) out of low and returns their bounding boxes as one mesh."""
+def grid_rods(low, label, lo, hi, part):
+    """(low corner, high corner) of the straight rods of a wire grid that was modeled as one part, found from its long edges."""
+    co = np.empty(len(low.data.vertices) * 3, dtype=np.float32)
+    low.data.vertices.foreach_get("co", co)
+    edges = np.empty(len(low.data.edges) * 2, dtype=np.int32)
+    low.data.edges.foreach_get("vertices", edges)
+    edges = edges.reshape(-1, 2)
+    ends = co.reshape(-1, 3)[edges[label[edges[:, 0]] == part]]
+    along = np.abs(ends[:, 0] - ends[:, 1])
+    size = hi[part] - lo[part]
+    rods = []
+    for axis in range(3):
+        if size[axis] < 0.3:
+            continue
+        pick = ends[(along[:, axis] > 0.09) & (np.delete(along, axis, axis=1).max(axis=1) < 0.01)].reshape(-1, 3)
+        across = next(a for a in np.argsort(-size) if a != axis)
+        pick = pick[np.argsort(pick[:, across])]
+        for rod in np.split(pick, np.flatnonzero(np.diff(pick[:, across]) > 0.012) + 1):
+            if len(rod) and np.ptp(rod[:, axis]) > 0.8 * size[axis]:
+                rods.append((rod.min(axis=0), rod.max(axis=0)))
+    return rods
+
+
+def split_boxes(low, wanted, grid=None):
+    """Moves the loose parts picked by wanted(size, triangles) out of low and returns their bounding boxes as one mesh.
+    Parts picked by grid(size) become one box per rod."""
     label, lo, hi = loose_parts(low)
     first = np.empty(len(low.data.polygons), dtype=np.int32)
     low.data.polygons.foreach_get("loop_start", first)
@@ -171,9 +203,15 @@ def split_boxes(low, wanted):
     count = np.bincount(label[loops[first]], minlength=len(label))
     picked = [i for i in np.unique(label) if wanted(np.sort(hi[i] - lo[i]), count[i])]
     assert picked, "no part matches the box rule"
-    boxes = box_mesh("boxes", [(lo[i], hi[i]) for i in picked])
-    boxes["corners"] = [float(v) for i in picked for v in (*lo[i], *hi[i])]
-    delete_vertices(low, np.isin(label, picked))
+    corners = [(lo[i], hi[i]) for i in picked]
+    grids = [i for i in np.unique(label) if grid and grid(np.sort(hi[i] - lo[i]))]
+    for i in grids:
+        rods = grid_rods(low, label, lo, hi, i)
+        print("GRID", lo[i].round(3), hi[i].round(3), "rods", len(rods))
+        corners += rods
+    boxes = box_mesh("boxes", corners)
+    boxes["corners"] = [float(v) for c in corners for v in (*c[0], *c[1])]
+    delete_vertices(low, np.isin(label, picked + grids))
     select(boxes)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -196,12 +234,15 @@ def add_backing(high, corners, inset):
     bpy.ops.object.join()
 
 
-def drop_small_parts(low, min_size):
-    """Removes loose parts with a bounding diagonal under min_size (screw heads, wire ends)."""
+def drop_small_parts(low, min_size, flat):
+    """Removes loose parts with a bounding diagonal under min_size (screw heads, wire ends) and, with flat, parts without
+    any thickness (printed marks): the bake paints both back."""
     if min_size <= 0:
         return 0
     label, lo, hi = loose_parts(low)
     small = np.linalg.norm(hi - lo, axis=1)[label] < min_size
+    if flat:
+        small |= (hi - lo).min(axis=1)[label] < 2e-5
     if not small.any():
         return 0
     delete_vertices(low, small)
@@ -262,14 +303,14 @@ def drop_hidden_faces(low, boxes=None, rays=40):
     return int(hidden.sum())
 
 
-def simplify(low, budget, min_part, cull=True, keep_uv=False, box=None):
+def simplify(low, budget, min_part, cull=True, keep_uv=False, box=None, grid=None, flat=False):
     select(low)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.remove_doubles(threshold=1e-5)
     bpy.ops.object.mode_set(mode="OBJECT")
-    dropped = drop_small_parts(low, min_part)
-    boxes = split_boxes(low, box) if box else None
+    dropped = drop_small_parts(low, min_part, flat)
+    boxes = split_boxes(low, box, grid) if box else None
     if boxes:
         budget -= triangles(boxes)
         select(low)
@@ -294,8 +335,9 @@ def simplify(low, budget, min_part, cull=True, keep_uv=False, box=None):
     return dropped, hidden
 
 
-def unwrap(low, margin):
-    """Smart UV; an edge is shaded hard only where the UV islands are split too, so the normal bake has no seams."""
+def unwrap(low, margin, detail=None):
+    """Smart UV; an edge is shaded hard only where the UV islands are split too, so the normal bake has no seams.
+    detail: (low corner, high corner, factor); loose parts inside that box get `factor` times the texels per meter."""
     while low.data.uv_layers:
         low.data.uv_layers.remove(low.data.uv_layers[0])
     low.data.uv_layers.new(name="UVMap")
@@ -309,6 +351,19 @@ def unwrap(low, margin):
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
+    if detail:
+        bpy.ops.object.mode_set(mode="OBJECT")
+        label, lo, hi = loose_parts(low)
+        inside = ((lo >= detail[0]) & (hi <= detail[1])).all(axis=1)[label]
+        assert inside.any(), "no part inside the detail box"
+        loops = np.empty(len(low.data.loops), dtype=np.int32)
+        low.data.loops.foreach_get("vertex_index", loops)
+        uv = np.empty(len(loops) * 2, dtype=np.float32)
+        low.data.uv_layers[0].data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 2)
+        uv[inside[loops]] *= detail[2]
+        low.data.uv_layers[0].data.foreach_set("uv", uv.ravel())
+        bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=margin)
     bpy.ops.uv.seams_from_islands()
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -435,22 +490,11 @@ def final_material(name, color, normal, orm):
     return mat
 
 
-def glass_material():
-    mat = bpy.data.materials.new("glass")
-    mat.use_nodes = True
-    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Base Color"].default_value = (0.75, 0.8, 0.8, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.08
-    bsdf.inputs["Alpha"].default_value = 0.18
-    mat.surface_render_method = "BLENDED"
-    return mat
-
-
 def export(objs, out, prop, stats, t0):
     select(*objs, active=objs[0])
     path = out / f"{prop}.glb"
-    bpy.ops.export_scene.gltf(filepath=str(path), use_selection=True, export_format="GLB", export_image_format="JPEG",
-                              export_jpeg_quality=90, export_tangents=False, export_yup=True, export_animations=False,
+    bpy.ops.export_scene.gltf(filepath=str(path), use_selection=True, export_format="GLB", export_image_format="AUTO",
+                              export_tangents=False, export_yup=True, export_animations=False,
                               export_vertex_color="NONE")
     report = {"prop": prop, "triangles": sum(triangles(o) for o in objs), **stats, "bytes": path.stat().st_size}
     (out / f"{prop}.optimize.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -478,17 +522,23 @@ def main():
     low = bpy.context.view_layer.objects.active
     low.name = a.prop
     baked = cfg.get("bake", True)
-    dropped, hidden = simplify(low, cfg["tris"], cfg["min_part"], keep_uv=not baked, box=cfg.get("box"))
+    dropped, hidden = simplify(low, cfg["tris"], cfg["min_part"], cull=cfg.get("cull", True), keep_uv=not baked,
+                               box=cfg.get("box"), grid=cfg.get("grid"), flat=cfg.get("drop_flat", False))
     if not baked:
         select(low)
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
         export([low], out, a.prop, {"source_triangles": source_tris, "dropped_parts": dropped, "hidden_faces": hidden}, t0)
         return
-    unwrap(low, cfg.get("margin", 0.002))
+    detail = None
+    if "glass_detail" in cfg:  # what the glass covers: the gauge dial
+        corners = np.array([v.co for v in glass.data.vertices])
+        reach = np.ptp(corners, axis=0).max() * 0.25
+        detail = (corners.min(axis=0) - reach, corners.max(axis=0) + reach, cfg["glass_detail"])
+    unwrap(low, cfg.get("margin", 0.002), detail)
     area, used = uv_stats(low)
-    side = 2 ** round(math.log2(TEXEL_DENSITY * math.sqrt(area / used)))
-    side = int(min(2048, max(512, side)))
+    final = TEXTURE_PX[a.prop][0]
+    side = min(MAX_BAKE, final * 2)
 
     if "backing" in cfg:
         add_backing(high, low["box_corners"], cfg["backing"])
@@ -519,15 +569,12 @@ def main():
     low.data.materials.clear()
     low.data.materials.append(final_material(a.prop, color, normal, orm))
     keep = [low]
-    if glass is not None and cfg.get("glass") == "keep":
-        glass.data.materials.clear()
-        glass.data.materials.append(glass_material())
-        glass.data.polygons.foreach_set("material_index", np.zeros(len(glass.data.polygons), dtype=np.int32))
+    if glass is not None:
         simplify(glass, 200, 0.0, cull=False)
         keep.append(glass)
     export(keep, out, a.prop, {"source_triangles": source_tris, "dropped_parts": dropped, "hidden_faces": hidden,
-                               "surface_m2": round(area, 3), "uv_used": round(used, 3), "texture_px": side, "black_share": round(black, 4),
-                               "texels_per_m": round(side * math.sqrt(used / area))}, t0)
+                               "surface_m2": round(area, 3), "uv_used": round(used, 3), "texture_px": final, "black_share": round(black, 4),
+                               "texels_per_m": round(final * math.sqrt(used / area))}, t0)
 
 
 main()

@@ -5,6 +5,8 @@
 #include <cstring>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -18,6 +20,7 @@
 #include <fastgltf/glm_element_traits.hpp>
 #include <fastgltf/tools.hpp>
 #include <fastgltf/types.hpp>
+#include <glaze/glaze.hpp>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_inverse.hpp>
 #include <meshoptimizer.h>
@@ -184,6 +187,101 @@ std::optional<UvTransform> material_uv_transform(const fastgltf::Material& mat, 
             name, chosen == infos.begin() && mat.pbrData.baseColorTexture ? "base color" : "first texture"));
     }
     return t;
+}
+
+/// The JSON of a .gltf, or the first chunk of a .glb. Empty when the file cannot be read.
+std::string read_gltf_json(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::string text{std::istreambuf_iterator<char>(in), {}};
+    if (text.starts_with("glTF") && text.size() >= 20u) {
+        u32 length = 0;
+        std::memcpy(&length, text.data() + 12, sizeof(length));
+        text = text.substr(20u, length);
+    }
+    return text;
+}
+
+/// `ids` of nodes[i].extensions.MSFT_lod (LOD1 first), empty without the extension.
+std::vector<std::size_t> msft_lod_ids(const glz::generic& node) {
+    std::vector<std::size_t> ids;
+    if (!node.is_object() || !node.contains("extensions")) return ids;
+    const glz::generic& ext = node["extensions"];
+    if (!ext.is_object() || !ext.contains("MSFT_lod")) return ids;
+    const glz::generic& lod = ext["MSFT_lod"];
+    if (!lod.is_object() || !lod.contains("ids") || !lod["ids"].is_array()) return ids;
+    for (const glz::generic& id : lod["ids"].get_array()) {
+        if (!id.is_number() || id.get_number() < 0.0) return {};
+        ids.push_back(static_cast<std::size_t>(id.get_number()));
+    }
+    return ids;
+}
+
+/// MSFT_lod: appends the vertices and indices of each LOD node's mesh to the mesh it stands in for
+/// (MeshAsset::lods) and drops the meshes only LOD nodes use. A LOD mesh must have the same primitives
+/// (count and materials) as LOD0; otherwise the mesh keeps its load-time LODs and a warning says so.
+/// LOD nodes are read in the space of the base node: their own transforms are not applied.
+void attach_authored_lods(const std::filesystem::path& path, const fastgltf::Asset& gltf, SceneAsset& scene) {
+    glz::generic root;
+    if (glz::read_json(root, read_gltf_json(path)) || !root.is_object() || !root.contains("nodes") ||
+        !root["nodes"].is_array()) {
+        return;
+    }
+    const auto& nodes = root["nodes"].get_array();
+    std::vector<bool> lod_only(scene.meshes.size(), false);
+    for (std::size_t n = 0; n < nodes.size() && n < gltf.nodes.size(); ++n) {
+        const std::vector<std::size_t> ids = msft_lod_ids(nodes[n]);
+        const auto base_index = gltf.nodes[n].meshIndex;
+        if (ids.empty() || !base_index || *base_index >= scene.meshes.size()) continue;
+        MeshAsset& base = scene.meshes[*base_index];
+        if (!base.lods.parts.empty()) continue; // another node of the same mesh
+        const std::size_t levels = (std::min)(ids.size(), std::size_t{kMeshLodCount - 1u});
+        std::vector<const MeshAsset*> sources;
+        for (std::size_t l = 0; l < levels; ++l) {
+            const auto mesh = ids[l] < gltf.nodes.size() ? gltf.nodes[ids[l]].meshIndex : decltype(base_index){};
+            if (!mesh || *mesh >= scene.meshes.size() || *mesh == *base_index) break;
+            const MeshAsset& lod = scene.meshes[*mesh];
+            if (!std::ranges::equal(lod.submeshes, base.submeshes, {}, &SubMesh::material_index, &SubMesh::material_index)) break;
+            sources.push_back(&lod);
+        }
+        for (const std::size_t id : ids) { // coarser levels than the engine draws are dropped too
+            if (id < gltf.nodes.size() && gltf.nodes[id].meshIndex && *gltf.nodes[id].meshIndex < lod_only.size()) {
+                lod_only[*gltf.nodes[id].meshIndex] = true;
+            }
+        }
+        if (sources.size() != levels) {
+            scene.warnings.push_back(std::format("mesh {}: MSFT_lod levels do not match its primitives; ignored", base.name));
+            continue;
+        }
+        const u32 index_base = static_cast<u32>(base.indices.size());
+        for (const SubMesh& sub : base.submeshes) {
+            const LodRange source{.first_index = sub.first_index, .index_count = sub.index_count};
+            base.lods.parts.push_back({source, source, source});
+        }
+        for (std::size_t l = 0; l < kMeshLodCount - 1u; ++l) {
+            if (l >= sources.size()) { // fewer levels than the engine draws: repeat the last one
+                for (LodRanges& part : base.lods.parts) part[l + 1u] = part[l];
+                continue;
+            }
+            const MeshAsset& lod = *sources[l];
+            const u32 vertex_base = static_cast<u32>(base.vertices.size() + base.lods.vertices.size());
+            const u32 first = index_base + static_cast<u32>(base.lods.indices.size());
+            base.lods.vertices.insert(base.lods.vertices.end(), lod.vertices.begin(), lod.vertices.end());
+            for (const u32 i : lod.indices) base.lods.indices.push_back(vertex_base + i);
+            for (std::size_t p = 0; p < base.lods.parts.size(); ++p) {
+                base.lods.parts[p][l + 1u] = {.first_index = first + lod.submeshes[p].first_index,
+                                              .index_count = lod.submeshes[p].index_count};
+            }
+        }
+    }
+    for (const MeshInstance& inst : scene.instances) lod_only[inst.mesh_index] = false;
+    std::vector<u32> moved(scene.meshes.size(), 0u);
+    std::vector<MeshAsset> kept;
+    for (std::size_t m = 0; m < scene.meshes.size(); ++m) {
+        moved[m] = static_cast<u32>(kept.size());
+        if (!lod_only[m]) kept.push_back(std::move(scene.meshes[m]));
+    }
+    scene.meshes = std::move(kept);
+    for (MeshInstance& inst : scene.instances) inst.mesh_index = moved[inst.mesh_index];
 }
 
 } // namespace
@@ -836,6 +934,9 @@ Result<SceneAsset> load_gltf_scene(const std::string& path, const GltfLoadOption
             }
         }
         scene.meshes.push_back(std::move(mesh));
+    }
+    if (std::ranges::any_of(gltf_asset.extensionsUsed, [](const auto& e) { return e == "MSFT_lod"; })) {
+        attach_authored_lods(fs_path, gltf_asset, scene);
     }
 
     if (scene.instances.empty()) {

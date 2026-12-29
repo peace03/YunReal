@@ -67,6 +67,33 @@ struct AutoLodResult {
 /// level is kept even when it saves little.
 [[nodiscard]] AutoLodResult generate_auto_lods(const MeshAsset& mesh, const AutoLodDesc& desc = {});
 
+struct QualityLodDesc {
+    std::array<f32, 2> ratios{0.5f, 0.2f};       ///< LOD1 / LOD2 triangle share of LOD0
+    /// Error caps in bounding radius units. At the runtime's switch distances (10 and 25 radii) one
+    /// pixel of a 1080p, 55 degree view is about 0.0096 and 0.024 radii, so the defaults stay near 1 px.
+    std::array<f32, 2> max_error{0.01f, 0.024f};
+    f32 normal_weight = 1.0f;
+    f32 uv_weight = 1.0f;     ///< times the reciprocal mean UV density of the submesh
+    f32 crease_deg = 40.0f;   ///< normals closer than this at one position (same UV) are welded
+    bool protect_creases = true; ///< false: only UV seams stop collapses; hard edges may move
+    bool lock_border = false; ///< meshopt_SimplifyLockBorder: open edges never move
+    bool prune = true;        ///< meshopt_SimplifyPrune: parts smaller than the error may disappear
+};
+
+struct QualityLods {
+    std::array<MeshAsset, kMeshLodCount - 1u> meshes; ///< own vertices; same submeshes as the source
+    std::array<AutoLodLevel, kMeshLodCount> levels;
+    u64 welded_vertices = 0; ///< vertices left after the weld (seams and creases only)
+    f32 bounding_radius = 0.0f;
+};
+
+/// Offline LODs for assets whose load-time LODs lose their shape (stored in the glTF as MSFT_lod).
+/// Every level starts from LOD0: vertices are welded so that only UV seams and creases stay split,
+/// those are protected (meshopt_SimplifyVertex_Protect with the permissive mode), then
+/// meshopt_simplifyWithUpdate moves positions, normals and UVs together under an absolute error cap.
+/// Tangents are rebuilt from the UVs. Vertex colors are not kept.
+[[nodiscard]] QualityLods generate_quality_lods(const MeshAsset& mesh, const QualityLodDesc& desc = {});
+
 /// Sampled one-sided distance from `positions` (every vertex referenced by `reference_indices`) to
 /// the triangles of `lod_indices`, divided by `radius`: {max, mean}.
 [[nodiscard]] std::array<f32, 2> measure_surface_distance(std::span<const std::array<f32, 3>> positions,

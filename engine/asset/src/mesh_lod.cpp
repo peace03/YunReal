@@ -6,6 +6,9 @@
 namespace yr::asset {
 
 MeshLods generate_mesh_lods(const MeshAsset& mesh, const MeshLodDesc& desc) {
+    if (!mesh.lods.parts.empty()) {
+        return mesh.lods;
+    }
     MeshLods out;
     if (mesh.vertices.empty() || mesh.indices.size() / 3 < desc.min_triangles) {
         return out;

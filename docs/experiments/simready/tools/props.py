@@ -3,6 +3,7 @@
   python -P docs/experiments/simready/tools/props.py            # props_test 장면, ASSET_CREDITS.md, 크레딧 문자열
 """
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,23 +14,33 @@ GLB_COPY = "https://huggingface.co/datasets/codepawl/simready-glb"
 GLB_COMMIT = "d529a9403ea062d57b3c0c5d7c01473b0db0beef"
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 
-# name -> SimReady id, Korean label, mass in kg (sum of the source bodies), position, yaw, max V-HACD hulls (0 = one box)
+# name -> SimReady id, Korean label, mass in kg (sum of the source bodies; mass_check.py corrects outliers), position, yaw, max V-HACD hulls (0 = one box)
 PROPS = {
     "storage_shelf": ("storage_shelf_basic_c01", "창고 선반", 80.0, (-4.3, 0, -2.0), -90, 16),
     "cabinet_file": ("cabinet_file_a01", "파일 캐비닛", 152.14, (-2.5, 0, -2.0), -90, 0),
     "ibc_tank": ("ibcTank_a02", "IBC 탱크", 180.55, (-1.0, 0, -2.0), -90, 8),
-    "hv_generator": ("Xray_machine_HVgenerator_a01", "고전압 발생기", 16.06, (0.5, 0, -2.0), -90, 0),
+    "hv_generator": ("Xray_machine_HVgenerator_a01", "고전압 발생기", 213.0, (0.5, 0, -2.0), -90, 0),
     "drum_steel": ("drum_steel_a01", "강철 드럼", 102.3, (1.6, 0, -2.0), -90, 8),
     "chair": ("chair_hospital_a01", "의자", 51.66, (1.5, 0, -0.5), -60, 16),
     "monitor": ("monitor_c01", "모니터", 3.78, (2.6, 0.8, -1.9), -90, 8),
     "pressure_tank": ("equipment_paintPressurePot_tank_a01", "압력 탱크", 55.21, (3.2, 0.8, -1.9), -90, 8),
     "water_pump": ("engineComponent_water_pump_a01", "워터 펌프", 1.0, (3.7, 0.8, -1.8), -90, 8),
-    "pipe_bundle": ("pipe_plastic_gray_b08", "파이프 묶음", 3669.05, (5.0, 0, -2.0), 0, 8),
+    "pipe_bundle": ("pipe_plastic_gray_b08", "파이프 묶음", 328.0, (5.0, 0, -2.0), 0, 8),
 }
+SOURCE_MASS = {name: row[2] for name, row in PROPS.items()} | {"hv_generator": 16.06, "pipe_bundle": 3669.05}
+# final texture side: prop -> (base color and normal, ORM). Larger props and fine hole patterns get more; the tiling pipe
+# keeps its source color and normal size. BC7/BC5 costs a quarter of RGBA8 at the same size.
+TEXTURE_PX = {"storage_shelf": (2048, 1024), "ibc_tank": (2048, 1024), "hv_generator": (1024, 1024), "cabinet_file": (1024, 1024),
+              "chair": (1024, 1024), "drum_steel": (1024, 512), "monitor": (1024, 512), "pressure_tank": (1024, 512),
+              "water_pump": (512, 512), "pipe_bundle": (1024, 512)}
 # framing: prop -> (bounding radius m, center height m)
 FRAME = {"storage_shelf": (1.45, 1.12), "cabinet_file": (1.1, 1.0), "ibc_tank": (0.95, 0.6), "hv_generator": (0.72, 0.47),
          "drum_steel": (0.6, 0.43), "chair": (0.82, 0.66), "monitor": (0.24, 0.19), "pressure_tank": (0.38, 0.25),
          "water_pump": (0.1, 0.055), "pipe_bundle": (3.0, 0.34)}
+
+# id, position, target, fov: the pressure gauge and the open pipe ends
+DETAIL_CAMERAS = [("cam_gauge", (3.05, 1.3, -1.45), (3.133, 1.243, -1.817), 14),
+                  ("cam_pipe_end", (4.6, 0.9, 2.4), (5.0, 0.33, 0.95), 40)]
 
 
 def entity(eid, **components):
@@ -46,7 +57,6 @@ def box(eid, position, size, material):
 
 
 def camera(eid, position, target, fov, primary=False):
-    import math
     d = [t - p for t, p in zip(target, position)]
     yaw = math.degrees(math.atan2(-d[0], -d[2]))
     pitch = math.degrees(math.atan2(d[1], math.hypot(d[0], d[2])))
@@ -55,7 +65,8 @@ def camera(eid, position, target, fov, primary=False):
 
 
 def scene(kind="optimized", lod=None, lift=0.0):
-    """kind: optimized | original | empty. lod: 1 or 2 forces that level at any distance."""
+    """kind: optimized | before (commit 6d02a7e) | original (materials fixed) | converter (as downloaded) | empty.
+    lod: 1 or 2 forces that level at any distance."""
     entities = [
         camera("cam", (0.6, 1.9, 4.6), (0.4, 0.8, -2.0), 55, True),
         entity("sun", Transform=pose((0, 0, 0), (-48, 28, 0)),
@@ -67,14 +78,19 @@ def scene(kind="optimized", lod=None, lift=0.0):
         box("wall", (0, 1.6, -6.2), (16, 3.2, 0.2), "materials/wall.yun.mat.json"),
         box("table", (3.15, 0.4, -1.9), (1.7, 0.8, 0.8), "materials/table.yun.mat.json"),
     ]
+    for eid, position, target, fov in DETAIL_CAMERAS:
+        entities.append(camera(eid, position, target, fov))
     for name, (_, _, mass, pos, yaw, _) in PROPS.items():
         r, h = FRAME[name]
         c = (pos[0], pos[1] + h, pos[2])
         k = 2.9 * r
         entities.append(camera(f"cam_{name}", (c[0] - 0.35 * k, c[1] + 0.38 * k, c[2] + 0.86 * k), c, 45))
+        for tag, radii in (("lod1", 10), ("lod2", 25)):  # the runtime's switch distances, framed 1.2 radii to each side
+            d = [radii * r * v for v in (-0.35, 0.38, 0.86)]
+            entities.append(camera(f"far_{tag}_{name}", (c[0] + d[0], c[1] + d[1], c[2] + d[2]), c, 2 * math.degrees(math.atan(1.2 / radii))))
         if kind == "empty":
             continue
-        mesh = f"props/{name}.glb" if kind == "optimized" else f"out/original/{name}.glb"
+        mesh = f"props/{name}.glb" if kind == "optimized" else f"out/{kind}/{name}.glb"
         renderer = {"mesh": mesh}
         if lod:
             renderer.update(lod1_distance=0.001, lod2_distance=0.001 if lod == 2 else 1000.0)
@@ -102,10 +118,10 @@ def credits():
              f"- 저작자: NVIDIA ([SimReady Assets]({DATASET}))",
              f"- 라이선스: [CC BY 4.0]({LICENSE_URL})",
              f"- 받은 파일: [codepawl/simready-glb]({GLB_COPY}) 커밋 `{GLB_COMMIT}`의 USD→GLB 변환본(CodePawl)",
-             "- 수정함: 삼각형 축소, 숨은 면·작은 부품 제거, UV 재작성, 색·노멀·거칠기·금속성·AO 베이킹, 재질 병합, 충돌체 제작", "",
+             "- 수정함: 삼각형 축소, 숨은 면·작은 부품 제거, UV 재작성, 색·노멀·거칠기·금속성·AO 베이킹, 재질 병합, 유리·드럼 재질 값 복원(NVIDIA USD 기준), LOD 추가, BC7/BC5 압축, 충돌체 제작", "",
              "| 파일 | 이름 | 저작자 | 원본 | 라이선스 | 수정 |", "| :--- | :--- | :--- | :--- | :--- | :--- |"]
     for name, (sid, label, *_) in PROPS.items():
-        lines.append(f"| `docs/experiments/simready/props/{name}.glb` | {sid} ({label}) | NVIDIA | [원본]({DATASET}/tree/main/{sid}) "
+        lines.append(f"| `docs/experiments/simready/props/{name}.glb`, `{name}*.dds` | {sid} ({label}) | NVIDIA | [원본]({DATASET}/tree/main/{sid}) "
                      f"| [CC BY 4.0]({LICENSE_URL}) | 수정함 |")
     (REPO / "ASSET_CREDITS.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 

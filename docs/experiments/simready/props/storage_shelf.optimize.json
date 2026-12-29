@@ -1,13 +1,22 @@
 {
  "prop": "storage_shelf",
- "triangles": 15999,
+ "triangles": 16000,
  "source_triangles": 457760,
  "dropped_parts": 0,
- "hidden_faces": 6921,
- "surface_m2": 11.589,
- "uv_used": 0.304,
+ "hidden_faces": 6189,
+ "surface_m2": 12.393,
+ "uv_used": 0.434,
  "texture_px": 2048,
  "black_share": 0.0,
- "texels_per_m": 332,
- "bytes": 1977776
+ "texels_per_m": 383,
+ "bytes": 13938540,
+ "lod_triangles": [
+  16000,
+  11958,
+  11958
+ ],
+ "texture_mb": 12.6,
+ "albedo_floor_share": {
+  "storage_shelf": 0.0
+ }
 }

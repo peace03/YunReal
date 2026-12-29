@@ -1,0 +1,399 @@
+{
+ "drum_steel": [
+  [
+   {
+    "triangles": 5000,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 3077,
+    "ratio": 0.6154,
+    "meshopt_error": 0.0063091423,
+    "error_radius": 0.009981099,
+    "measured_max": 0.011904337,
+    "measured_mean": 0.0007134257,
+    "permissive": true
+   },
+   {
+    "triangles": 2076,
+    "ratio": 0.4152,
+    "meshopt_error": 0.01513188,
+    "error_radius": 0.02393872,
+    "measured_max": 0.027619217,
+    "measured_mean": 0.0024192615,
+    "permissive": true
+   }
+  ]
+ ],
+ "water_pump": [
+  [
+   {
+    "triangles": 8999,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 5318,
+    "ratio": 0.59095454,
+    "meshopt_error": 0.0010086845,
+    "error_radius": 0.009996011,
+    "measured_max": 0.011967529,
+    "measured_mean": 0.0008417164,
+    "permissive": true
+   },
+   {
+    "triangles": 3928,
+    "ratio": 0.43649295,
+    "meshopt_error": 0.0023915174,
+    "error_radius": 0.023699813,
+    "measured_max": 0.024050022,
+    "measured_mean": 0.0016696537,
+    "permissive": true
+   }
+  ]
+ ],
+ "cabinet_file": [
+  [
+   {
+    "triangles": 4999,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 2499,
+    "ratio": 0.49989998,
+    "meshopt_error": 0.00382803,
+    "error_radius": 0.0034860156,
+    "measured_max": 0.0056836056,
+    "measured_mean": 0.00019746226,
+    "permissive": true
+   },
+   {
+    "triangles": 1606,
+    "ratio": 0.32126427,
+    "meshopt_error": 0.026330309,
+    "error_radius": 0.023977833,
+    "measured_max": 0.008785374,
+    "measured_mean": 0.0005113782,
+    "permissive": true
+   }
+  ],
+  [
+   {
+    "triangles": 200,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 100,
+    "ratio": 0.5,
+    "meshopt_error": 0.0006269522,
+    "error_radius": 0.001067034,
+    "measured_max": 0.0013019195,
+    "measured_mean": 0.00038737262,
+    "permissive": true
+   },
+   {
+    "triangles": 52,
+    "ratio": 0.26,
+    "meshopt_error": 0.013188932,
+    "error_radius": 0.022446748,
+    "measured_max": 0.0055513955,
+    "measured_mean": 0.0022388904,
+    "permissive": true
+   }
+  ]
+ ],
+ "pressure_tank": [
+  [
+   {
+    "triangles": 200,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 194,
+    "ratio": 0.97,
+    "meshopt_error": 0.0002872148,
+    "error_radius": 0.00747026,
+    "measured_max": 0.00646455,
+    "measured_mean": 0.00018709009,
+    "permissive": true
+   },
+   {
+    "triangles": 116,
+    "ratio": 0.58,
+    "meshopt_error": 0.0009220178,
+    "error_radius": 0.023981052,
+    "measured_max": 0.021648718,
+    "measured_mean": 0.002260136,
+    "permissive": true
+   }
+  ],
+  [
+   {
+    "triangles": 13999,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 6998,
+    "ratio": 0.49989286,
+    "meshopt_error": 0.0027346895,
+    "error_radius": 0.0070891264,
+    "measured_max": 0.0072218967,
+    "measured_mean": 0.0005816754,
+    "permissive": true
+   },
+   {
+    "triangles": 4803,
+    "ratio": 0.34309593,
+    "meshopt_error": 0.009236222,
+    "error_radius": 0.023943027,
+    "measured_max": 0.017470181,
+    "measured_mean": 0.0016585776,
+    "permissive": true
+   }
+  ]
+ ],
+ "ibc_tank": [
+  [
+   {
+    "triangles": 13999,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 8279,
+    "ratio": 0.5913994,
+    "meshopt_error": 0.01010856,
+    "error_radius": 0.0099600125,
+    "measured_max": 0.011237186,
+    "measured_mean": 0.0006833103,
+    "permissive": true
+   },
+   {
+    "triangles": 5629,
+    "ratio": 0.40210015,
+    "meshopt_error": 0.024159038,
+    "error_radius": 0.023804016,
+    "measured_max": 0.016114075,
+    "measured_mean": 0.0014676339,
+    "permissive": true
+   }
+  ]
+ ],
+ "pipe_bundle": [
+  [
+   {
+    "triangles": 6999,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 5893,
+    "ratio": 0.8419774,
+    "meshopt_error": 0.0070930445,
+    "error_radius": 0.0019924922,
+    "measured_max": 0.0028545759,
+    "measured_mean": 9.9966695e-05,
+    "permissive": true
+   },
+   {
+    "triangles": 4673,
+    "ratio": 0.6676668,
+    "meshopt_error": 0.017764747,
+    "error_radius": 0.004990258,
+    "measured_max": 0.0048148017,
+    "measured_mean": 0.00029448542,
+    "permissive": true
+   }
+  ]
+ ],
+ "storage_shelf": [
+  [
+   {
+    "triangles": 16000,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 11958,
+    "ratio": 0.747375,
+    "meshopt_error": 0.015318441,
+    "error_radius": 0.009878982,
+    "measured_max": 0.004535877,
+    "measured_mean": 0.00023828498,
+    "permissive": true
+   },
+   {
+    "triangles": 11738,
+    "ratio": 0.733625,
+    "meshopt_error": 0.037032984,
+    "error_radius": 0.023882858,
+    "measured_max": 0.0046930867,
+    "measured_mean": 0.00024259518,
+    "permissive": true
+   }
+  ]
+ ],
+ "hv_generator": [
+  [
+   {
+    "triangles": 7998,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 4111,
+    "ratio": 0.5140035,
+    "meshopt_error": 0.007390711,
+    "error_radius": 0.009972138,
+    "measured_max": 0.010324248,
+    "measured_mean": 0.00068955455,
+    "permissive": true
+   },
+   {
+    "triangles": 2150,
+    "ratio": 0.26881722,
+    "meshopt_error": 0.017776858,
+    "error_radius": 0.02398596,
+    "measured_max": 0.01982722,
+    "measured_mean": 0.0025197726,
+    "permissive": true
+   }
+  ]
+ ],
+ "monitor": [
+  [
+   {
+    "triangles": 200,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 100,
+    "ratio": 0.5,
+    "meshopt_error": 0.000962076,
+    "error_radius": 0.005496501,
+    "measured_max": 0.006917946,
+    "measured_mean": 0.0007553129,
+    "permissive": true
+   },
+   {
+    "triangles": 44,
+    "ratio": 0.22,
+    "meshopt_error": 0.0041402373,
+    "error_radius": 0.023653867,
+    "measured_max": 0.0151734,
+    "measured_mean": 0.0034256557,
+    "permissive": true
+   }
+  ],
+  [
+   {
+    "triangles": 3999,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 1998,
+    "ratio": 0.4996249,
+    "meshopt_error": 0.0007145399,
+    "error_radius": 0.0032903072,
+    "measured_max": 0.0111039905,
+    "measured_mean": 0.0003395035,
+    "permissive": true
+   },
+   {
+    "triangles": 1030,
+    "ratio": 0.2575644,
+    "meshopt_error": 0.0051960335,
+    "error_radius": 0.023926651,
+    "measured_max": 0.013349291,
+    "measured_mean": 0.0013262222,
+    "permissive": true
+   }
+  ]
+ ],
+ "chair": [
+  [
+   {
+    "triangles": 13971,
+    "ratio": 1,
+    "meshopt_error": 0,
+    "error_radius": 0,
+    "measured_max": 0,
+    "measured_mean": 0,
+    "permissive": false
+   },
+   {
+    "triangles": 6983,
+    "ratio": 0.49982107,
+    "meshopt_error": 0.0057665217,
+    "error_radius": 0.0068387985,
+    "measured_max": 0.008391777,
+    "measured_mean": 0.00052670034,
+    "permissive": true
+   },
+   {
+    "triangles": 4798,
+    "ratio": 0.34342566,
+    "meshopt_error": 0.020159889,
+    "error_radius": 0.023908593,
+    "measured_max": 0.038422722,
+    "measured_mean": 0.0019916447,
+    "permissive": true
+   }
+  ]
+ ]
+}

@@ -35,6 +35,24 @@ struct SubMesh {
     bool normals_match_winding = true;
 };
 
+inline constexpr u32 kMeshLodCount = 3; ///< LOD0 (source), LOD1 (middle), LOD2 (far)
+
+struct LodRange {
+    u32 first_index = 0;
+    u32 index_count = 0;
+};
+
+using LodRanges = std::array<LodRange, kMeshLodCount>;
+
+/// Simplified index ranges of a MeshAsset. The GPU index buffer is `mesh.indices` followed by `indices`,
+/// and every range addresses that concatenation; likewise the vertex buffer is `mesh.vertices` followed
+/// by `vertices`. Keeping them apart leaves MeshAsset::vertices LOD0 only (colliders, bounds, ray tracing).
+struct MeshLods {
+    std::vector<Vertex> vertices; ///< authored LODs only; generated LODs reuse the LOD0 vertices
+    std::vector<u32> indices;     ///< LOD1 / LOD2 indices only
+    std::vector<LodRanges> parts; ///< one per submesh (one for a mesh without submeshes); empty = no LODs
+};
+
 struct MeshAsset {
     std::string name;
     std::vector<Vertex> vertices;
@@ -46,6 +64,8 @@ struct MeshAsset {
     /// primitive has vertex colors (primitives without COLOR_0 then read 0xFF000000:
     /// zero flutter/jitter/phase, thickness 1).
     std::vector<u32> colors;
+    /// Authored LODs (glTF MSFT_lod on the mesh's node; vertex colors are not kept); empty = generated at load.
+    MeshLods lods;
 };
 
 struct MaterialAsset {

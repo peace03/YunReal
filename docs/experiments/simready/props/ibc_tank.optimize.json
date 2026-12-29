@@ -9,5 +9,14 @@
  "texture_px": 2048,
  "black_share": 0.0,
  "texels_per_m": 333,
- "bytes": 1755572
+ "bytes": 13827216,
+ "lod_triangles": [
+  13999,
+  8279,
+  5629
+ ],
+ "texture_mb": 12.6,
+ "albedo_floor_share": {
+  "ibc_tank": 0.0
+ }
 }

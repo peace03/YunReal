@@ -10,27 +10,27 @@
    "size_m": [
       0.07627067,
       0.38634226,
-      0.18320644
+      0.18320793
    ],
-   "triangles": 4000,
+   "triangles": 4199,
    "lods": [
       {
-         "triangles": 4000,
+         "triangles": 4199,
          "target_error": 0
       },
       {
-         "triangles": 2000,
+         "triangles": 2098,
          "target_error": 0.01
       },
       {
-         "triangles": 800,
+         "triangles": 1074,
          "target_error": 0.05
       }
    ],
    "auto_lod": {
       "levels": [
          {
-            "triangles": 4000,
+            "triangles": 4199,
             "ratio": 1,
             "error_radius": 0,
             "measured_max": 0,
@@ -38,25 +38,25 @@
             "permissive_meshes": 0
          },
          {
-            "triangles": 1999,
-            "ratio": 0.49975,
-            "error_radius": 0.0033473792,
-            "measured_max": 0.011119555,
-            "measured_mean": 0.00037077855,
+            "triangles": 2099,
+            "ratio": 0.4998809,
+            "error_radius": 0.006017581,
+            "measured_max": 0.011079691,
+            "measured_mean": 0.00072323094,
             "permissive_meshes": 0
          },
          {
-            "triangles": 999,
-            "ratio": 0.24975,
-            "error_radius": 0.032661576,
-            "measured_max": 0.013842823,
-            "measured_mean": 0.0014966711,
+            "triangles": 1049,
+            "ratio": 0.24982138,
+            "error_radius": 0.07043474,
+            "measured_max": 0.01815616,
+            "measured_mean": 0.0031263889,
             "permissive_meshes": 0
          }
       ],
-      "acmr": 1.0505,
-      "overdraw": 1.0131205,
-      "ms": 66.9641
+      "acmr": 1.0512027,
+      "overdraw": 1.0062479,
+      "ms": 68.9122
    },
    "collider_shape": "convex",
    "collider_center": [
@@ -72,13 +72,19 @@
    "collider_radius": 0,
    "collider_height": 0,
    "hull_count": 8,
-   "hull_volume_m3": 0.0033291643,
-   "mesh_volume_m3": 0.0012369546,
-   "proxy_volume_m3": 0.0017841925,
-   "fit_ratio": 1.4424075,
+   "hull_volume_m3": 0.0033283187,
+   "mesh_volume_m3": 0.0014190235,
+   "proxy_volume_m3": 0.001882256,
+   "fit_ratio": 1.3264446,
    "mass_kg": 3.78,
-   "decompose_ms": 1256.885,
+   "decompose_ms": 1379.2117,
    "material_fixes": [
+      {
+         "material": "m_trans__glass__clean_a01",
+         "field": "roughness",
+         "before": 0.01,
+         "after": 0.045
+      },
       {
          "material": "monitor",
          "field": "base_color.r",

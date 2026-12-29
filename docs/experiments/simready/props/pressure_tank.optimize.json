@@ -1,13 +1,22 @@
 {
  "prop": "pressure_tank",
- "triangles": 14000,
+ "triangles": 14199,
  "source_triangles": 203101,
- "dropped_parts": 55,
- "hidden_faces": 29313,
- "surface_m2": 0.695,
- "uv_used": 0.496,
- "texture_px": 512,
- "black_share": 0.0012,
- "texels_per_m": 432,
- "bytes": 752280
+ "dropped_parts": 57,
+ "hidden_faces": 29499,
+ "surface_m2": 0.696,
+ "uv_used": 0.55,
+ "texture_px": 1024,
+ "black_share": 0.0,
+ "texels_per_m": 910,
+ "bytes": 4416600,
+ "lod_triangles": [
+  14199,
+  7198,
+  5003
+ ],
+ "texture_mb": 3.1,
+ "albedo_floor_share": {
+  "pressure_tank": 0.1176
+ }
 }

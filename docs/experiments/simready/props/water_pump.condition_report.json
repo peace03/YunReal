@@ -19,11 +19,11 @@
          "target_error": 0
       },
       {
-         "triangles": 4499,
+         "triangles": 5318,
          "target_error": 0.01
       },
       {
-         "triangles": 3260,
+         "triangles": 3928,
          "target_error": 0.05
       }
    ],
@@ -56,7 +56,7 @@
       ],
       "acmr": 1.2336926,
       "overdraw": 1.0842515,
-      "ms": 92.2576
+      "ms": 92.3427
    },
    "collider_shape": "convex",
    "collider_center": [
@@ -77,7 +77,7 @@
    "proxy_volume_m3": 0.00050038996,
    "fit_ratio": 1.0061964,
    "mass_kg": 1,
-   "decompose_ms": 4383.7959,
+   "decompose_ms": 4901.1653,
    "material_fixes": [
       {
          "material": "water_pump",

@@ -1,5 +1,7 @@
 # NVIDIA SimReady 소품 10개 최적화 시험
 
+> 이 문서는 첫 시험(커밋 `6d02a7e`)의 기록입니다. LOD, 텍스처, 재질, 질량을 고친 최신 결과는 [LOG_V2.md](LOG_V2.md)에 있습니다.
+
 측정 환경: RTX 3070 Laptop 8 GB, Windows 11, 헤드리스, 릴리스 빌드, 2026-12-29, 기준 커밋 `b2e75d5`. 남은 한계는 [IMPOSSIBLE.md](IMPOSSIBLE.md)에 있습니다. 확대 여부는 오너가 비교 시트를 보고 정합니다.
 
 ## 결론

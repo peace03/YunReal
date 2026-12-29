@@ -6,8 +6,17 @@
  "hidden_faces": 3852,
  "surface_m2": 6.155,
  "uv_used": 0.599,
- "texture_px": 2048,
+ "texture_px": 1024,
  "black_share": 0.0,
- "texels_per_m": 639,
- "bytes": 1402240
+ "texels_per_m": 319,
+ "bytes": 4939160,
+ "lod_triangles": [
+  7998,
+  4111,
+  2150
+ ],
+ "texture_mb": 4.2,
+ "albedo_floor_share": {
+  "hv_generator": 0.2025
+ }
 }

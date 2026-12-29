@@ -9,6 +9,7 @@
 #include "yunreal/asset/mesh_codec.hpp"
 #include "yunreal/core/log.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -42,7 +43,8 @@ Result<asset::SceneAsset> load_gltf_scene_cached(const std::filesystem::path& mo
         log_warn("Mesh cache entry unreadable, reloading the glTF: " + path_to_utf8(cache));
     }
     auto scene = asset::load_gltf_scene(utf8);
-    if (scene) {
+    // The .yrscene format has no authored LODs (MSFT_lod): such a model is read from its glTF every time.
+    if (scene && std::ranges::all_of(scene->meshes, [](const auto& m) { return m.lods.parts.empty(); })) {
         std::filesystem::create_directories(cache.parent_path(), ec);
         if (auto w = asset::write_scene_cache(path_to_utf8(cache), *scene, {.quantize = quantize}); !w) {
             log_warn("Mesh cache write failed: " + describe(w.error()));

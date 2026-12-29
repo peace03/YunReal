@@ -73,6 +73,7 @@ Blender로 메시·장면·프레임을 만들 때는 같은 폴더의 `blender_
 
 - 평면 셰이딩 하드 서피스 메시는 ACMR ≤ 0.75가 수학적으로 불가능하다(정점/삼각형 하한 1.15~1.94). **ATVR ≤ 1.05**로 판정한다.
 - 저폴리 하드 서피스 LOD는 비율 모드가 형태를 무너뜨린다 → `max_error`(예: 1%) 상한 모드를 쓰고, 줄지 않는 메시는 임포스터·컬링 거리로 다룬다.
+- 가까이서 LOD가 깨지면 `mesh.optimize`의 `quality:true`로 LOD를 미리 만들어 glTF `MSFT_lod` 노드로 넣는다(예: `docs/experiments/simready/tools/finish_prop.py`). 로더는 이 LOD가 있으면 로드 시 LOD를 만들지 않는다.
 - 작은 에셋(≈13 KB)은 디코드 처리량보다 고정 비용이 지배한다. 로드 시간으로 판정한다.
 
 ## 라이선스
