@@ -17,6 +17,10 @@ def skin(O):
     g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", g.attr("socket"), O.get("socket", 0.30)), src("Base Color"), (0.590, 0.300, 0.215)))  # warmer, darker skin around the eyes
     if O.get("lip_in"): g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", m("MULTIPLY", lipm, g.attr("lipin")), O.get("lip_in_mix", 0.8)), src("Base Color"), O["lip_in"]))  # redder towards the inside, the rim fades into the skin
     if O.get("ear_ao"): ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.014).outputs["AO"]; g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", m("MULTIPLY", g.rng(ao, 0.80, 0.25), g.attr("earin")), O["ear_ao"]), src("Base Color"), (0.30, 0.105, 0.070)))  # deep parts of the ear, warmer and darker
+    mk = O.get("makeup"); amt = lambda k: O.get("mk", 1.0) * mk.get(k, 0.0)
+    if mk:  # layers from makeup.py: even base first, then colour, lines last
+        for k, at, col in (("base", "base", (0.80, 0.535, 0.42)), ("blush", "blush", (0.80, 0.33, 0.25)), ("roll", "roll", (0.86, 0.60, 0.49)), ("groove", "groove", (0.50, 0.24, 0.17)), ("shadow", "shadow", (0.42, 0.20, 0.14)), ("lip", "lip", (0.62, 0.215, 0.185)), ("lip_edge", "lipedge", (0.76, 0.42, 0.34)), ("lip_in", "lipin", (0.42, 0.045, 0.05)), ("under", "under", (0.20, 0.085, 0.06)), ("liner", "liner", (0.010, 0.006, 0.005))):
+            f = m("MULTIPLY", g.attr("mk_" + at), amt(k)); f = m("MULTIPLY", f, lipm) if k == "lip_in" else f; g.set(b.inputs["Base Color"], g.mix(f, src("Base Color"), tuple(mk.get(k + "_col", col))))
     # zones: oily middle, matte cheeks, moist lids and lips
     ro = m("ADD", src("Roughness"), m("MULTIPLY", cheek, O.get("z_cheek", 0.10))); ro = m("MULTIPLY_ADD", shine, -O.get("z_oil", 0.09), ro); ro = m("MULTIPLY_ADD", g.rng(lid, 0.3, 1.0), -O.get("z_lid", 0.07), ro); ro = m("MULTIPLY_ADD", lipm, -O.get("z_lip", 0.05), ro)
     # thickness: light travels further where little tissue is in the way
@@ -25,7 +29,7 @@ def skin(O):
     # velvet: the finest down that is not modelled as strands
     g.set(b.inputs["Sheen Weight"], m("MULTIPLY", O.get("sheen", 0.10), m("MULTIPLY", m("SUBTRACT", 1.0, lipm), m("SUBTRACT", 1.0, m("MAXIMUM", inner, hid))))); b.inputs["Sheen Roughness"].default_value = 0.42; b.inputs["Sheen Tint"].default_value = (1.0, 0.86, 0.76, 1)
     # clear coat: thin and wet over the lips, the older weak one elsewhere
-    slit = g.attr("slit"); g.set(b.inputs["Coat Weight"], m("MAXIMUM", src("Coat Weight"), m("MULTIPLY", m("MULTIPLY", lipm, m("SUBTRACT", 1.0, slit)), O.get("lip_coat", 0.45)))); g.set(b.inputs["Coat Roughness"], m("MULTIPLY_ADD", lipm, O.get("lip_coat_rough", 0.20) - 0.27, 0.27))
+    slit = g.attr("slit"); g.set(b.inputs["Coat Weight"], m("MAXIMUM", src("Coat Weight"), m("MULTIPLY", m("MULTIPLY", lipm, m("SUBTRACT", 1.0, slit)), O.get("lip_coat", 0.45) + (amt("gloss") if mk else 0.0)))); g.set(b.inputs["Coat Roughness"], m("MULTIPLY_ADD", lipm, O.get("lip_coat_rough", 0.20) - 0.27 - (0.35 * amt("gloss") if mk else 0.0), O.get("coat_rough", 0.27)))
     if O.get("hid_matte"): g.set(b.inputs["Coat Weight"], m("MULTIPLY", src("Coat Weight"), m("SUBTRACT", 1.0, hid))); g.set(b.inputs["Specular IOR Level"], m("MULTIPLY", src("Specular IOR Level"), m("MULTIPLY_ADD", hid, -O["hid_matte"], 1.0)))  # a light from behind sparkles on skin under hair
     # two lobes: 85 % wide, 15 % tight
     c = t.nodes.new("ShaderNodeBsdfPrincipled"); c.subsurface_method = b.subsurface_method
@@ -47,8 +51,8 @@ def eyeball(O):
     def fib(n, s, d):
         c = g.n("ShaderNodeCombineXYZ", X=m("MULTIPLY", m("SINE", ph), n), Y=m("MULTIPLY", m("COSINE", ph), n), Z=m("MULTIPLY", a, s)); return g.noise(c.outputs[0], 5.0, d, 0.62)
     f1, f2 = fib(7.0, 0.05, 5), fib(2.2, 0.10, 3); wob = m("MULTIPLY_ADD", f2, 3.0, -1.5)
-    c = g.mix(g.rng(m("ADD", a, wob), pu + 1.0, pu + 7.0), O.get("iris_in", (0.115, 0.055, 0.026)), O.get("iris_out", (0.058, 0.028, 0.0145))); c = g.mix(m("MULTIPLY", g.rng(f1, 0.44, 0.66), 0.75), c, O.get("iris_fib", (0.205, 0.105, 0.050))); c = g.mix(m("MULTIPLY", g.rng(f1, 0.46, 0.30), 0.7), c, (0.016, 0.008, 0.005))
-    c = g.mix(g.rng(m("ADD", a, m("MULTIPLY", wob, 0.5)), ir - O.get("limbal_deg", 6.0), ir - 0.8), c, (0.0085, 0.0055, 0.005)); c = g.mix(g.rng(a, pu + 0.5, pu - 0.4), c, (0.0012, 0.0012, 0.0012))
+    c = g.mix(g.rng(m("ADD", a, wob), pu + 1.0, pu + 7.0), O.get("iris_in", (0.115, 0.055, 0.026)), O.get("iris_out", (0.058, 0.028, 0.0145))); c = g.mix(m("MULTIPLY", g.rng(f1, 0.44, 0.66), 0.75), c, O.get("iris_fib", (0.205, 0.105, 0.050))); c = g.mix(m("MULTIPLY", g.rng(f1, 0.46, 0.30), 0.7), c, O.get("iris_gap", (0.016, 0.008, 0.005)))
+    c = g.mix(g.rng(m("ADD", a, m("MULTIPLY", wob, 0.5)), ir - O.get("limbal_deg", 6.0), ir - O.get("limbal_in", 0.8)), c, O.get("limbal_col", (0.0085, 0.0055, 0.005))); c = g.mix(g.rng(a, pu + 0.5, pu - 0.4), c, (0.0012, 0.0012, 0.0012))
     n = g.noise(co, 420, 4, 0.7); v = m("MULTIPLY", g.rng(m("ABSOLUTE", m("SUBTRACT", n, 0.5)), 0.020, 0.0), g.rng(a, 36, 70))
     s = g.mix(g.rng(a, 27, 62), O.get("white_a", (0.60, 0.535, 0.50)), O.get("white_b", (0.555, 0.36, 0.32))); s = g.mix(m("MULTIPLY", v, 0.40), s, (0.50, 0.12, 0.09)); s = g.mix(m("MULTIPLY", side, 0.45), s, (0.56, 0.27, 0.23))
     white = g.rng(a, ir - 1.3, ir + 2.0); c = g.mix(white, c, s)
@@ -100,11 +104,14 @@ def eyes(z, O, mesh, S):
         if O.get("lash_line_mm") and "upper%d" % i in z.files:  # the dense roots of the upper lashes read as one dark line, a little longer than the lid at the outer corner
             u = z["upper%d" % i]; u = u[np.argsort(np.abs(u[:, 0]))][::4]; e = u[-1] - u[-4]; u = np.r_[u, u[-1] + e / np.linalg.norm(e) * np.array([[0.0007], [0.0015]]) + [[0, 0.0002, -0.0003], [0, 0.0005, -0.0008]]]
             t = np.linspace(0, 1, len(u)); v, f = tube(u + [0, 0.0001, 0.0001], O["lash_line_mm"] * 1e-3 * np.interp(t, [0, 0.12, 0.6, 0.9, 1], [0.15, 0.55, 1.0, 0.9, 0.1])); objs.append(mesh("lashline", v, f, dark()))
+        if "mk_wing%d" % i in z.files and O.get("makeup"):
+            w = O.get("mk", 1.0) * O["makeup"].get("liner", 0.0); u = z["mk_wing%d" % i].astype("f8"); t = np.linspace(0, 1, len(u))
+            if w > 0: v, f = tube(u, O["makeup"].get("wing_r_mm", 0.34) * w * 1e-3 * np.interp(t, [0, 0.12, 0.45, 1], [0.5, 1.0, 0.8, 0.08])); objs.append(mesh("wing", v, f, dark("wing")))
     return objs
 
 
-def dark():
-    g = G("lashline"); g.b.inputs["Base Color"].default_value = (0.012, 0.007, 0.006, 1); g.b.inputs["Roughness"].default_value = 0.7; g.b.inputs["Specular IOR Level"].default_value = 0.1; return g.m
+def dark(name="lashline"):
+    g = G(name); g.b.inputs["Base Color"].default_value = (0.012, 0.007, 0.006, 1); g.b.inputs["Roughness"].default_value = 0.7; g.b.inputs["Specular IOR Level"].default_value = 0.1; return g.m
 
 
 def build(name, z, O, mesh, mat, S):
@@ -112,6 +119,7 @@ def build(name, z, O, mesh, mat, S):
     at = {k[2:]: z[k] for k in z.files if k.startswith("a_")}; objs = [mesh(name, z["v"], z["f"], skin(O), attrs=at)] + eyes(z, O, mesh, S)
     for k, c in (("teeth", (0.60, 0.55, 0.47, 1)), ("gums", (0.40, 0.12, 0.11, 1)), ("tongue", (0.40, 0.12, 0.11, 1))): objs.append(mesh(k, z["p_%s_v" % k], z["p_%s_f" % k], mat(k, Base_Color=c, Roughness=0.3)))
     n = int(z["n_lash"]); objs.append(strands("lash", z["hair"][:n], z["hair_r"][:n], soft("lash", 1.0, 0.2, 0.35), S)); objs.append(strands("brow", z["hair"][n:], z["hair_r"][n:] * O.get("brow_r", 1.0), soft("brow", O.get("brow_melanin", 0.62), O.get("brow_redness", 0.25), 0.42, O.get("brow_col")), S))
+    if "mk_lash" in z.files and O.get("makeup") and O.get("mk", 1.0) * O["makeup"].get("mascara", 0) > 0: objs.append(strands("mk_lash", z["mk_lash"], z["mk_lash_r"] * O.get("mk", 1.0) * O["makeup"]["mascara"], dark("mascara"), S))
     if O.get("fuzz", 1): objs.append(strands("fuzz", z["fuzz"], z["fuzz_r"] * O.get("fuzz_r", 1.25), soft("fuzz", 0.10, 0.5, 0.45), S))
     if "groom" in z.files: objs.append(strands("groom", z["groom"], z["groom_r"], hair3("groom", O), S, z["groom_dull"]))
     if O.get("glint"):

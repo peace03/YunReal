@@ -14,7 +14,9 @@ P = {"seed": 7, "strands": 115000, "large": 260, "mid": 3000, "part_x": 0.004, "
      "tuck": 0, "tuck_y": [0.012, -0.020, -0.050, -0.095], "tuck_deg": [97, 100, 92, 80], "tuck_pow": 1.0, "droop": 25, "press": 0.6, "lift0": 0.22, "stray": 0.0, "loose": [0.05, 0.20], "flare": 0.0, "rag": 1.0, "hairline_up": 0.0, "part_light": 0.45, "crown": 0, "burn": 0,
      # uneven ends: longest overshoot, mean shortening of locks and of single strands (metres), sideways drift of the tips (radians); clean = no strand across the ear
      "cut": 0.012, "lock_short": 0.0, "strand_short": 0.0035, "tip_drift": 0.0, "over_ear": 0,  # 1 all strands pass just over the ear, 1.2 spread upwards by 0.2 rad
-      "gravity": 0.0, "sideburn": 0, "ear_clean": 0}
+      "gravity": 0.0, "sideburn": 0, "ear_clean": 0,
+     # share of the locks along the front hairline (left +x, right -x) that fall free before the ear and frame the cheek; how far forward (radians), how much shorter (metres)
+     "frame": [0, 0], "frame_fwd": 0.10, "frame_up": 0.022}
 if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]) if sys.argv[4].startswith("{") else json.load(open(sys.argv[4])))
 rng = np.random.default_rng(P["seed"]); K = 32; U = np.linspace(0, 1, K)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -106,9 +108,15 @@ mA, mE, mL, mD = bA[ib] + rng.normal(0, 0.022, nm), bE[ib] + rng.normal(0, 0.006
 tB = tM = tS = None
 if P["tuck"]: tB = (rng.uniform(size=nb) > np.where(big[:, 0] > part(big[:, 2]), *P["loose"])) * 1.0; tM = np.where(rng.uniform(size=nm) < P["stray"], 0.0, tB[ib]); tS = np.where(rng.uniform(size=N) < 0.3 * P["stray"], 0.0, tM[im])
 bE, mE = bE * P["rag"], mE * P["rag"]
+fm = np.zeros(nm)
+if max(P["frame"]):
+    r2 = np.random.default_rng(P["seed"] + 1); edge_d = mid[:, 1] - hairline(mid); q = (edge_d < 0.016) & (np.abs(mid[:, 0]) > 0.016) & (mid[:, 2] > -0.055) & (r2.uniform(size=nm) < np.where(mid[:, 0] > part(mid[:, 2]), *P["frame"]))
+    fm = q * 1.0; mA = np.where(q, 0.35 * mA - P["frame_fwd"] * r2.uniform(0.3, 1.0, nm), mA); mE = np.where(q, mE * 0.5 + P["frame_up"] * r2.uniform(0, 1, nm) ** 1.5, mE); mD = np.where(q, 0.35 * mD, mD)
+    if tM is not None: tM = np.where(q, 0.0, tM); tS = np.where(q[im], 0.0, tS)
+    print("framing locks", int(q.sum()))
 if P["lock_short"]: mE = mE + rng.exponential(P["lock_short"], nm)
 PB = comb(big, bA, bE, bL, bD, tB); PM = comb(mid, mA, mE, mL, mD, tM); wav = lambda n, amp, fr: (amp * rng.normal(0, 1, (n, 1, 3)) * np.sin(U[None, :, None] * fr * rng.uniform(0.7, 1.3, (n, 1, 1)) + rng.uniform(0, 6.3, (n, 1, 3)))) * U[None, :, None]
-PB += wav(nb, P["wave"], 6); PM += wav(nm, P["wave"] * 0.45, 9); PM += (PB[ib] - PM) * (P["pull_large"] * sm(0.10, 0.95, U))[None, :, None]
+PB += wav(nb, P["wave"], 6); PM += wav(nm, P["wave"] * 0.45, 9); PM += (PB[ib] - PM) * (P["pull_large"] * sm(0.10, 0.95, U))[None, :, None] * (1 - 0.92 * fm)[:, None, None]
 fly = rng.uniform(size=N) < P["fly"]; path = comb(root, mA[im] + rng.normal(0, 0.012, N), mE[im] + rng.exponential(P["strand_short"], N) * P["rag"], mL[im] * np.where(fly, rng.uniform(1.0, 1.22, N), 1.0), np.clip(mD[im] + rng.normal(0, 0.16, N), 0, 1), tS)
 off = path - PM[im]; tw = P["twist"] * rng.normal(0, 1, nm)[im][:, None] * U[None] ** 1.5; co, si = np.cos(tw), np.sin(tw); off = np.stack([off[..., 0] * co - off[..., 2] * si, off[..., 1], off[..., 0] * si + off[..., 2] * co], -1)
 pull = np.clip(P["pull_mid"] * rng.uniform(0.75, 1.15, N) * rng.uniform(0.75, 1.1, nm)[im], 0, 0.96) * np.where(fly, 0.25, 1); path = PM[im] + off * (1 - pull[:, None] * sm(0.06, 0.85, U)[None])[..., None]

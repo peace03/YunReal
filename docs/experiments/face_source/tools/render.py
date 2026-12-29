@@ -106,9 +106,14 @@ for name in NAMES:
         for o in objs: (hair if o.name.startswith("groom") else rest).objects.link(o)
         for k in ("rim", "rim2"):
             a = bpy.data.objects[k]; q = bpy.data.objects.new(k + "_hair", a.data.copy()); q.matrix_world = a.matrix_basis.copy(); q.data.energy *= json.loads(str(z["look"]))["rim_split"]; S.collection.objects.link(q); q.light_linking.receiver_collection = hair; a.light_linking.receiver_collection = rest; a.visible_glossy = False
+    lk = json.loads(str(z["look"])) if "look" in z.files else {}
+    if lk.get("catch") and O.get("catch", 1) and O["mode"] == "skin":  # eye light: only the corneas see it, a round window above and beside the camera
+        q = lk["catch"]; only = bpy.data.collections.new("cornea"); a, e = math.radians(q[0]), math.radians(q[1]); area("catch", (-math.sin(a) * math.cos(e) * q[2], -math.cos(a) * math.cos(e) * q[2], 0.02 + math.sin(e) * q[2]), (0, 0, 0), q[3], q[4], (1, 0.98, 0.95)); bpy.data.objects["catch"].light_linking.receiver_collection = only
+        for o in objs:
+            if o.name.startswith("cornea"): only.objects.link(o)
     for view in O["views"]:
         if view.startswith("cam:"): mc = json.load(open(view[4:])); match(mc); view = os.path.basename(view[4:]).split(".")[0]
         else: aim(view)
         S.render.filepath = os.path.join(OUT, "%s_%s%s.png" % (name, view, O["tag"]))
         bpy.ops.render.render(write_still=True)
-    for o in objs: bpy.data.objects.remove(o, do_unlink=True)
+    for o in objs + [o for o in S.objects if o.name.startswith("catch")]: bpy.data.objects.remove(o, do_unlink=True)

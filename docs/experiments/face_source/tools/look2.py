@@ -64,6 +64,7 @@ for cx, cy, sx, sy, mm in P.get("puff", []):  # soft volumes, mm along the norma
 if P.get("ala_mm"):  # rounded wing and the groove behind it, lost in the smooth fit
     q = P.get("ala", [0.0145, -0.0365]); th = np.degrees(np.arctan2(y - q[1] + 0.001, ax - q[0] + 0.002)); r = np.hypot(ax - q[0] + 0.002, y - q[1] + 0.001); g = P.get("ala_out", 0.9) * np.exp(-0.5 * (((ax - q[0]) / 0.0028) ** 2 + ((y - q[1]) / 0.0034) ** 2)) - P.get("ala_groove", 0.8) * np.exp(-0.5 * ((r - P.get("ala_r", 0.0070)) / P.get("ala_w", 0.0016)) ** 2) * sm(-50, -10, th) * sm(80, 25, th)
     v = v + normals(v)[0] * (g * (d > 0.0) * P["ala_mm"] * 1e-3)[:, None]
+if P.get("wing_its"): q = P.get("wing_heal", [0.0195, -0.0415, 0.0042, 0.0062]); w = np.exp(-0.5 * (((np.abs(v[:, 0]) - q[0]) / q[2]) ** 2 + ((v[:, 1] - q[1]) / q[3]) ** 2) ** 2) * (v[:, 2] > -0.01); v = heal(v, 0.8 * w, P["wing_its"])  # the end of the groove leaves a step beside the wing that catches the light
 # nobody is symmetric: smooth offsets away from the lids and the lip line
 c = rng.uniform([-0.07, -0.10, 0.0], [0.07, 0.06, 0.04], (14, 3)); a = rng.normal(0, 1, (14, 3)); F = np.zeros((N, 3))
 for ci, ai in zip(c, a): F += np.exp(-0.5 * ((v - ci) ** 2).sum(1) / 0.017 ** 2)[:, None] * ai
@@ -80,13 +81,13 @@ B = lambda cx, cy, sx, sy, s=(1, -1): sum(G(x - q * cx, sx) * G(y - cy, sy) for 
 tip, chin = L[30], L[8]
 wob = sum(np.sin(v @ rng.normal(0, 90, 3) + rng.uniform(0, 6)) for _ in range(6)) / 6
 O = {}
-O["blood"] = np.clip((0.75 * B(0.036, -0.026, 0.015, 0.011) + 0.55 * B(0.047, -0.012, 0.012, 0.010) + 0.75 * G(x, 0.009) * G(y - tip[1], 0.008) + 0.40 * B(0.0155, -0.040, 0.0045, 0.006)
+O["blood"] = np.clip((0.75 * B(0.036, -0.026, 0.015, 0.011) + 0.55 * B(0.047, -0.012, 0.012, 0.010) + 0.75 * G(x, 0.009) * G(y - tip[1], 0.008) + P.get("blood_wing", 0.40) * B(0.0155, -0.040, 0.0045, 0.006)
                       + 0.45 * G(x, 0.013) * G(y - chin[1] - 0.010, 0.010) + 0.22 * G(x, 0.030) * G(y - 0.05, 0.018)) * front + 0.8 * sm(0.066, 0.073, ax) * G(y + 0.018, 0.028) * (d < -0.01) + 0.10 * wob * front, 0, 1)
 O["peach"] = np.clip((B(P.get("peach_x", 0.036), P.get("peach_y", -0.027), 0.0165, 0.0125) + 0.30 * G(x, 0.010) * G(y - tip[1], 0.008) + 0.25 * G(x, 0.013) * G(y - chin[1] - 0.010, 0.010)) * front, 0, 1)
 O["socket"] = np.clip(sm(0.031, 0.0175, ed) * sm(0.012, 0.017, ed) * (0.55 + 0.75 * sm(-0.004, 0.006, y)) * front, 0, 1)
 O["sallow"] = np.clip((0.55 * B(0.018, -0.056, 0.012, 0.010) + 0.4 * G(x, 0.045) * G(y - 0.045, 0.02) + 0.35 * B(0.042, -0.065, 0.014, 0.014)) * front, 0, 1)
 O["under"] = np.clip(B(0.028, -0.0145, 0.0125, 0.0042) * front, 0, 1)
-O["shine"] = np.clip((G(x, 0.009) * sm(-0.048, -0.030, y) * sm(0.03, 0.0, y) + 0.8 * G(x, 0.032) * G(y - 0.045, 0.018) + 0.55 * B(0.037, -0.018, 0.011, 0.007) + 0.6 * G(x, 0.010) * G(y - chin[1] - 0.012, 0.008) + 0.5 * G(x, 0.006) * G(y + 0.054, 0.004)) * front, 0, 1)
+O["shine"] = np.clip((P.get("shine_nose", 1.0) * G(x, 0.009) * sm(-0.048, -0.030, y) * sm(0.03, 0.0, y) + 0.8 * G(x, 0.032) * G(y - 0.045, 0.018) + P.get("shine_eye", 0.55) * B(0.037, -0.018, 0.011, 0.007) + 0.6 * G(x, 0.010) * G(y - chin[1] - 0.012, 0.008) + 0.5 * G(x, 0.006) * G(y + 0.054, 0.004)) * front, 0, 1)
 O["pores"] = np.clip(0.30 + (0.75 * B(0.026, -0.030, 0.013, 0.013) + 0.9 * G(x, 0.012) * G(y - tip[1], 0.013) + 0.35 * G(x, 0.03) * G(y - 0.045, 0.02) + 0.35 * G(x, 0.014) * G(y - chin[1] - 0.012, 0.010)) * front, 0, 1) * sm(0.0165, 0.023, ed)
 O["lines"] = np.clip(0.85 * B(0.030, -0.0125, 0.013, 0.004) * front + 0.30 * G(x, 0.035) * G(y - 0.045, 0.02) * front + 0.45 * sm(-0.105, -0.125, y) * sm(-0.20, -0.17, y), 0, 1)
 low = np.concatenate([z[k] for k in z if k.startswith("margin")]); O["wet"] = sm(0.0013, 0.0003, cKDTree(low).query(v)[0])

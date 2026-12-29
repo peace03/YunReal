@@ -24,7 +24,7 @@ def skin(O):
     # ---- colour: melanin and blood vary on their own scales
     base = g.mix(g.rng(n20, 0.34, 0.66), O.get("tone_a", (0.675, 0.425, 0.306)), O.get("tone_b", (0.745, 0.500, 0.375)))
     base = g.mix(m("MULTIPLY", g.rng(n8, 0.48, 0.70), O.get("mottle", 0.30)), base, (0.60, 0.345, 0.215))
-    base = g.mix(m("MULTIPLY", sallow, 0.35), base, (0.735, 0.500, 0.345))
+    base = g.mix(m("MULTIPLY", sallow, O.get("sallow", 0.35)), base, (0.735, 0.500, 0.345))
     patch = g.rng(g.noise(co0, 210, 4, 0.7), 0.36, 0.68); red = m("MULTIPLY", blood, m("MULTIPLY_ADD", patch, 0.65, 0.35))
     base = g.mix(m("MULTIPLY", red, O.get("blood", 0.62)), base, (0.665, 0.250, 0.195))
     if O.get("peach"): base = g.mix(m("MULTIPLY", g.attr("peach"), m("MULTIPLY", m("MULTIPLY_ADD", patch, 0.25, 0.75), O["peach"])), base, (0.745, 0.335, 0.230))  # warm, soft, centred on the cheek
