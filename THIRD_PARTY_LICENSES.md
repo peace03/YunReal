@@ -3838,3 +3838,119 @@ SOFTWARE.
 
 - 모델: `face_landmarker.task`(float16, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`)
 - 사용 범위: `tools/uncanny_head/landmarks.py`가 로컬에서 얼굴 기준점을 찾을 때만 씁니다. 신원 식별에는 쓰지 않습니다.
+
+## EddizEge/nobody (커밋 285b40c) — MIT License (선택 모듈 `yr::render_portrait`, 기본 꺼짐)
+
+- 저장소: https://github.com/EddizEge/nobody (커밋 `285b40c7970913da2d9d978711de83ea645ffe45`)
+- 저작권: Copyright (c) 2026 Ediz Ege Mercan
+- 사용 범위: 실험 E1 초상 렌더러. `shaders/third_party/nobody/*.slang`(WGSL을 Slang으로 옮기고 공개 식별자를 영어로 바꿈), `engine/render/portrait/src/`(TypeScript 계산을 C++로 옮김), `assets/third_party/nobody/adam58.yrnb`(컨트롤 메시·표·생성 필드를 압축 파일 하나로 묶음). 머리카락·옷·입안·물은 가져오지 않았습니다. 만드는 곳은 `yunreal_cli portrait-review`와 테스트뿐입니다.
+- 원 저장소가 함께 고지한 코드: LTC 적분(Heitz·Dupuy·Hill·Neubelt 2017, BSD 형식, 논문 인용 필요), pcg3d(Jarzynski·Olano 2020, MIT), 노이즈 미분·smooth minimum(Inigo Quilez, MIT). LTC 표는 원작자가 다시 계산한 결과입니다.
+- 원작 README는 얼굴 모양·피부 표를 생성형 AI가 만든 실존하지 않는 인물의 초상에서 쟀다고 밝힙니다. 그 초상과 참고 사진은 저장소에 없고 가져오지도 않았습니다.
+- 논문: Eric Heitz, Jonathan Dupuy, Stephen Hill, David Neubelt, "Real-Time Polygonal-Light Shading with Linearly Transformed Cosines", ACM Transactions on Graphics 35(4), 2016.
+
+```text
+================================ LICENSE of Nobody ================================
+
+MIT License
+
+Copyright (c) 2026 Ediz Ege Mercan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================ THIRD_PARTY_NOTICES.md of Nobody ================================
+
+Third-party notices
+
+Nobody has no runtime dependencies and ships no third-party files. A few small functions in the source are taken from, or closely follow,
+published code whose licence asks for its notice to be kept. They are listed here with those notices.
+
+Linearly transformed cosines, by Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt
+
+`kenarK` and `kenarN` in `src/cizici/temel.wgsl` follow `IntegrateEdgeVec` of the reference shader. The fitting program in `src/cizici/ltc.ts`
+follows the steps of `fitLTC.cpp`, rewritten in TypeScript. The table in `src/cizici/ltc_tablo.ts` is the output of that program, not the published table.
+Source: https://github.com/selfshadow/ltc_code
+
+    Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    * If you use (or adapt) the source code in your own work, please include a
+      reference to the paper:
+
+      Real-Time Polygonal-Light Shading with Linearly Transformed Cosines.
+      Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
+      ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH 2016) 35(4), 2016.
+      Project page: https://eheitzresearch.wordpress.com/415-2/
+
+    * Redistributions of source code must retain the above copyright notice, this
+      list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+pcg3d, by Mark Jarzynski and Marc Olano
+
+The integer hash with the factor `1664525u` in `src/doku/ortak.wgsl`, and its variants in `src/hucre/kubbe.wgsl`,
+`src/goz/goz.wgsl` and `src/fizik/cikis.wgsl`.
+From "Hash Functions for GPU Rendering" (JCGT 2020). Source: https://github.com/markjarzynski/PCG3D
+
+    Copyright 2020 Mark Jarzynski & Marc Olano
+
+MIT License, text below.
+
+Noise with analytic derivatives, by Inigo Quilez
+
+The value noise gradient in `src/agiz/agiz.wgsl`, the gradient noise in `src/doku/ortak.wgsl` and `src/doku/gurkisa.wgsl`, the shorter forms in
+`src/cizici/deri_yer.wgsl`, `src/giysi/giysi.wgsl` and `src/hucre/kubbe.wgsl`, the polynomial smooth minimum in `src/goz/goz.wgsl`, `src/goz/olcu.ts`,
+`src/doku/yuz90.wgsl` and `src/yontu/sdf.ts`, and the ellipsoid bound in `src/yontu/sdf.ts`.
+Source: https://iquilezles.org/articles/morenoise/, https://iquilezles.org/articles/gradientnoise/ and https://iquilezles.org/articles/smin/.
+The code snippets of his articles are published under the MIT License.
+
+    Copyright (c) Inigo Quilez
+
+MIT License, text below.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

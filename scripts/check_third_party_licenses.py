@@ -35,6 +35,7 @@ EXTRA_REQUIRED = [
     ("any-hair", "baitouwuya/any-hair"),  # Phase J-1: scalp flow and clearance adapted in hair_growth.cpp
     ("mhr", "facebookresearch/MHR"),  # Phase J-2: rig evaluation adapted in packs/body/tools/mhr_rig.py; model data is pack:body
     ("soft-porcelain", "azakhary/humanoit"),  # Phase J-3: three skin maps, modified, samples/skyline42/skin
+    ("nobody", "EddizEge/nobody"),  # Experiment E1: portrait shaders, mesh and tables (opt-in yr::render_portrait)
     ("wobble-fx", "dxu/wobble-fx"),  # Interactive water: wave grid and bed light adapted in water_ripple.*
 ]
 
@@ -175,6 +176,7 @@ def self_test() -> int:
         "## facebookresearch/MHR — Apache\n\nhttps://x\n"
         "## azakhary/humanoit — MIT\n\nhttps://x\n"
         "## dxu/wobble-fx — MIT\n\nhttps://x\n"
+        "## EddizEge/nobody — MIT\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

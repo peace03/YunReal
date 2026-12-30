@@ -42,3 +42,10 @@ if(TARGET yr::render_vfx)
     target_link_libraries(yunreal_cli PRIVATE yr::render_vfx)
     target_compile_definitions(yunreal_cli PRIVATE YR_HAS_VFX_REVIEW=1)
 endif()
+
+# Experiment E1 (`portrait-review`): the only engine tool that creates the portrait renderer.
+if(TARGET yr::render_portrait)
+    target_sources(yunreal_cli PRIVATE src/portrait_review.cpp)
+    target_link_libraries(yunreal_cli PRIVATE yr::render_portrait)
+    target_compile_definitions(yunreal_cli PRIVATE YR_HAS_PORTRAIT_REVIEW=1)
+endif()
