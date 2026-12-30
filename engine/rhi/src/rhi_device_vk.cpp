@@ -856,17 +856,37 @@ Result<InternalPipeline> RhiDeviceVk::build_graphics(const GraphicsPipelineDesc&
         using F = nvrhi::BlendFactor;
         struct Factors {
             F src, dst, src_a, dst_a;
+            nvrhi::BlendOp op = nvrhi::BlendOp::Add;
         };
-        const Factors f = desc.blend_equation == BlendEquation::Additive        ? Factors{F::SrcAlpha, F::One, F::Zero, F::One}
-                          : desc.blend_equation == BlendEquation::Premultiplied ? Factors{F::One, F::InvSrcAlpha, F::One, F::InvSrcAlpha}
-                                                                        : Factors{F::SrcAlpha, F::InvSrcAlpha, F::One, F::InvSrcAlpha};
+        const Factors f = [&]() -> Factors {
+            switch (desc.blend_equation) {
+            case BlendEquation::Additive:
+                return {F::SrcAlpha, F::One, F::Zero, F::One};
+            case BlendEquation::Premultiplied:
+                return {F::One, F::InvSrcAlpha, F::One, F::InvSrcAlpha};
+            case BlendEquation::Add:
+                return {F::One, F::One, F::One, F::One};
+            case BlendEquation::Min:
+                return {F::One, F::One, F::One, F::One, nvrhi::BlendOp::Min};
+            case BlendEquation::Max:
+                return {F::One, F::One, F::One, F::One, nvrhi::BlendOp::Max};
+            case BlendEquation::AlphaFade:
+                return {F::SrcAlpha, F::InvSrcAlpha, F::Zero, F::InvSrcAlpha};
+            case BlendEquation::Modulate2x:
+                return {F::DstColor, F::SrcColor, F::DstAlpha, F::SrcAlpha};
+            case BlendEquation::Alpha:
+            default:
+                return {F::SrcAlpha, F::InvSrcAlpha, F::One, F::InvSrcAlpha};
+            }
+        }();
         for (size_t i = 0; i < desc.color_formats.size(); ++i) {
             nvrhi_desc.renderState.blendState.targets[i]
                 .setBlendEnable(true)
                 .setSrcBlend(f.src)
                 .setDestBlend(f.dst)
                 .setSrcBlendAlpha(f.src_a)
-                .setDestBlendAlpha(f.dst_a);
+                .setDestBlendAlpha(f.dst_a)
+                .setBlendOp(f.op);
         }
     }
     if (!caps_.independent_blend_supported) {
@@ -1060,7 +1080,7 @@ Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
         return make_error(ErrorCode::InvalidArgument, "Invalid texture handle for upload.");
     }
     if (t->desc.format == Format::Unknown || is_depth_format(t->desc.format) ||
-        t->desc.width == 0 || t->desc.height == 0 || t->desc.depth != 1) {
+        t->desc.width == 0 || t->desc.height == 0) {
         return make_error(ErrorCode::InvalidArgument,
                           "Texture format or dimensions are not supported for upload.");
     }
@@ -1073,6 +1093,7 @@ Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
     }
     u32 mip_width = std::max(1u, t->desc.width >> mip_level);
     u32 mip_height = std::max(1u, t->desc.height >> mip_level);
+    const u32 mip_depth = std::max(1u, t->desc.depth >> mip_level); // 3D: tightly packed slices
     u32 bpp = format_bytes_per_pixel(t->desc.format);
     if (const u32 block = format_block_bytes(t->desc.format); block != 0u) {
         // Block-compressed: one "pixel" per 4x4 block, rows of blocks.
@@ -1087,7 +1108,11 @@ Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
     if (row_pitch > std::numeric_limits<size_t>::max() / mip_height) {
         return make_error(ErrorCode::InvalidArgument, "Texture byte size overflows size_t.");
     }
-    const size_t expected_bytes = row_pitch * mip_height;
+    const size_t slice_bytes = row_pitch * mip_height;
+    if (slice_bytes > std::numeric_limits<size_t>::max() / mip_depth) {
+        return make_error(ErrorCode::InvalidArgument, "Texture byte size overflows size_t.");
+    }
+    const size_t expected_bytes = slice_bytes * mip_depth;
     if (rgba_data.size() < expected_bytes) {
         return make_error(ErrorCode::InvalidArgument,
                           "Texture upload payload is smaller than image dimensions.");
@@ -1098,7 +1123,8 @@ Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
         return std::unexpected(upload_list.error());
     }
     std::vector<u8> copy(rgba_data.begin(), rgba_data.begin() + static_cast<std::ptrdiff_t>(expected_bytes));
-    (*upload_list)->record_write_texture(t->texture, std::move(copy), row_pitch, mip_level, array_slice);
+    (*upload_list)->record_write_texture(t->texture, std::move(copy), row_pitch, mip_level, array_slice,
+                                         mip_depth > 1 ? slice_bytes : 0);
     pending_upload_bytes_ += expected_bytes;
     if (auto r = flush_uploads_if_large(); !r) {
         return r;
@@ -1214,7 +1240,14 @@ nvrhi::BindingSetHandle RhiDeviceVk::get_or_create_binding_set(const nvrhi::Bind
             return it->second.set;
         }
     }
-    nvrhi::BindingSetHandle set = nvrhi_device_->createBindingSet(desc, layout);
+    // NVRHI's own validation wrapper rejects a 2D view of one array slice (ResourceBindingDesc::slice_as_2d),
+    // which Vulkan allows. Those sets hold no wrapped resources; the Vulkan layers still check them.
+    const bool slice_view = std::ranges::any_of(desc.bindings, [](const nvrhi::BindingSetItem& item) {
+        return (item.type == nvrhi::ResourceType::Texture_SRV || item.type == nvrhi::ResourceType::Texture_UAV) &&
+               item.dimension == nvrhi::TextureDimension::Texture2D;
+    });
+    nvrhi::IDevice& creator = slice_view ? static_cast<nvrhi::IDevice&>(*vk_nvrhi_device_) : *nvrhi_device_;
+    nvrhi::BindingSetHandle set = creator.createBindingSet(desc, layout);
     if (set) {
         binding_set_cache_.emplace(key, CachedBindingSet{.desc = desc,
                                                          .layout = layout,

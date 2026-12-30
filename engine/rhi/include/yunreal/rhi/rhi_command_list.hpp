@@ -37,6 +37,9 @@ public:
     virtual void draw_indexed(const DrawIndexedDesc& desc) = 0;
     virtual void draw(const DrawDesc& desc) = 0;
     virtual void end_render_pass() = 0;
+    /// Viewport and scissor rectangle (pixels) of the following draws of the open render pass, e.g. one
+    /// tile of a shadow atlas. begin_render_pass resets it to the whole pass.
+    virtual void set_viewport_rect(u32 /*x*/, u32 /*y*/, u32 /*width*/, u32 /*height*/) {}
 
     virtual void set_compute_pipeline(ComputePipelineHandle pipeline) = 0;
     virtual void dispatch(u32 groups_x, u32 groups_y, u32 groups_z,

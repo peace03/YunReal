@@ -56,6 +56,7 @@ public:
     void draw_indexed(const DrawIndexedDesc& desc) override;
     void draw(const DrawDesc& desc) override;
     void end_render_pass() override;
+    void set_viewport_rect(u32 x, u32 y, u32 width, u32 height) override;
 
     void set_compute_pipeline(ComputePipelineHandle pipeline) override;
     void dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
@@ -108,7 +109,8 @@ public:
                               std::vector<u8> data,
                               size_t row_pitch,
                               u32 mip_level = 0,
-                              u32 array_slice = 0);
+                              u32 array_slice = 0,
+                              size_t depth_pitch = 0);
     void encode_to_nvrhi();
 
     void resolve_timer_queries();

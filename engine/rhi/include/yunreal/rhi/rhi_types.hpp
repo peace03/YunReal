@@ -40,6 +40,9 @@ enum class Format {
     BC5_UNORM, ///< 4x4 blocks of 16 bytes (two channels: normal XY)
     BC7_UNORM, ///< 4x4 blocks of 16 bytes (rgba)
     BC7_SRGB,  ///< 4x4 blocks of 16 bytes (sRGB rgb + linear alpha)
+    R8_UNORM,
+    RG8_UNORM,
+    D16_UNORM, ///< depth target, sampled as a float; half the memory of D32 for shadow atlases
 };
 
 enum class ShaderStage : u32 {
@@ -244,6 +247,8 @@ struct ResourceBindingDesc {
     u32 binding = 0;
     bool is_texture = false;
     BindingKind kind = BindingKind::ConstantBuffer;
+    /// The shader declares a non-array 2D texture: one bound slice of an array texture gets a 2D view.
+    bool slice_as_2d = false;
 };
 
 /// Colour blend equation used when GraphicsPipelineDesc::blend_enable is set.
@@ -251,6 +256,11 @@ enum class BlendEquation : u8 {
     Alpha = 0,     ///< rgb: src * srcA + dst * (1 - srcA); alpha: src + dst * (1 - srcA) (default, unchanged behaviour)
     Additive,      ///< rgb: src * srcA + dst; alpha: dst kept
     Premultiplied, ///< rgb: src + dst * (1 - srcA); alpha: src + dst * (1 - srcA). srcA = 0 adds rgb (glow).
+    Add,           ///< src + dst, every channel
+    Min,           ///< min(src, dst) rgb; alpha src + dst
+    Max,           ///< max(src, dst) rgb; alpha src + dst
+    AlphaFade,     ///< rgb: src * srcA + dst * (1 - srcA); alpha: dst * (1 - srcA)
+    Modulate2x,    ///< 2 * src * dst, every channel (0.5 keeps the target)
 };
 
 struct GraphicsPipelineDesc {
