@@ -47,6 +47,13 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 - 표정 주름·속눈썹: 레시피 `skin/j3b_expressive.skin.json`(`wrinkles{strength}`, `lashes{enabled}`). `facial.set`으로 표정을 준 뒤 얼굴 카메라로 확인한다. 긴 머리 근접이 느리면 `hair/j3b_long_wavy_fast.hair.json`처럼 `performance`를 켠다(`min_width_px`가 크면 거칠어짐). 새 체형 의복은 `garment_refit.py --grade`, 메시가 다른 몸은 `--base-character`도. 수치·한계: `docs/experiments/phase_j3b/`.
 - 얼굴 비율(Phase J-4): `character.drive {face:"face/ea_youth_natural.face.json", skin:"skin/j4_youth.skin.json", hair:"hair/j4_layered_bob.hair.json"}`. `face`는 비율·눈·코·입 프리셋이며 `character.status`의 `face`에서 조형 전후 치수(mm)를 확인한다. 쌍꺼풀 높이는 `.face.json`의 `lids.crease_mm`과 `.skin.json`의 `portrait.crease_mm`을 같게 둔다. 눈구멍이 없는 메시(MHR)에는 적용되지 않고 원래 얼굴로 그린다. 보정할 때는 `docs/experiments/phase_j4/tools/j4.py look`으로 정면·45도·측면·표정을 함께 본다. 각진 능선은 `mesh.fairing`(1 권장)으로 없애고, 치아는 `.skin.json` `portrait.teeth`, 다발 앞머리는 `.hair.json` `style.bangs_wisps`로 켠다(Phase J-4b, 모두 기본 꺼짐). 수치·한계: `docs/experiments/phase_j4/`, `docs/experiments/phase_j4b/`.
 
+## 불쾌한 골짜기 3D 머리(오프라인 도구)
+
+- 쓸 때: 사람 같지만 어딘가 어색한 머리가 **필요한** 경우(공포, 안드로이드, 인형, 마네킹). 실사 주인공 얼굴에는 쓰지 않는다. 실사 목표로는 실패 판정을 받았다.
+- 사진 없이: `python tools/uncanny_head/run.py <face_source> <work> tools/uncanny_head/example.json head <이름> [시드]` → 같은 인자로 `build` → `check` → `render`. 사진 3장(좌·정면·우) 피팅은 `fit` → `build <이름> fit`.
+- 입력 사진의 출처·권리는 사용자가 확인한다. 동의 없는 실존 인물 사진은 쓰지 않는다. `<face_source>`와 `<work>`의 내용은 커밋하지 않는다.
+- 결과는 Blender용 메시·가닥이고 엔진 반입은 확인하지 않았다. 단계·입력 형식·라이선스·한계: `docs/research/uncanny-valley-head-modeling.md`.
+
 ## 얼굴·립싱크·컷신(F2-a)
 
 1. 얼굴 상태: `facial.status`(셰이프 수·적용 대상·업데이트 ms). 처음 `facial.*`를 부르기 전엔 런타임 상태가 없다(기본 꺼짐, 0픽셀). 첫 프레임 전이면 `render.profile_frame`을 한 번 돌린다.

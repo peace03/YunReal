@@ -3823,3 +3823,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## google/GNM Head v4 (커밋 69a73d4) — Apache License 2.0 (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
+
+- 코드: https://github.com/google/GNM , 가중치: https://huggingface.co/google/gnm-v4 (리비전 `8d61589a34a9d2edbaf29a36bf280421f3aab632`, 게이트 없음)
+- 사용 범위: `tools/uncanny_head/`가 사용자가 직접 받은 `gnm_head.npz`와 `head_sparse_68.txt`를 읽습니다. GNM 코드와 데이터는 저장소에 넣지 않았습니다. 이 도구로 만든 머리는 GNM 파생물이므로 배포할 때 Apache-2.0 사본과 변경 표시를 함께 넣어야 합니다.
+
+## microsoft/DAViD 법선 모델 — MIT License (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
+
+- 가중치: `normal-model-vitl16_384.onnx`(SHA-256 `759cdfe092befb0ef3358caa346b581e03d454906c57c21d657022db99e461d3`), 코드와 가중치 모두 MIT. 백본의 사전학습 자료는 확인하지 못했습니다.
+- 사용 범위: `tools/uncanny_head/normals_david.py`가 로컬 CPU에서 사진의 표면 법선을 추정할 때만 씁니다.
+
+## google-ai-edge/mediapipe Face Landmarker — Apache License 2.0 (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
+
+- 모델: `face_landmarker.task`(float16, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`)
+- 사용 범위: `tools/uncanny_head/landmarks.py`가 로컬에서 얼굴 기준점을 찾을 때만 씁니다. 신원 식별에는 쓰지 않습니다.

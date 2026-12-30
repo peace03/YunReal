@@ -1,0 +1,14 @@
+{
+  "sculpt": {"crease": 0.6, "crease_h": 3.5, "aegyo": 0.0, "brows": 1500, "lashes": 0.5, "liner_mm": 1.2},
+  "detail": {"bend": 0.9, "ear_bend": 0.9, "ear_wide": 0.9, "lid": [2, 5], "corner": [2, 6]},
+  "look": {"asym_mm": 0.3, "look": {"glint": 1, "conj": [4.0, 0.5, 2.5, 0.5], "lash_line_mm": 0.4, "hid_matte": 0.9, "rough": 0.42, "coat": 0.4, "scalp": 0.95, "scalp_col": [0.03, 0.02, 0.015],
+    "hair_col": [0.03, 0.017, 0.011], "hair_ior": 1.3, "hair_rough": 0.4, "hair_along": 0.9, "rough_var": 0.2, "tone_var": 0.3, "catch": [25, 15, 0.9, 0.2, 1.2], "rim_split": 0.4,
+    "makeup": {"base": 0.2, "blush": 0.15, "lip": 0.4, "lip_in": 0.4, "liner": 0.7, "shadow": 0.3, "mascara": 1, "brow": 0.3}}},
+  "makeup": {"brow": {"down_mm": 4.0, "half_mm": 3.5}},
+  "hair": {},
+  "outer_corners_mm": 0,
+  "focal_px": 0,
+  "multiview": {},
+  "fit": {"its": 12, "bend": 16, "normal": 3, "ear_detail": 0.4, "ear_normal": 0.5, "ear_front": 0.3, "lid_detail": 0, "lm": 0.25},
+  "views": []
+}
