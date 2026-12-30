@@ -37,7 +37,7 @@ def skin(O):
     lipc = g.mix(g.rng(n8, 0.35, 0.65), O.get("lip_a", (0.500, 0.175, 0.160)), O.get("lip_b", (0.590, 0.250, 0.220))); lipc = g.mix(m("MULTIPLY", g.rng(n3, 0.45, 0.7), 0.35), lipc, (0.44, 0.135, 0.13))
     edge = g.rng(m("ADD", lip, m("MULTIPLY_ADD", n3, 0.30, -0.15)), 0.05, 0.98); base = g.mix(m("MULTIPLY", edge, 0.84), base, lipc)
     base = g.mix(m("MULTIPLY", wet, 0.65), base, (0.60, 0.285, 0.245))
-    ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.006).outputs["AO"]; cave = g.rng(ao, 0.22, 0.04)
+    ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.006).outputs["AO"]; cave = g.rng(ao, *O.get("cave", (0.22, 0.04)))
     dark = m("MAXIMUM", m("MAXIMUM", inner, cave), m("MULTIPLY", slit, 0.75)); base = g.mix(dark, base, (0.105, 0.026, 0.022))
     base = g.mix(m("MULTIPLY", g.attr("liner"), O.get("liner", 0.55)), base, O.get("liner_col", (0.10, 0.045, 0.035))); base = g.mix(m("MULTIPLY", g.attr("scalp"), O.get("scalp", 0.40)), base, O.get("scalp_col", (0.25, 0.170, 0.135)))
     g.set(b.inputs["Base Color"], base)

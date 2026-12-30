@@ -25,6 +25,13 @@ eyes = z["eye"][:, :3]; lid = lambda e, s: np.array([i for i in at(e + [0, 0, 0.
 poses = {"open": [(lo, [0, -15, -4]), (chin, [0, -15, -5]), (up, [0, 0.5, 0])] + still, "smile": [(corner(48), [-6, 5, -3]), (corner(54), [6, 5, -3]), (chin, [0, 0, 0])] + still, "blink": [(lid(e, 1), [0, -8, 1]) for e in eyes] + [(lid(e, -1), [0, 1, 0]) for e in eyes] + still, "pucker": [(corner(48), [6, 0, 4]), (corner(54), [-6, 0, 4]), (up, [0, 0, 4]), (lo, [0, 0, 4])] + still}
 for name, goals in poses.items():
     print(name); c = solve(goals, 0.02); d = (np.tensordot(c, B, 1) * k) @ R.T; s1, f1, _ = K.subdivide(d[used], g["f"], {}); s2, _, _ = K.subdivide(s1, f1, {}); q = dict(z); q["v"] = (z["v"] + s2).astype("f4")
+    near = np.where(z["v"][:, 2] > -0.03)[0]; tr = cKDTree(z["v"][near]); fol = lambda x: (lambda dd, ii: (s2[near][ii] * (1 / np.maximum(dd, 1e-5) ** 2)[..., None]).sum(-2) / (1 / np.maximum(dd, 1e-5) ** 2).sum(-1)[..., None])(*tr.query(x, k=4))  # lines, lashes and brows follow the skin next to them, the sheet in the inner corner is rebuilt from these lines
+    for key in ("lm", "upper0", "upper1", "margin0", "margin1", "mk_wing0", "mk_wing1"):
+        if key in z: q[key] = (z[key] + fol(z[key].astype("f8"))).astype(z[key].dtype)
+    for key in ("hair", "mk_lash", "fuzz"):
+        if key in z: q[key] = (z[key] + fol(z[key][:, 0].astype("f8"))[:, None]).astype("f4")
+    gap = lambda d, i: (lambda u, w: float(np.mean([np.interp(x, *(lambda o: (np.abs(u[o, 0]), u[o, 1]))(np.argsort(np.abs(u[:, 0])))) - np.interp(x, *(lambda o: (np.abs(w[o, 0]), w[o, 1]))(np.argsort(np.abs(w[:, 0])))) for x in abs(z["eye"][i][0]) + np.linspace(-0.004, 0.004, 9)])))(d["upper%d" % i], (lambda m: m[m[:, 1] < (m[:, 1].max() + m[:, 1].min()) / 2] if d is z else q["margin%d" % i][z["margin%d" % i][:, 1] < (z["margin%d" % i][:, 1].max() + z["margin%d" % i][:, 1].min()) / 2])(d["margin%d" % i]))
+    q["lid_open"] = np.array([np.clip(gap(q, i) / gap(z, i), 0, 1) for i in range(len(z["eye"]))]) if "upper0" in z else np.ones(2); print("   lids open", q["lid_open"].round(2).tolist())  # the model's blink leaves the inner corner ajar: the sheet closes with the middle of the lids
     for p, key in (("teeth", G["teeth"]), ("gums", G["gums"] & ~G["teeth"]), ("tongue", G["tongue"])):
         quads = gn["quads"]; f = quads[(G["teeth"][quads].all(1) if p == "teeth" else G["gums"][quads].all(1) & ~G["teeth"][quads].all(1) if p == "gums" else G["tongue"][quads].all(1))]; ids = np.unique(f[f >= 0])
         if len(ids) == len(z["p_%s_v" % p]): q["p_%s_v" % p] = (z["p_%s_v" % p] + d[ids]).astype("f4")

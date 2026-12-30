@@ -304,3 +304,18 @@ v5의 머리카락, 눈, 피부 재질, 조명은 모두 직접 만든 스크립
 ## 18. v11 (2026-12-30)
 
 새로 받은 에셋, 가중치, 패키지는 없습니다. 새 형상·화장 레이어는 직접 만든 스크립트의 옵션입니다.
+
+## 19. v12~v16 유사도 지표 (2026-12-30)
+
+모두 게이트와 약관 동의 없이 받았고 로컬에서만 실행했습니다. 가중치는 커밋하지 않고 작업 뒤 삭제합니다. 결과 에셋에는 들어가지 않습니다.
+
+| 항목 | 확인 내용 | 판정 |
+|---|---|---|
+| FLIP(`flip-evaluator` 1.7, NVIDIA) | BSD-3-Clause. 학습 가중치 없음 | 사용(로컬 측정) |
+| DINOv2-small(`facebook/dinov2-small`), ONNX 변환본 `onnx-community/dinov2-small` rev `8b1f705a3a7f6f062f6bdd21986c1583d3ef105d`, `model.onnx` 88,532,934 B, SHA-256 `f22797eabf810a75e41de68d378541ebea372122b25c4ce3ef25ff618250c20a` | Apache-2.0 | 사용(로컬 측정) |
+| MediaPipe `selfie_multiclass_256x256` 16,371,837 B, SHA-256 `c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0` | Apache-2.0 | 사용(머리카락과 얼굴 영역) |
+| MediaPipe Face Landmarker | Apache-2.0. 앞 버전에서 이미 사용 | 사용(랜드마크) |
+| onnxruntime 1.32 | MIT | 사용(로컬 도구) |
+| opencv-contrib-python 5.1 | Apache-2.0 | 사용(로컬 도구) |
+
+LPIPS와 ArcFace 계열은 쓰지 않았습니다. 머리와 화장의 새 옵션은 모두 직접 만든 스크립트입니다. 법률 검토는 아닙니다.

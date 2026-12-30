@@ -49,5 +49,17 @@ if P.get("tri"):
     for e, ids in zip(z["eye"], ([42, 43, 44, 45, 46, 47], [39, 38, 37, 36, 41, 40]) if z["eye"][0][0] > 0 else ([39, 38, 37, 36, 41, 40], [42, 43, 44, 45, 46, 47])):
         s = np.sign(e[0]); K = L[ids]; ex = np.abs(K[:, 0]); u = (v[:, 0] * s - ex[0]) / (ex[3] - ex[0]); lw = np.interp(u, [0, 0.33, 0.74, 1, 1.3], [K[0, 1], K[5, 1], K[4, 1], K[3, 1], K[3, 1] + 0.001]); g = (lw - v[:, 1]) * 1e3; w = (np.linalg.norm(v - e[:3], axis=1) < 0.036) & (v[:, 0] * s > 0) & front
         M["tri"] += w * sm(0.45, 0.92, u) * sm(1.30, 1.02, u) * np.exp(-np.maximum(g, 0) / (P["tri"] * (0.6 + 0.7 * np.clip(u, 0, 1)))) * sm(-1.6, 0.0, g)
+if P.get("strokes"):  # soft dark lines and spots on both sides: {layer: [{"p": [[x, y], ..] mm, "s": width mm, "a": strength}, ..]}, e.g. crease of the nose wing, nostril
+    for name, items in P["strokes"].items():
+        M[name] = np.zeros(N)
+        for q in items:
+            c = np.array(q["p"], float); c = np.stack([np.interp(np.linspace(0, len(c) - 1, 60), np.arange(len(c)), c[:, j]) for j in (0, 1)], 1); w = np.sin(np.pi * np.linspace(0.12, 0.88, 60)) if len(q["p"]) > 2 else np.ones(60)
+            for s in (1, -1): d, k = cKDTree(c).query(np.c_[X * s, Y]); M[name] = np.maximum(M[name], q["a"] * w[k] * mg(d, q["s"]) * fr)
+if P.get("ring"):  # warm shade that follows the whole opening, strongest below and outside: reach below, reach above, mm
+    M["ring"] = np.zeros(N)
+    for i, e in enumerate(z["eye"]):
+        s = np.sign(e[0]); up, lo = (q[np.argsort(np.abs(q[:, 0]))] for q in (z["upper%d" % i], z["margin%d" % i])); a, b = np.abs(up[0, 0]), np.abs(up[-1, 0]); q = np.abs(v[:, 0]); u = (q - a) / (b - a); near = (np.linalg.norm(v - e[:3], axis=1) < 0.040) & front & (v[:, 0] * s > 0); g = (np.interp(q, np.abs(lo[:, 0]), lo[:, 1]) - v[:, 1]) * 1e3; h = (v[:, 1] - np.interp(q, np.abs(up[:, 0]), up[:, 1])) * 1e3
+        side_ = np.hypot(np.maximum(np.maximum(-u, u - 1), 0) * (b - a) * 1e3, 0); M["ring"] += near * np.exp(-np.hypot(side_, np.maximum(g, 0)) / P["ring"][0]) * np.exp(-np.maximum(h, 0) / P["ring"][1]) * (0.45 + 0.55 * sm(0.1, 0.9, u))
+if P.get("lipup"): lm = np.concatenate([np.linspace(L[a], L[a + 1], 20) for a in range(60, 64)]); lm = lm[np.argsort(lm[:, 0])]; M["lipup"] = z["a_lip"] * sm(-0.0004, 0.0006, v[:, 1] - np.interp(v[:, 0], lm[:, 0], lm[:, 1])) * fr
 for k, m in M.items(): z["a_mk_" + k] = np.clip(m, 0, 1).astype("f4")
 z["mk_lash"], z["mk_lash_r"] = np.array(st, "f4"), np.array(sr, "f4"); np.savez(WORK + "/" + OUT + ".npz", **z); print(OUT, "make-up masks", {k: (round(float(m.max()), 2), int((m > 0.1).sum())) for k, m in M.items()}, "lashes", len(st))

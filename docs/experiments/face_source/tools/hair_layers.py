@@ -18,7 +18,9 @@ P = {"seed": 7, "strands": 115000, "large": 260, "mid": 3000, "part_x": 0.004, "
      # share of the locks along the front hairline (left +x, right -x) that fall free before the ear and frame the cheek; how far forward (radians), how much shorter (metres)
      "frame": [0, 0], "frame_fwd": 0.10, "frame_up": 0.022,
      # height at the roots (metres), growing with the distance from the parting (from, to) and behind its end, where strands of both sides cover each other; so the crown rises and no notch opens over the parting
-     "part_end": -0.112, "vol": 0.0, "vol_ramp": [0.002, 0.035], "vol_front": 0.4, "vol_side": 0.0, "vol_fade": [0.15, 0.85], "vol_back": 1.0, "short_max": 9.0}
+     "part_end": -0.112, "vol": 0.0, "vol_ramp": [0.002, 0.035], "vol_front": 0.4, "vol_side": 0.0, "vol_fade": [0.15, 0.85], "vol_back": 1.0, "short_max": 9.0,
+     # shell: json with the outlines of the hair seen from the front and the sides; strands fill the room between scalp and outline. sweep = how far sideways, then forwards (degrees) and above the ear (degrees) the curve is pulled; curtain = tips from, to azimuth, from, to height, lift off the forehead (mm)
+     "shell": None, "curtain_rag": 0.0, "front_mm": 9.0, "ear_y": 0.012, "sweep": [0.55, 26, 24], "even": 30, "behind": 0.0, "widen": 0.075, "curtain": [50, 82, 0.050, 0.000, 20]}
 if len(sys.argv) > 4: P.update(json.loads(sys.argv[4]) if sys.argv[4].startswith("{") else json.load(open(sys.argv[4])))
 rng = np.random.default_rng(P["seed"]); K = 32; U = np.linspace(0, 1, K)
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -51,6 +53,7 @@ pline = lambda e: (lambda pz: unit(np.stack([part(pz), np.full(60, 0.09), pz - C
 # ---- roots: even over the scalp, thinning out at the hairline and along the parting
 c = v[tri].mean(1); area = np.linalg.norm(fn, axis=1); jig = 0.0022 * np.sin(c[:, 0] * 420) + 0.0016 * np.sin(c[:, 0] * 1130 + c[:, 2] * 700); over = c[:, 1] - hairline(c) - jig
 w = area * sm(-0.0015, 0.008, over) * ~((np.abs(c[:, 0]) > 0.0700) & (c[:, 1] < 0.022) & (c[:, 2] > -0.093)) * out[tri[:, 0]] * (1 + 2.6 * np.exp(-((c[:, 0] - part(c[:, 2])) / 0.007) ** 2) * (c[:, 1] > 0.05) + 0.9 * np.exp(-0.5 * (over / 0.012) ** 2) * (c[:, 1] > -0.02) + 1.5 * np.exp(-((c[:, 0] - P["part_x"]) / 0.016) ** 2) * np.exp(-0.5 * (over / 0.014) ** 2)); N = P["strands"]
+if P.get("shell"): w = w * ~((c[:, 1] < 0.026) & (c[:, 2] > -0.075))  # roots before the ear would have to climb over it: sideburns take that place
 
 
 def roots(n):
@@ -100,6 +103,50 @@ def comb(r0, da, dend, dl, depth, tk=None):
     path += (r0 - path[:, 0])[:, None] * (1 - sm(0, 0.12, U))[None, :, None]; return path
 
 
+SH = json.load(open(P["shell"])) if P.get("shell") else None
+if SH:  # outline of the hair as radii around C every 3 degrees: front view (0 = +x, 90 = up) and side views (0 = +z, 180 = back)
+    def ring(q, lo, hi, flip=False):
+        e = np.array([[180 - k[0] if flip else k[0], k[1]] for k in q if k[1] > 0.06]); e = e[np.argsort(e[:, 0])]; g = np.arange(lo, hi + 1.0); return gaussian_filter(np.interp(g, e[:, 0], e[:, 1]), 4, mode="nearest"), g
+    W3 = {1: ring(SH["front"], -52, 90), -1: ring(SH["front"], -52, 90, True)}; ZF = ring([[a[0], 0.5 * (a[1] + b[1])] for a, b in zip(SH["left"], SH["right"])], 20, 90); ZB = ring([[a[0], max(a[1], b[1])] for a, b in zip(SH["left"], SH["right"])], -45, 90, True)
+
+    def env(d):
+        """outer radius of the hair in direction d: ellipse between the front, side and back outlines at the same height"""
+        e = np.degrees(np.arcsin(np.clip(d[..., 1], -1, 1))); ph = np.arctan2(np.abs(d[..., 0]), d[..., 2]); x = np.where(d[..., 0] > 0, np.interp(e, W3[1][1], W3[1][0]), np.interp(e, W3[-1][1], W3[-1][0])); zz = np.where(d[..., 2] > 0, np.minimum(np.interp(e, ZF[1], ZF[0]), skull(d) + P["front_mm"] * 1e-3 * sm(80, 20, e) + 0.016 * sm(20, 80, e)), np.interp(e, ZB[1], ZB[0])); return (np.cos(ph) ** 2 / zz ** 2 + np.sin(ph) ** 2 / x ** 2) ** -0.5
+
+    HY = np.linspace(-0.135, C[1], 60)  # below the centre the same outlines as half widths by height
+    def wide(rg):
+        q = rg[0] * np.cos(np.radians(rg[1])); y = C[1] + rg[0] * np.sin(np.radians(rg[1])); k = rg[1] <= 1; o = np.argsort(y[k]); return np.interp(HY, y[k][o], q[k][o])
+    HX, HZ = {k: wide(W3[k]) for k in (1, -1)}, wide(ZB)
+
+
+def comb_shell(r0, da, dend, dl, depth, tk):
+    """Like comb, but one smooth curve per strand between the scalp and the outline of the hair: away from the parting, over the dome, behind the ear, straight down. tk 0: curtain strands from the front hairline that swing out over the temple."""
+    n = len(r0); u0 = unit(r0 - C); j = np.argmax(u0 @ pd.T, 1); j2 = np.argmax(u0 @ pd2.T, 1); w2 = sm(0.060, 0.085, r0[:, 1])[:, None]; p = unit(pd[j] * (1 - w2) + pd2[j2] * w2); g = u0 - p * (u0 * p).sum(1)[:, None]
+    side = np.where(r0[:, 0] > part(r0[:, 2]), 1.0, -1.0); lat = np.stack([side, 0 * side, np.full(n, -0.10)], 1); lt = unit(lat - u0 * (lat * u0).sum(1)[:, None]); g = unit(unit(g + 1e-6 * lt) * 0.5 + lt * 0.5); h = unit(g - u0 * (g * u0).sum(1)[:, None])
+    ang = np.arctan2(u0[:, 1], np.maximum(-h[:, 1], 1e-3)); ue = u0 * np.cos(ang)[:, None] + h * np.sin(ang)[:, None]; aa = np.abs(np.arctan2(ue[:, 0], ue[:, 2])); az0 = np.abs(np.arctan2(u0[:, 0], u0[:, 2])); aa = np.maximum(aa, az0); lim = np.radians(P["open"]); sq = np.clip((aa - lim * 0.55) / (np.pi - lim * 0.55), 0, 1) ** P["tuck_pow"]
+    ty = P["tuck_y"][::-1]; edge = lambda y: np.radians(np.interp(y, ty, P["tuck_deg"][::-1])); azy = lambda y: edge(y) + (np.pi - edge(y)) * sq[:, None]; press = np.exp(-sq / 0.10); cur = tk == 0
+    y3 = P["ear_y"] - P["behind"] * sm(0.0, 0.5, sq); a3 = azy(np.full((n, 1), P["ear_y"]))[:, 0]; dirv = lambda a, e: np.stack([side * np.sin(a) * np.cos(e), np.sin(e) + 0 * a, np.cos(a) * np.cos(e)], 1); e3 = np.arcsin((y3 - C[1]) / 0.105)
+    P3 = dirv(a3, e3); far3 = np.clip(np.linalg.norm(P3 - u0, axis=1) / 1.1, 0, 1); P1 = unit(u0 + h * (P["sweep"][0] * far3)[:, None]); P2 = dirv(a3 - np.radians(P["sweep"][1]) * np.exp(-sq / 0.45) * far3, e3 + np.radians(P["sweep"][2]) * far3)  # short ways get short handles, or they curl
+    t = np.linspace(0, 1, 40)[None, :, None]; bz = lambda a, b, c_, d: (1 - t) ** 3 * a[:, None] + 3 * (1 - t) ** 2 * t * b[:, None] + 3 * (1 - t) * t * t * c_[:, None] + t ** 3 * d[:, None]; dirs = unit(bz(u0, P1, P2, P3)); tt = t[..., 0]
+    inn = skull(dirs) + 0.0008; oute = np.maximum(env(dirs), inn + 0.002); f_ = (0.10 + 0.90 * depth)[:, None] * (1 - P["press"] * press[:, None] * sm(0.45, 0.95, tt)); rr = inn + (oute - inn) * f_ * sm(0, P["rise"], tt) * dl[:, None]; dome = C + dirs * rr[..., None]
+    end = P["end"] + P["layer"] * (1 - depth) * 0.3 + np.maximum(dend, -P["cut"]) + (P["end_front"] - P["end"]) * press; y3 = y3[:, None]; y = y3 + (end[:, None] - y3) * np.linspace(0, 1, 26)[None, 1:]; aY = azy(y) + np.maximum(da, -0.3 * sq)[:, None] * sm(y3, y3 - 0.05, y); sx = side[:, None]
+    hx = np.where(sx > 0, np.interp(y, HY, HX[1]), np.interp(y, HY, HX[-1])); hz = np.interp(y, HY, HZ); ro = (np.cos(aY) ** 2 / hz ** 2 + np.sin(aY) ** 2 / hx ** 2) ** -0.5; free = (0.62 + 0.38 * depth[:, None] ** 0.7); r3 = np.hypot(dome[:, -1, 0] - C[0], dome[:, -1, 2] - C[2])[:, None]
+    q = sm(y3, y3 - P["widen"], y); rf = r3 + (ro * free * dl[:, None] ** 0.3 - r3) * q - P["curl"] * sm(-0.085, -0.135, y); fall = np.stack([sx * np.sin(aY) * rf, y, C[2] + np.cos(aY) * rf], -1); path = np.concatenate([dome, fall], 1)
+    if cur.any():  # curtain: lifts off the forehead, lands on the temple, thin tips
+        k = np.where(cur)[0]; m = len(k); rx = np.abs(r0[k, 0] - part(r0[k, 2])); far = np.clip(0.5 + 0.42 * np.sin(rx * 260 + side[k] * 1.3) + 0.35 * np.sin(rx * 97 + 2.0 * side[k]), 0, 1); ct = P["curtain"]; at = np.radians(ct[0] + (ct[1] - ct[0]) * far + np.degrees(da[k]) * 0.6); yt = ct[2] + (ct[3] - ct[2]) * far + 0.4 * dend[k]; et = np.arcsin(np.clip((yt - C[1]) / 0.10, -0.9, 0.9)); D3 = np.stack([side[k] * np.sin(at) * np.cos(et), np.sin(et), np.cos(at) * np.cos(et)], 1)
+        U0 = u0[k]; fk = np.clip(np.linalg.norm(D3 - U0, axis=1) / 0.9, 0, 1); D1 = unit(U0 + (0.5 * fk)[:, None] * h[k]); e2 = et + 0.42 * fk; D2 = np.stack([side[k] * np.sin(at * 0.86) * np.cos(e2), np.sin(e2), np.cos(at * 0.86) * np.cos(e2)], 1); dv = unit((1 - t) ** 3 * U0[:, None] + 3 * (1 - t) ** 2 * t * D1[:, None] + 3 * (1 - t) * t * t * D2[:, None] + t ** 3 * D3[:, None]); lf = (0.35 + 0.65 * depth[k])[:, None] * ct[4] * 1e-3 * np.sin(np.pi * np.clip(tt, 0, 1) ** 0.75) ** 0.8 + 0.0015
+        c_ = C + dv * (skull(dv) + lf)[..., None]; keep = 1 - P["curtain_rag"] * np.random.default_rng(P["seed"] + 7).uniform(0, 1, m) ** 1.5; q_ = tt[0][None] * keep[:, None] * (tt.shape[1] - 1); i0 = np.minimum(q_.astype(int), tt.shape[1] - 2); w_ = (q_ - i0)[..., None]; ii = np.arange(m)[:, None]; path[k] = resample(c_[ii, i0] * (1 - w_) + c_[ii, i0 + 1] * w_, path.shape[1])  # uneven tips
+    lowr = (u0[:, 1] < 0.10) & (az0 > np.radians(100)) & ~cur
+    if lowr.any():  # nape: straight down inside the rest
+        r_ = r0[lowr]; al = np.arctan2(r_[:, 0], r_[:, 2] - C[2]); R0 = np.hypot(r_[:, 0], r_[:, 2] - C[2]); e = np.minimum(end[lowr] + 0.010, r_[:, 1] - 0.014); t1 = np.linspace(0, 1, path.shape[1])[None]; yy = r_[:, 1:2] + (e - r_[:, 1])[:, None] * t1; rad_ = R0[:, None] + (0.002 + 0.022 * depth[lowr])[:, None] * sm(0, 0.05, r_[:, 1:2] - yy); q = C + az(np.repeat(al[:, None], path.shape[1], 1)) * rad_[..., None]; q[..., 1] = yy; path[lowr] = q
+    path = resample(path, 64)
+    for _ in range(P["even"]): path[:, 1:-1] = 0.25 * path[:, :-2] + 0.5 * path[:, 1:-1] + 0.25 * path[:, 2:]
+    path = resample(path); path += (r0 - path[:, 0])[:, None] * (1 - sm(0, 0.12, U))[None, :, None]; return path
+
+
+if SH: comb = lambda r0, da, dend, dl, depth, tk=None: comb_shell(r0, da, dend, dl, depth, np.ones(len(r0)) if tk is None else tk)
+
+
 def spread(p, n):
     """n points of p, far from each other."""
     p = p[: 12 * n]; pick = [0]; d = np.full(len(p), 9.0)
@@ -116,7 +163,7 @@ if P["tuck"]: tB = (rng.uniform(size=nb) > np.where(big[:, 0] > part(big[:, 2]),
 bE, mE = bE * P["rag"], mE * P["rag"]
 fm = np.zeros(nm)
 if max(P["frame"]):
-    r2 = np.random.default_rng(P["seed"] + 1); edge_d = mid[:, 1] - hairline(mid); q = (edge_d < 0.016) & (np.abs(mid[:, 0]) > 0.016) & (mid[:, 2] > -0.055) & (r2.uniform(size=nm) < np.where(mid[:, 0] > part(mid[:, 2]), *P["frame"]))
+    r2 = np.random.default_rng(P["seed"] + 1); edge_d = mid[:, 1] - hairline(mid); q = (edge_d < P.get("frame_deep", 0.012)) & (mid[:, 1] > 0.048) & (r2.uniform(size=nm) < np.where(mid[:, 0] > part(mid[:, 2]), *P["frame"])) if SH else (edge_d < 0.016) & (np.abs(mid[:, 0]) > 0.016) & (mid[:, 2] > -0.055) & (r2.uniform(size=nm) < np.where(mid[:, 0] > part(mid[:, 2]), *P["frame"]))
     fm = q * 1.0; mA = np.where(q, 0.35 * mA - P["frame_fwd"] * r2.uniform(0.3, 1.0, nm), mA); mE = np.where(q, mE * 0.5 + P["frame_up"] * r2.uniform(0, 1, nm) ** 1.5, mE); mD = np.where(q, 0.35 * mD, mD)
     if tM is not None: tM = np.where(q, 0.0, tM); tS = np.where(q[im], 0.0, tS)
     print("framing locks", int(q.sum()))
@@ -168,7 +215,7 @@ for _ in range(2):
     d, i = T.query(g.reshape(-1, 3), workers=-1); q = g.reshape(-1, 3); dp = ((q - vo[i]) * no[i]).sum(1); m = np.where((d < 0.02) & (dp < 0.0006), 0.0006 - dp, 0).reshape(g.shape[:2]); m[:, 0] = 0; m = gaussian_filter(m, (0, 2.0)) * 1.3 if P["tuck"] else m; m = m * sm(0, 0.10, U)[None]; g = g + (m[..., None] * no[i].reshape(g.shape))
 ph = np.degrees(np.arctan2(np.abs(g[..., 0]), g[..., 2] - C[2])); bad = (g[..., 1] < P["clear_y"]) & (ph < P["clear_deg"]) & (g[..., 1] > -0.045); n0 = len(g); keep = ~bad.any(1); g, r = g[keep], r[keep]
 eye = z["eye"]; hidden = ((np.abs(g[..., 1] - eye[0][1]) < 0.012) & (g[..., 2] > eye[0][2])).any(1)
-near = np.abs(g[:, 0, 0] - part(g[:, 0, 2])) / (P["dull_mm"] * 1e-3); dull = np.clip(1 - near, 0, 1)[:, None] * sm(0.75, 0.10, U)[None]; dull = np.maximum(dull, 0.8 * sm(0.10, 0.0, U)[None])
+near = np.abs(g[:, 0, 0] - part(g[:, 0, 2])) / (P["dull_mm"] * 1e-3); dull = np.clip(1 - near, 0, 1)[:, None] * sm(0.75, 0.10, U)[None]; dull = np.maximum(dull, 0.8 * sm(0.10, 0.0, U)[None]); dull = np.clip(dull * P.get("dull", 1.0), 0, 1)
 so = v[:, 1] - hairline(v); z["a_scalp"] = (sm(-0.002, 0.010, so) * (1 - P["part_light"] * np.exp(-((v[:, 0] - part(v[:, 2])) / 0.0016) ** 2) * (v[:, 1] > 0.05)) * ~ear * (v[:, 1] > -0.075)).astype("f4")  # shade between the roots, the parting line itself stays lighter
 q = z["fuzz"][:, 0]; k = (q[:, 1] < hairline(q) - 0.002) & ((np.degrees(np.arctan2(np.abs(q[:, 0]), q[:, 2] - C[2])) < P["open"] + 8) | (q[:, 1] < -0.03)); z["fuzz"], z["fuzz_r"] = z["fuzz"][k], z["fuzz_r"][k]  # no peach fuzz under the hair, it glitters there
 if P["tuck"]: nn = cKDTree(g[:, 2::3].reshape(-1, 3)).query(v, k=60, distance_upper_bound=0.012, workers=-1)[0]; z["a_cover"] = np.isfinite(nn).mean(1).astype("f4")  # skin with hair right above it: no gloss there

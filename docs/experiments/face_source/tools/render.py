@@ -94,6 +94,15 @@ def match(c):
     cam.shift_x, cam.shift_y = 0.5 - c["cx"] / c["w"], (c["cy"] - c["h"] / 2) / c["w"]; co.matrix_world = Matrix(W.tolist())
 
 
+def rig(r):
+    """Measuring light of a matched camera: grey world plus neutral area lights [azimuth, elevation, distance, size, watts], plain sRGB, transparent background. Fitted once, then the same for every head."""
+    for o in [o for o in S.objects if o.type == "LIGHT" and not o.name.startswith("catch")]: bpy.data.objects.remove(o, do_unlink=True)
+    w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes["Background"].inputs[1].default_value = r["world"]
+    for i, (az, el, d, size, watts) in enumerate(r["lights"]): az, el = math.radians(az), math.radians(el); area("rig%d" % i, (C[0] - math.sin(az) * math.cos(el) * d, C[1] - math.cos(az) * math.cos(el) * d, C[2] + math.sin(el) * d), C, size, watts)
+    S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"; S.view_settings.exposure = 0; S.render.film_transparent = True; S.render.image_settings.color_mode = "RGBA"
+    if O.get("exr"): S.render.image_settings.file_format = "OPEN_EXR"; S.render.image_settings.color_depth = "16"
+
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shading, shading2, shading3  # noqa: E402  (same folder)
 
@@ -112,8 +121,8 @@ for name in NAMES:
         for o in objs:
             if o.name.startswith("cornea"): only.objects.link(o)
     for view in O["views"]:
-        if view.startswith("cam:"): mc = json.load(open(view[4:])); match(mc); view = os.path.basename(view[4:]).split(".")[0]
+        if view.startswith("cam:"): mc = json.load(open(view[4:])); match(mc); "rig" in mc and rig(mc["rig"]); view = os.path.basename(view[4:]).split(".")[0]
         else: aim(view)
-        S.render.filepath = os.path.join(OUT, "%s_%s%s.png" % (name, view, O["tag"]))
+        S.render.filepath = os.path.join(OUT, "%s_%s%s.%s" % (name, view, O["tag"], "exr" if O.get("exr") else "png"))
         bpy.ops.render.render(write_still=True)
     for o in objs + [o for o in S.objects if o.name.startswith("catch")]: bpy.data.objects.remove(o, do_unlink=True)
