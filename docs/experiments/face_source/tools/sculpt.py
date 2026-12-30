@@ -154,6 +154,18 @@ def off_ball(v, e, lo, hi, deep):
     d = v - e[:3]; r = np.linalg.norm(d, axis=1); x = (r - e[3]) * 1e3; q = lambda x, lo, hi: np.where(x < hi, lo + (hi - lo) * np.exp(np.minimum(x - hi, 0) / (hi - lo)), x); g = q(x, lo, hi); g = g + deep * sm(9, 4, x) * (np.where(x > -4, -1.2 - 2.8 * np.exp(-(x + 4) / 2.8), x) - g); w = sm(-0.1, 0.25, d[:, 2] / np.maximum(r, 1e-6)); return e[:3] + d * (1 + w * (g - x) * 1e-3 / np.maximum(r, 1e-6))[:, None]
 
 
+def features(v, L, eyes, n, inner, F, signed, spline):
+    """Small volumes on the finished shape, all in mm: sides of the bridge go back in depth only (front and side outline stay), roll and furrow under the eye, fuller lips, recessed inner corners."""
+    v = v.copy(); mm = 1e-3; ax, y = np.abs(v[:, 0]), v[:, 1]; out = (inner < 0.02) * (v[:, 2] > -0.02); mid = np.interp(-y, -L[27:31, 1], L[27:31, 0]); a = np.abs(v[:, 0] - mid) / mm; Y = y / mm; dz = np.zeros(len(v)); dn = np.zeros(len(v))
+    for x0, sx, y0, y1, fade, amt in F.get("bridge", []): dz -= amt * G(a - x0, sx) * sm(y1 - fade, y1 + fade, Y) * sm(y0 + fade, y0 - fade, Y)  # from, to (downwards)
+    for e, ids in zip(eyes, ([42, 43, 44, 45, 46, 47], [39, 38, 37, 36, 41, 40])):
+        c = spline(L[ids][:, :2]); s = np.sign(e[0]); near = (v[:, 0] * s > 0.008) & (np.linalg.norm(v - e[:3], axis=1) < 0.034); u = (v[:, 0] * s - abs(L[ids[0], 0])) / (abs(L[ids[3], 0]) - abs(L[ids[0], 0])); low = np.interp(u, [0, 0.33, 0.74, 1], [L[ids[k], 1] for k in (0, 5, 4, 3)]); h = (low - y) / mm
+        if F.get("roll"): r = F["roll"]; al = sm(-0.02, 0.30, u) * sm(1.08, 0.78, u); w = near * (h > 0); dn += w * al * (r["mm"] * G(h - r["at"] + 1.2 * (2 * u - 1) ** 2, r["s"]) - r["furrow"] * G(h - r["furrow_at"] + 1.6 * (2 * u - 1) ** 2, r["furrow_s"]))
+        if F.get("corner"): q = F["corner"]; dz -= near * (v[:, 2] > e[2]) * q["mm"] * sm(0.0, q["soft"], signed(v[:, :2], c) / mm) * sm(q["to"], q["to"] - 0.10, u)  # the tissue in the inner corner lies behind the lids, the white reaches further in
+    for x0, y0, sx, sy, amt in F.get("puff", []): dn += amt * sum(G(v[:, 0] / mm - s * x0, sx) for s in ((1, -1) if x0 else (1,))) * G(Y - y0, sy)
+    d = np.where(out > 0, 1.0, np.exp(-inner * 3) * (v[:, 2] > -0.02)); v += n * (dn * d * mm)[:, None]; v[:, 2] += dz * d * mm; return v
+
+
 def clear(d, r, ball, gap_mm):
     """Distance the lid keeps from the ball centre: over the cornea bulge (same profile as shading.uv_ball) plus a gap."""
     a = np.arccos(np.clip(d[:, 2] / np.maximum(r, 1e-9), -1, 1)); return ball * (1 + 0.03 * np.exp(-(a / 0.38) ** 4)) + gap_mm * 1e-3
@@ -255,6 +267,7 @@ def main():
             v += n * (dv * front * 1e-3)[:, None]
             if P.get("lining"): v = off_ball(v, e, 0.14, 0.42, deep); continue
             d = v - e[:3]; r = np.linalg.norm(d, axis=1); need = clear(d, r, e[3], 0.28); m = (r < need) & (d[:, 2] > 0.15 * r) & ~hole; v[m] = e[:3] + d[m] / r[m, None] * need[m, None]
+    if P.get("feat"): v = features(v, L, eyes, normals(v, f)[0], attrs["inner"], P["feat"], signed, spline)
     n, tris = normals(v, f)
     margin, liner, cuts = [], [], []
     for e in eyes:
@@ -269,8 +282,10 @@ def main():
         cuts.append((e, xs, up, dn, zat)); margin.append(np.c_[xs, dn, zat(xs, dn)]); liner.append(np.c_[xs, up, zat(xs, up) + 0.0004])
     # masks
     xy = v[:, :2]; front = sm(0.0, 0.35, n[:, 2]) * (v[:, 2] > -0.02)
-    lip = signed(xy, spline(L[48:60, :2])) + 0.0004; near = (np.abs(v[:, 0]) < 0.03) & (v[:, 1] < -0.045) & (v[:, 1] > -0.09) & (v[:, 2] > -0.03)
-    A = {"lip": sm(-0.0014, 0.0016, lip) * near}
+    lo_ = L[48:60, :2].copy()
+    for i, d in P.get("lip_line", {}).items(): lo_[int(i) - 48] += np.array(d) * 1e-3  # painted outline only, mm
+    lip = signed(xy, spline(lo_)) + 0.0004; near = (np.abs(v[:, 0]) < 0.03) & (v[:, 1] < -0.045) & (v[:, 1] > -0.09) & (v[:, 2] > -0.03)
+    A = {"lip": sm(*[q * 1e-3 for q in P.get("lip_soft", [-1.4, 1.6])], lip) * near}
     ch = lambda cx, cy, sx, sy: sum(G(v[:, 0] - s * cx, sx) * G(v[:, 1] - cy, sy) for s in (1, -1)) * front
     nose, chin = L[30], L[8]
     A["flush"] = np.clip(0.9 * ch(0.036, -0.030, 0.014, 0.011) + 0.55 * G(v[:, 0], 0.011) * G(v[:, 1] - nose[1], 0.009) * front + 0.3 * G(v[:, 0], 0.014) * G(v[:, 1] - chin[1] - 0.008, 0.01) * front

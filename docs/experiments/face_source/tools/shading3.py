@@ -19,7 +19,7 @@ def skin(O):
     if O.get("ear_ao"): ao = g.n("ShaderNodeAmbientOcclusion", {"samples": 8}, Distance=0.014).outputs["AO"]; g.set(b.inputs["Base Color"], g.mix(m("MULTIPLY", m("MULTIPLY", g.rng(ao, 0.80, 0.25), g.attr("earin")), O["ear_ao"]), src("Base Color"), (0.30, 0.105, 0.070)))  # deep parts of the ear, warmer and darker
     mk = O.get("makeup"); amt = lambda k: O.get("mk", 1.0) * mk.get(k, 0.0)
     if mk:  # layers from makeup.py: even base first, then colour, lines last
-        for k, at, col in (("base", "base", (0.80, 0.535, 0.42)), ("blush", "blush", (0.80, 0.33, 0.25)), ("roll", "roll", (0.86, 0.60, 0.49)), ("groove", "groove", (0.50, 0.24, 0.17)), ("shadow", "shadow", (0.42, 0.20, 0.14)), ("lip", "lip", (0.62, 0.215, 0.185)), ("lip_edge", "lipedge", (0.76, 0.42, 0.34)), ("lip_in", "lipin", (0.42, 0.045, 0.05)), ("under", "under", (0.20, 0.085, 0.06)), ("liner", "liner", (0.010, 0.006, 0.005)), *([("brow", "brow", (0.30, 0.175, 0.115))] if mk.get("brow") else [])):
+        for k, at, col in (("base", "base", (0.80, 0.535, 0.42)), ("blush", "blush", (0.80, 0.33, 0.25)), ("roll", "roll", (0.86, 0.60, 0.49)), ("groove", "groove", (0.50, 0.24, 0.17)), ("shadow", "shadow", (0.42, 0.20, 0.14)), ("lip", "lip", (0.62, 0.215, 0.185)), ("lip_edge", "lipedge", (0.76, 0.42, 0.34)), ("lip_in", "lipin", (0.42, 0.045, 0.05)), ("under", "under", (0.20, 0.085, 0.06)), ("liner", "liner", (0.010, 0.006, 0.005)), *([("brow", "brow", (0.30, 0.175, 0.115))] if mk.get("brow") else []), *[(k, k, c) for k, c in (("contour", (0.47, 0.265, 0.185)), ("ridge", (0.95, 0.70, 0.575)), ("tri", (0.50, 0.215, 0.155)), ("lipcorner", (0.27, 0.11, 0.085))) if mk.get(k)]):
             f = m("MULTIPLY", g.attr("mk_" + at), amt(k)); f = m("MULTIPLY", f, lipm) if k == "lip_in" else f; g.set(b.inputs["Base Color"], g.mix(f, src("Base Color"), tuple(mk.get(k + "_col", col))))
     if O.get("tone_var"):  # faint colour changes at two scales, warmer and paler by turns; too weak to read as patches
         co = g.n("ShaderNodeTexCoord").outputs["Object"]; sk = m("MULTIPLY", O["tone_var"], m("SUBTRACT", 1.0, lipm))
@@ -27,13 +27,14 @@ def skin(O):
     # zones: oily middle, matte cheeks, moist lids and lips
     ro = m("ADD", src("Roughness"), m("MULTIPLY", cheek, O.get("z_cheek", 0.10))); ro = m("MULTIPLY_ADD", shine, -O.get("z_oil", 0.09), ro); ro = m("MULTIPLY_ADD", g.rng(lid, 0.3, 1.0), -O.get("z_lid", 0.07), ro); ro = m("MULTIPLY_ADD", lipm, -O.get("z_lip", 0.05), ro)
     if O.get("rough_var"): co = g.n("ShaderNodeTexCoord").outputs["Object"]; ro = m("ADD", ro, m("MULTIPLY", O["rough_var"], m("SUBTRACT", m("ADD", g.noise(co, 170, 3, 0.6), g.noise(co, 640, 2, 0.6)), 1.0)))  # skin oil lies unevenly: the glow breaks up instead of a plastic sheet
+    if O.get("lip_matte"): ro = m("MAXIMUM", ro, m("MULTIPLY", lipm, O["lip_matte"]))  # velvet lips: a floor under the roughness
     # thickness: light travels further where little tissue is in the way
     sc = m("MULTIPLY", src("Subsurface Scale"), m("MULTIPLY_ADD", thin, O.get("thin_gain", 1.6), 1.0)); g.set(b.inputs["Subsurface Scale"], sc)
     rad = g.n("ShaderNodeMix", {"data_type": "VECTOR"}); g.set(rad.inputs[0], thin); rad.inputs[4].default_value = b.inputs["Subsurface Radius"].default_value[:]; rad.inputs[5].default_value = O.get("thin_radius", (1.25, 0.36, 0.18)); g.set(b.inputs["Subsurface Radius"], rad.outputs[1])
     # velvet: the finest down that is not modelled as strands
     g.set(b.inputs["Sheen Weight"], m("MULTIPLY", O.get("sheen", 0.10), m("MULTIPLY", m("SUBTRACT", 1.0, lipm), m("SUBTRACT", 1.0, m("MAXIMUM", inner, hid))))); b.inputs["Sheen Roughness"].default_value = 0.42; b.inputs["Sheen Tint"].default_value = (1.0, 0.86, 0.76, 1)
     # clear coat: thin and wet over the lips, the older weak one elsewhere
-    slit = g.attr("slit"); g.set(b.inputs["Coat Weight"], m("MAXIMUM", src("Coat Weight"), m("MULTIPLY", m("MULTIPLY", lipm, m("SUBTRACT", 1.0, slit)), O.get("lip_coat", 0.45) + (amt("gloss") if mk else 0.0)))); g.set(b.inputs["Coat Roughness"], m("MULTIPLY_ADD", lipm, O.get("lip_coat_rough", 0.20) - 0.27 - (0.35 * amt("gloss") if mk else 0.0), O.get("coat_rough", 0.27)))
+    slit = g.attr("slit"); g.set(b.inputs["Coat Weight"], m("MAXIMUM", m("MULTIPLY", src("Coat Weight"), m("MULTIPLY_ADD", lipm, -1.0, 1.0)) if O.get("lip_matte") else src("Coat Weight"), m("MULTIPLY", m("MULTIPLY", lipm, m("SUBTRACT", 1.0, slit)), O.get("lip_coat", 0.45) + (amt("gloss") if mk else 0.0)))); g.set(b.inputs["Coat Roughness"], m("MULTIPLY_ADD", lipm, O.get("lip_coat_rough", 0.20) - 0.27 - (0.35 * amt("gloss") if mk else 0.0), O.get("coat_rough", 0.27)))
     if O.get("hid_matte"): g.set(b.inputs["Coat Weight"], m("MULTIPLY", src("Coat Weight"), m("SUBTRACT", 1.0, hid))); g.set(b.inputs["Specular IOR Level"], m("MULTIPLY", src("Specular IOR Level"), m("MULTIPLY_ADD", hid, -O["hid_matte"], 1.0)))  # a light from behind sparkles on skin under hair
     # two lobes: 85 % wide, 15 % tight
     c = t.nodes.new("ShaderNodeBsdfPrincipled"); c.subsurface_method = b.subsurface_method
@@ -90,6 +91,21 @@ def turn(v, c, d):
     d = d / np.linalg.norm(d); x = np.cross([0, 1.0, 0], d); x /= np.linalg.norm(x); return (v - c) @ np.stack([x, np.cross(d, x), d]) + c
 
 
+def corner_patch(z, i, c, r, s, k0, mm, O, mesh):
+    """Inner corner: the visible white ends millimetres before the corner of the lids, a smooth sheet carries it on to the tip and turns pink there. conj = reach over the ball from the end of the opening, sag of the lower edge, white end, pink end (mm from the tip)."""
+    q = O["conj"]; up = z["upper%d" % i].astype("f8"); up = up[np.argsort(np.abs(up[:, 0]))]; x0 = abs(k0[0]); x1 = np.abs(mm[:, 0]).min() + q[0] * 1e-3; lo = mm[mm[:, 1] < c[1]]; lo = lo[np.argsort(np.abs(lo[:, 0]))]; e = np.array([np.interp(x1, np.abs(lo[:, 0]), lo[:, j]) for j in range(3)])
+    n, m = 60, 28; t = np.linspace(0, 1, n); x = x0 + (x1 - x0) * t; yu = np.interp(x, np.abs(up[:, 0]), up[:, 1]); yl = k0[1] + (e[1] - k0[1]) * t - q[1] * 1e-3 * np.sin(np.pi * t); yu = np.maximum(yu, yl + 5e-5); w = np.linspace(0, 1, m); X = np.repeat(x[:, None], m, 1); Y = yl[:, None] * (1 - w) + yu[:, None] * w
+    sk = z["v"].astype("f8"); sk = np.r_[sk[(np.abs(sk[:, 0] * s - x0 - 0.004) < 0.008) & (np.abs(sk[:, 1] - k0[1]) < 0.009) & (sk[:, 2] > k0[2] - 0.006)], mm + [0, 0, 0.0004]]; d2 = (X.reshape(-1, 1) * s - sk[None, :, 0]) ** 2 + (Y.reshape(-1, 1) - sk[None, :, 1]) ** 2
+    lid = np.where(d2 < 0.00045 ** 2, sk[None, :, 2], -1).max(1).reshape(n, m); ball = c[2] + np.sqrt(np.maximum(r * r - (X * s - c[0]) ** 2 - (Y - c[1]) ** 2, 0)); base = np.maximum(lid, ball) + 0.00012; Z = base.copy()
+    for _ in range(1500): p = np.pad(Z, 1, "edge"); Z = np.maximum(base, 0.25 * (p[2:, 1:-1] + p[:-2, 1:-1] + p[1:-1, 2:] + p[1:-1, :-2]))  # smooth hull over the tissue behind it
+    for _ in range(20): p = np.pad(Z, 1, "edge"); Z = 0.25 * (p[2:, 1:-1] + p[:-2, 1:-1] + p[1:-1, 2:] + p[1:-1, :-2])
+    v = np.stack([X * s, Y, Z], -1).reshape(-1, 3); a = np.arange(n * m).reshape(n, m); f = np.stack([a[:-1, :-1], a[1:, :-1], a[1:, 1:], a[:-1, 1:]], -1).reshape(-1, 4); f = f[:, ::-1] if s < 0 else f
+    g = G("conj"); b = g.b; tip = g.attr("tip"); g.set(b.inputs["Base Color"], g.mix(g.rng(tip, q[2], q[3]), O.get("conj_white", (0.40, 0.325, 0.30)), O.get("conj_pink", (0.36, 0.13, 0.105)))); b.inputs["Roughness"].default_value = 0.45; tr = g.n("ShaderNodeBsdfTransparent"); mx = g.n("ShaderNodeMixShader"); g.set(mx.inputs[0], g.rng(g.attr("ends"), 0.0, 1.0)); g.set(mx.inputs[1], tr.outputs[0]); g.set(mx.inputs[2], b.outputs[0]); g.t.links.new(mx.outputs[0], g.out.inputs[0])
+    o = [mesh("conj", v, f, g.m, attrs={"tip": ((X - x0) * 1e3).ravel(), "ends": np.clip((x1 - X) / 0.0022, 0, 1).ravel()})]; p = np.stack([x * s, yl, Z[:, 0]], 1)[::3]; v, f = tube(p, 0.00026 * np.interp(np.linspace(0, 1, len(p)), [0, 0.2, 0.7, 1], [0.3, 1, 1, 0.3])); o.append(mesh("conj_rim", v, f, flesh()))
+    for x in o: x.visible_shadow = False  # it floats a little over the tissue: no outline of its own on the skin
+    return o
+
+
 def eyes(z, O, mesh, S):
     objs = []; L = z["lm"]; ir0 = O.get("iris_deg", 24.8)
     for i, e in enumerate(z["eye"]):
@@ -103,7 +119,8 @@ def eyes(z, O, mesh, S):
         # tear line: a thin wet bead where the lower lid meets the ball
         m = low[::3]; w = m - c; m = c + w / np.linalg.norm(w, axis=1)[:, None] * (r + 0.00012) + [0, 0.00015, 0]; t = np.linspace(0, 1, len(m)); v, f = tube(m, O.get("tear_mm", 0.26) * 1e-3 * np.sin(np.pi * np.clip(t, 0.05, 0.95)) ** 0.5, 10); objs.append(mesh("tear", v, f, clear("tear", 1.337, 0.03)))
         mm = z["margin%d" % i]; ci = mm[np.argmin(np.abs(mm[:, 0]))]; k0 = L[42 if s > 0 else 39]; v, f, _, _ = uv_ball((0, 0, 0), 1.0, 32, 18)
-        objs.append(mesh("caruncle", v * [0.0024, 0.0016, 0.0022] + [0.5 * (ci[0] + k0[0]) + s * 0.0003, 0.5 * (ci[1] + k0[1]) + 0.0002, k0[2] - 0.0036], f, flesh()))
+        if O.get("conj"): objs += corner_patch(z, i, c, r, s, k0, mm, O, mesh)
+        else: objs.append(mesh("caruncle", v * [0.0024, 0.0016, 0.0022] + [0.5 * (ci[0] + k0[0]) + s * 0.0003, 0.5 * (ci[1] + k0[1]) + 0.0002, k0[2] - 0.0036] , f, flesh()))
         p = mm[::4]; t = np.linspace(0, 1, len(p)); v, f = tube(p + [0, -0.00012, 0.0], 0.00036 * np.sin(np.pi * np.clip(t, 0.05, 0.95)) ** 0.4); objs.append(mesh("waterline", v, f, flesh()))
         if O.get("lash_line_mm") and "upper%d" % i in z.files:  # the dense roots of the upper lashes read as one dark line, a little longer than the lid at the outer corner
             u = z["upper%d" % i]; u = u[np.argsort(np.abs(u[:, 0]))][::4]; e = u[-1] - u[-4]; u = np.r_[u, u[-1] + e / np.linalg.norm(e) * np.array([[0.0007], [0.0015]]) + [[0, 0.0002, -0.0003], [0, 0.0005, -0.0008]]]
