@@ -2,7 +2,9 @@ The shaders in shaders/third_party/nobody and the data in assets/third_party/nob
 by Ediz Ege Mercan, https://github.com/EddizEge/nobody, commit 285b40c7970913da2d9d978711de83ea645ffe45.
 Changed for YunReal: WGSL translated to Slang, public names in English, clothing, mouth interior and water
 left out; tables, control mesh and generated fields repacked into adam58.yrnb, the hair strands and the fuzz
-table the original grows at start-up (src/kil) into adam58_hair.yrnb.
+table the original grows at start-up (src/kil) into adam58_hair.yrnb. virtual29.yrnb and virtual29_hair.yrnb come
+from the same generators after tools/portrait_extract replaced their number tables with those of another, made-up
+person; docs/experiments/nobody_e3/LOG.md lists which parts are still the original's.
 The C++ in engine/render/portrait/src follows the same source.
 
 ================================ LICENSE of Nobody ================================

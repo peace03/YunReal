@@ -102,9 +102,9 @@ std::array<AreaLight, 3> studio_lights(const PortraitView& view) {
     const D3 back = -glm::normalize(D3(view.forward));
     const f64 yaw = std::atan2(back.x, back.z) * 180.0 / kPi;
     const f64 pitch = std::atan2(back.y, std::hypot(back.x, back.z)) * 180.0 / kPi;
-    std::array<AreaLight, 3> lights{soft_box(1.25, 2.1, 1.3, -44.0, 43.0, kPi, 5600.0, 4, 4),
-                                    soft_box(3.6, 2.4, 1.7, 87.0, 15.0, kPi * 0.13, 5600.0, 4, 2),
-                                    soft_box(0.3, 1.4, 1.4, 129.0, 27.0, kPi * 0.14, 5450.0, 2, 4)};
+    std::array<AreaLight, 3> lights{soft_box(1.25, 2.1, 1.3, view.key_yaw, view.key_pitch, kPi * view.key_level, 5600.0, 4, 4),
+                                    soft_box(3.6, 2.4, 1.7, 87.0, 15.0, kPi * 0.13 * view.fill_level, 5600.0, 4, 2),
+                                    soft_box(0.3, 1.4, 1.4, 129.0, 27.0, kPi * 0.14 * view.rim_level, 5450.0, 2, 4)};
     orbit(lights[0], 0.8 * yaw, 0.2 * pitch);
     orbit(lights[1], 0.85 * yaw, 0.5 * pitch);
     orbit(lights[2], yaw > 0.0 ? yaw - 20.0 * std::min(1.0, yaw / 30.0) : 0.825 * yaw + 0.35 * std::min(0.0, yaw + 60.0), pitch);

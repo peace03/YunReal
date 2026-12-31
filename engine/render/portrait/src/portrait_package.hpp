@@ -3,6 +3,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <string>
@@ -50,5 +51,21 @@ private:
     usize blob_start_ = 0;
     std::vector<PackageEntry> entries_;
 };
+
+/// Numbers of the skin map generator that belong to one person (optional entry "person_settings", 56 words).
+/// The defaults are the original's 58-year-old, whose package has no such entry.
+struct PersonSettings {
+    u32 seed = 1654333087u;
+    std::array<u32, 3> unused{};
+    std::array<f32, 8> shape{1.4f, 1.1f, 1.939394f, 1.0f, 0.03348f, 0.135125f, 0.6f, 0.45f};
+    std::array<f32, 8> strength{0.06f, 0.02f, 3.0f, 0.8f, 0.1f, 0.7f, 0.65f, 0.6f};
+    f32 portrait_marks = 1.0f; ///< temple ridge, forehead sheen, lines beside eye and ear: placed after his portraits
+    f32 jaw_fold = 0.8f;       ///< same, relief of the fold over the jaw
+    f32 ear_glow = 1.0f;       ///< light that comes through the ears
+    f32 shirt = 0.0f;          ///< 1 = black shirt below `neckline`
+    std::array<f32, 32> neckline{}; ///< height v of its edge over 32 steps of u in the texture square
+};
+static_assert(sizeof(PersonSettings) == 224);
+[[nodiscard]] Result<PersonSettings> read_person_settings(const PortraitPackage& package);
 
 } // namespace yr::render::portrait

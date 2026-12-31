@@ -93,6 +93,19 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
         INFO("temple " << bald << " -> " << covered);
         CHECK(covered < bald - 6.0);
         CHECK(std::abs(redness(*a, 4, 4, 40, 40) - redness(*c, 4, 4, 40, 40)) < 0.5);
+
+        // Experiment E3: another person in the same renderer, with a black shirt instead of bare shoulders.
+        auto other = render::PortraitRenderer::create(dev, {.package = YR_REPO_ROOT "/assets/third_party/nobody/virtual29.yrnb",
+                                                            .shader_dir = YR_REPO_ROOT "/shaders/third_party/nobody",
+                                                            .hair_package = YR_REPO_ROOT "/assets/third_party/nobody/virtual29_hair.yrnb",
+                                                            .width = kWidth, .height = kHeight});
+        if (!other) FAIL(describe(other.error()));
+        const auto d = render_frames(dev, **other, 12);
+        REQUIRE(d.has_value());
+        CHECK(redness(*d, 138, 80, 148, 90) > 20.0);
+        usize changed = 0;
+        for (usize i = 0; i < d->size(); ++i) changed += std::abs(i32{(*c)[i]} - i32{(*d)[i]}) > 24;
+        CHECK(changed > d->size() / 20);
     }
     dev.wait_idle();
     const auto after = dev.resource_stats();

@@ -11,28 +11,28 @@ namespace {
 using rhi::BlendEquation;
 using rhi::Format;
 
-constexpr u32 kSeed = 1654333087u;
 constexpr f32 kTexelMm = 0.1953125f; // 400 mm / 2048
 
 /// Uniform `u` of cell_generator.slang.
 struct CellConstants {
     u32 size = kSkinMapSize;
     f32 cell_mm = kTexelMm;
-    u32 seed = kSeed;
+    u32 seed = 0;
     u32 unused = 0;
     u32 phase_x = 0, phase_y = 0, attempt = 0, order = 0;
 };
-/// Uniform `u` of map_generator.slang; the numbers are the original's settings for age 58.
+/// Uniform `u` of map_generator.slang.
 struct MapConstants {
     u32 size = kSkinMapSize;
     f32 cell_mm = kTexelMm;
-    u32 seed = kSeed;
+    u32 seed = 0;
     u32 tiles = 64;
-    std::array<f32, 8> shape{1.4f, 1.1f, 1.939394f, 1.0f, 0.03348f, 0.135125f, 0.6f, 0.45f};
+    std::array<f32, 8> shape{};
     std::array<f32, 4> window{}; ///< crease quarter: origin (mm), mm per texel; moment pass: layer rectangle
-    std::array<f32, 8> strength{0.06f, 0.02f, 3.0f, 0.8f, 0.1f, 0.7f, 0.65f, 0.6f};
+    std::array<f32, 8> strength{};
+    std::array<f32, 4> person{}; ///< depth of the fold over the jaw
 };
-static_assert(sizeof(MapConstants) == 96);
+static_assert(sizeof(MapConstants) == 112);
 
 struct Target {
     rhi::TextureHandle texture;
@@ -58,6 +58,8 @@ public:
     SkinBaker(PortraitGpu& gpu, const PortraitPackage& package) : gpu_(gpu), package_(package) {}
 
     SkinMaps bake() {
+        if (auto p = read_person_settings(package_)) person_ = *p;
+        else gpu_.fail(p.error());
         create();
         cells();
         creases();
@@ -111,6 +113,10 @@ private:
         const auto b = gpu_.uniform("bake_constants", value);
         scratch_buffers_.push_back(b);
         return b;
+    }
+    rhi::BufferHandle map_constants(const std::array<f32, 4>& window = {}) {
+        return constants(MapConstants{.seed = person_.seed, .shape = person_.shape, .window = window, .strength = person_.strength,
+                                      .person = {person_.jaw_fold, 0.0f, 0.0f, 0.0f}});
     }
     Target height(u32 layer, u32 mip = 0) const { return {maps_.height, Format::R16_FLOAT, mip, layer}; }
     Target colour(u32 layer, u32 mip = 0) const { return {maps_.colour, Format::RGBA8_UNORM, mip, layer}; }
@@ -175,7 +181,7 @@ private:
         const auto grid = scratch_buffer("follicle_grid", 4'194'304);
         for (const auto& [name, r] : std::initializer_list<std::pair<const char*, Resource>>{
                  {"linear_sampler", linear}, {"node_table", maps_.nodes}, {"cell_records", maps_.cells}, {"follicle_grid", grid},
-                 {"height_layers", maps_.height}, {"height_layer4", {maps_.height, 0, 4}}, {"u", constants(MapConstants{})}}) {
+                 {"height_layers", maps_.height}, {"height_layer4", {maps_.height, 0, 4}}, {"u", map_constants()}}) {
             gpu_.table[name] = r;
         }
     }
@@ -188,13 +194,13 @@ private:
             std::vector<rhi::BufferHandle> uniforms;
             for (u32 f = 0; f < 16; ++f) {
                 const u32 s = (f * 5 + attempt * 3) % 16;
-                uniforms.push_back(constants(CellConstants{.phase_x = s % 4, .phase_y = s / 4, .attempt = attempt}));
+                uniforms.push_back(constants(CellConstants{.seed = person_.seed, .phase_x = s % 4, .phase_y = s / 4, .attempt = attempt}));
             }
             gpu_.run([&](rhi::IRhiCommandList& cmd) {
                 for (const auto u : uniforms) gpu_.dispatch(cmd, {"cell_generator", "node_scatter"}, {{"u", u}}, 64, 64);
             });
         }
-        const ResourceTable resources{{"u", constants(CellConstants{})}, {"K", neighbours}, {"S", counters}};
+        const ResourceTable resources{{"u", constants(CellConstants{.seed = person_.seed})}, {"K", neighbours}, {"S", counters}};
         for (const char* entry : {"node_select", "pore_list", "cell_neighbours", "cell_build"}) {
             gpu_.run([&](rhi::IRhiCommandList& cmd) { gpu_.dispatch(cmd, {"cell_generator", entry}, resources, kSkinMapSize / 8, kSkinMapSize / 8); });
         }
@@ -214,7 +220,7 @@ private:
     void creases() {
         for (u32 layer = 0; layer < 4; ++layer) {
             const f32 margin = -3.125f;
-            const auto u = constants(MapConstants{.window = {margin + (layer % 2 ? 200.0f : 0.0f), margin + (layer / 2 ? 200.0f : 0.0f), 206.25f / 2048.0f, 0.0f}});
+            const auto u = map_constants({margin + (layer % 2 ? 200.0f : 0.0f), margin + (layer / 2 ? 200.0f : 0.0f), 206.25f / 2048.0f, 0.0f});
             for (u32 q = 0; q < 4; ++q) { // separate submissions: the pass is long
                 gpu_.run([&](rhi::IRhiCommandList& cmd) {
                     draw(cmd, {.fragment = "crease_fs", .target = height(layer), .clear = q == 0, .resources = {{"u", u}},
@@ -230,7 +236,7 @@ private:
         const PackageArray p = read("param_layers");
         const usize bytes = p.bytes.size() / 2;
         for (u32 l = 0; l < 2; ++l) gpu_.upload(maps_.colour, std::span(p.bytes).subspan(l * bytes, bytes), l + 1);
-        const auto u = constants(MapConstants{.window = {0.0f, 0.0f, 0.0f, 1024.0f}});
+        const auto u = map_constants({0.0f, 0.0f, 0.0f, 1024.0f});
         gpu_.run([&](rhi::IRhiCommandList& cmd) {
             draw(cmd, {.fragment = "crease_moment_fs", .target = colour(1), .resources = {{"u", u}}, .rect = {1024, 1024, 1024, 1024}});
             mips(cmd, colour(1));
@@ -308,6 +314,7 @@ private:
     PortraitGpu& gpu_;
     const PortraitPackage& package_;
     SkinMaps maps_;
+    PersonSettings person_;
     u32 pores_ = 0;
     std::map<std::string, u32> instance_counts_;
     std::vector<rhi::BufferHandle> scratch_buffers_;

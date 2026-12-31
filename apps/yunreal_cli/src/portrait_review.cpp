@@ -28,6 +28,7 @@ struct PortraitViewFile {
     f32 aperture = 0.0085f;
     f32 exposure = 1.85f;
     f32 backdrop = 1.0f;
+    f32 key_yaw = -44.0f, key_pitch = 43.0f, key_level = 1.0f, fill_level = 1.0f, rim_level = 1.0f;
     std::array<f32, 16> head_pose{}; ///< column-major; all zero = the pose of the package
 };
 
@@ -40,7 +41,7 @@ struct PortraitViewReport {
     std::string image;
     FrameStats frame_ms;              ///< CPU wall time between frames, two frames in flight, no presentation
     FrameStats gpu_ms;                ///< sum of the GPU pass timers of one frame
-    FrameStats hair_ms;               ///< the hair passes of that sum (names that start with "hair"), 0 without --hair
+    FrameStats hair_ms;               ///< the hair passes of that sum (names that start with "hair"), 0 without hair
     std::map<std::string, f64> pass_ms; ///< p50 per frame
 };
 
@@ -112,7 +113,12 @@ struct Options {
                               .focus_distance = file.focus_distance,
                               .aperture = file.aperture,
                               .exposure = file.exposure,
-                              .backdrop = file.backdrop};
+                              .backdrop = file.backdrop,
+                              .key_yaw = file.key_yaw,
+                              .key_pitch = file.key_pitch,
+                              .key_level = file.key_level,
+                              .fill_level = file.fill_level,
+                              .rim_level = file.rim_level};
     Mat4 pose = portrait.rest_pose();
     if (file.head_pose[15] != 0.0f) std::memcpy(&pose, file.head_pose.data(), sizeof(pose));
 
@@ -220,7 +226,7 @@ int handle_portrait_review(std::span<std::string_view> args) {
     const auto usage = [] {
         std::cerr << "Usage: yunreal_cli portrait-review --views <views.json> --out <dir> [--package <file.yrnb>] [--shaders <dir>]\n"
                      "       [--only <view>] [--width 1920] [--height 1080] [--settle 96] [--measure <frames>] [--move-head] [--hair]\n"
-                     "       [--no-validation]\n";
+                     "       [--hair-package <file.yrnb>] [--no-validation]\n";
         return 1;
     };
     for (usize i = 0; i < args.size(); ++i) {
@@ -246,6 +252,7 @@ int handle_portrait_review(std::span<std::string_view> args) {
         if (key == "--views") opts.views = utf8_path(value);
         else if (key == "--out") opts.out = utf8_path(value);
         else if (key == "--package") opts.package = utf8_path(value);
+        else if (key == "--hair-package") opts.hair = utf8_path(value);
         else if (key == "--shaders") opts.shaders = utf8_path(value);
         else if (key == "--only") opts.only = std::string(value);
         else if (key == "--width") ok = number(opts.width) && opts.width >= 64 && opts.width <= 4096;

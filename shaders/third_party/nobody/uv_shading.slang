@@ -425,6 +425,9 @@ float2 kiOku(float2 p) {
     return o * 2.00787 * float2(12.0, 8.0);
 }
 SkinSample kiDeri(SkinSample d, float2 uv) {
+    if (skin_params.person.x == 0.0) {
+        return d;
+    }
     if (!kiVar(uv)) {
         return d;
     }
@@ -437,6 +440,9 @@ SkinSample kiDeri(SkinSample d, float2 uv) {
     return o;
 }
 SkinSample dyDeri(SkinSample d, float2 uv, float fp, float fpu, float dud) {
+    if (skin_params.person.x == 0.0) {
+        return d;
+    }
     let k = float4(0.0, 0.0, 1.0, 0.0).y + DY58 * float4(0.0, 0.0, 1.0, 0.0).z;
     let q = kiYer(uv);
     if (q.x < pick(250.0, 200.0, float4(0.0, 0.0, 1.0, 0.0).y > 0.0) || q.x > 326.0 || q.y < 150.0 || q.y > 276.0) {
@@ -481,6 +487,9 @@ float koDuz() {
     }
 }
 SkinSample koDeri(SkinSample d, float2 uv, float fp) {
+    if (skin_params.person.x == 0.0) {
+        return d;
+    }
     let k58 = float4(0.0, 0.0, 1.0, 0.0).z;
     let k90 = float4(0.0, 0.0, 1.0, 0.0).w;
     let p = kiYer(uv);
@@ -559,6 +568,9 @@ float4 dPk(int k, float2 uv) {
         n), float2(1.0 - 0.5 / n))) * 0.25, 1, 0.0);
 }
 Yz90 kazAyagi(Yz90 y0, float2 uv, float fp) {
+    if (skin_params.person.x == 0.0) {
+        return y0;
+    }
     var o = y0;
     let g = uv * 400.0;
     let i = to_uint(uv.x > 0.4965);

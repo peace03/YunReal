@@ -155,7 +155,12 @@ void PortraitRendererImpl::create_tables(const PortraitPackage& package, const S
     gpu_.upload(dry, std::array<u8, 8>{});
     t["wetness_map"] = dry;
     t["skin_constant_table"] = gpu_.buffer("skin_constants", read(package, "skin_constants").bytes, BufferUse::Uniform);
-    t["skin_params"] = gpu_.buffer("skin_settings", read(package, "skin_settings").bytes, BufferUse::Uniform);
+    const auto person = read_person_settings(package);
+    if (!person) return gpu_.fail(person.error());
+    auto settings = read(package, "skin_settings").as<f32>(); // struct SkinParams, whose last rows are not in the package
+    settings.insert(settings.end(), {person->portrait_marks, person->ear_glow, person->shirt, 0.0f});
+    settings.insert(settings.end(), person->neckline.begin(), person->neckline.end());
+    t["skin_params"] = gpu_.buffer("skin_settings", settings, BufferUse::Uniform);
     t["skin_height_layers"] = skin.height;
     t["skin_colour_layers"] = skin.colour;
     t["skin_nodes"] = skin.nodes;

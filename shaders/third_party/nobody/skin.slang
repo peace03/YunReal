@@ -619,6 +619,9 @@ float2 kiOku(float2 p) {
     return o * 2.00787 * float2(12.0, 8.0);
 }
 SkinSample kiDeri(SkinSample d, float2 uv) {
+    if (skin_params.person.x == 0.0) {
+        return d;
+    }
     if (!kiVar(uv)) {
         return d;
     }
@@ -648,6 +651,9 @@ float2 kiEgim(float2 uv, float3 tu, float3 tv) {
     return pick(float2(-s.x, s.y), s, uv.x > 0.5);
 }
 SkinSample dyDeri(SkinSample d, float2 uv, float fp, float fpu, float dud) {
+    if (skin_params.person.x == 0.0) {
+        return d;
+    }
     let k = float4(0.0, 0.0, 1.0, 0.0).y + DY58 * float4(0.0, 0.0, 1.0, 0.0).z;
     let q = kiYer(uv);
     if (q.x < pick(250.0, 200.0, float4(0.0, 0.0, 1.0, 0.0).y > 0.0) || q.x > 326.0 || q.y < 150.0 || q.y > 276.0) {
@@ -699,6 +705,9 @@ float koDuz(float2 uv) {
 }
 static const Array<float4, 3> KO90 = { float4(0.0, 0.5, 248.0, 202.0), float4(3.4, 2.7, 259.0, 198.0), float4(6.2, 5.2, 260.0, 206.0) };
 SkinSample koDeri(SkinSample d, float2 uv, float fp) {
+    if (skin_params.person.x == 0.0) {
+        return d;
+    }
     let k58 = float4(0.0, 0.0, 1.0, 0.0).z;
     let k90 = float4(0.0, 0.0, 1.0, 0.0).w;
     let p = kiYer(uv);
@@ -910,6 +919,9 @@ float4 dCokgen(float2 p, uint t) {
     return float4(dot(0.5 * (r1 + r2), n), n, id);
 }
 Yz90 kazAyagi(Yz90 y0, float2 uv, float fp) {
+    if (skin_params.person.x == 0.0) {
+        return y0;
+    }
     var o = y0;
     let g = uv * 400.0;
     let i = to_uint(uv.x > 0.4965);
@@ -1981,6 +1993,9 @@ float alinDoku(float2 p, float pp, float al) {
         0.0467 * b.y * b.y * (v * v + w * w)), lerp_w(0.30, 1.0, smooth_w(0.04, 0.38, al))), 0.03);
 }
 float alinYer(float2 uv) {
+    if (skin_params.person.x == 0.0) {
+        return 0.0;
+    }
     let k = ALAC * (float4(0.0, 0.0, 1.0, 0.0).y + float4(0.0, 0.0, 1.0, 0.0).z);
     let p = 400.0 * uv;
     if (k <= 0.0 || p.x < 222.0 || p.x > 292.0 || p.y < 264.0 || p.y > 368.0) {
@@ -2781,7 +2796,7 @@ void kulakBoya(inout SkinSample d, EarLayers k, float kul) {
     (d).hollow *= (1.0 - 0.22 * kul * k.kir) * exp(kul * k.tn);
 }
 float3 kulakSizma(float3 G, EarLayers k) {
-    return k.through * G / (1.0 + 12.0 * G.r);
+    return skin_params.person.y * k.through * G / (1.0 + 12.0 * G.r);
 }
 static const float4 KULKEN = float4(0.05, 0.08, 0.08, 0.09);
 float kulakKenar(float kg) {
@@ -2959,6 +2974,9 @@ float sakLif(float2 p0) {
 }
 static const float4 KSL = float4(0.12, 0.5, 0.5, 0.0);
 float koseLif(float2 uv) {
+    if (skin_params.person.x == 0.0) {
+        return 0.0;
+    }
     let p = uv * 400.0;
     let q = (p - float2(258.0, 332.0)) / float2(20.0, 24.0);
     let r = dot(q, q);
@@ -2970,6 +2988,9 @@ float koseLif(float2 uv) {
     return a * smooth_w(1.0, 0.45, r) * (n - 0.5 * a);
 }
 float3 sirt(float2 uv) {
+    if (skin_params.person.x == 0.0) {
+        return float3(0.0);
+    }
     let p = uv * 400.0;
     if (abs(p.x - 270.0) > 20.0 || abs(p.y - 288.0) > 24.0) {
         return float3(0.0);
@@ -3188,11 +3209,53 @@ Cik skin_fs(Backdrop v0) {
     } else if (g == 9u) {
         c = float3(lop.a, lop.pay);
     }
+    if (skin_params.person.z > 0.0 && g < 1u) {
+        c = shirt_over_skin(c, uv, yr, N, V);
+    }
     let uc = dot(b, float3(corners[q.x]._a, corners[q.y]._a, corners[q.z]._a));
     if (uc < 0.12 && g < 1u) {
         c = lerp_w(backdrop(S.eye, -V), c, smooth_w(0.0, 0.12, uc));
     }
     return Cik(float4(c, 1.0), har);
+}
+float neckline_step(int i) {
+    let k = clamp(i, 0, 31);
+    return skin_params.neckline[k >> 2][k & 3];
+}
+// Not in the original: a plain black knit shirt painted on the bust below the neckline of the person.
+float3 shirt_over_skin(float3 skin, float2 uv, float3 P, float3 N, float3 V) {
+    let x = clamp(uv.x * 32.0 - 0.5, 0.0, 31.0);
+    let i = int(x);
+    let edge = lerp_w(neckline_step(i), neckline_step(i + 1), x - float(i));
+    let slope = 32.0 * (neckline_step(i + 1) - neckline_step(i));
+    let below = 400.0 * (edge - uv.y) / sqrt(1.0 + slope * slope); // mm of cloth above this point
+    if (below < -12.0) {
+        return skin;
+    }
+    let shaded = skin * (1.0 - 0.5 * exp(min(below, 0.0) / 3.0)); // the cloth keeps light off the skin beside it
+    if (below < -piksel) {
+        return shaded;
+    }
+    let up = normalize(head_matrix[1].xyz - N * dot(head_matrix[1].xyz, N) + float3(0.0, 1e-5, 0.0));
+    let p = uv * 400.0;
+    let band = smooth_w(17.0, 15.0, below); // ribbed collar, 16 mm wide, with a rolled edge and a seam
+    let seam = exp(-0.8 * (below - 16.0) * (below - 16.0));
+    let rib = sin(p.x * 3.9) * smooth_w(0.8, 0.3, piksel);
+    let tilt = 0.9 * smooth_w(2.6, 0.0, below) - 0.5 * seam * (below - 16.0);
+    let folds = float2(alaca(p / 23.0) - 0.5, alaca(p / 23.0 + 7.0) - 0.5) * 0.5 * (1.0 - band);
+    let across = cross(up, N);
+    let n = normalize(N + up * (tilt + folds.x) + across * (0.25 * rib * band + folds.y));
+    let ty = normalize(V - n * dot(V, n) + float3(1e-6, 0.0, 0.0));
+    let M = transpose_w(Mat3x3(ty, cross(n, ty), n));
+    let visible = textureSampleLevel(uv_light_layers, linear_sampler, uv, uv_layer_index.x, 0.0);
+    var light = textureSampleLevel(bounce_map, linear_sampler, uv, 0.0).rgb / PI;
+    for (var l = 0u; l < 3u; l++) {
+        light += S.lights[l].L * visible[l] * max(karelerD(S.lights[l], P, M), 0.0);
+    }
+    let graze = 1.0 - saturate(dot(n, V));
+    let knit = 0.8 + 0.4 * alaca(p * float2(2.4, 1.6));
+    let cloth = light * float3(0.0125, 0.0125, 0.0135) * knit * (1.0 - 0.45 * seam) * (1.0 + 2.5 * graze * graze * graze);
+    return lerp_w(shaded, cloth, smooth_w(-piksel, piksel, below));
 }
 struct Backdrop {
     float4 y : SV_Position;

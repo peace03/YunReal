@@ -19,6 +19,11 @@ struct PortraitView {
     f32 exposure = 1.85f;
     f32 backdrop = 1.0f; ///< studio backdrop level after exposure
     Mat4 head_pose{1.0f};
+    f32 key_yaw = -44.0f; ///< direction of the key soft box from the head, degrees (0 = from the camera)
+    f32 key_pitch = 43.0f;
+    f32 key_level = 1.0f; ///< multipliers of the three soft boxes
+    f32 fill_level = 1.0f;
+    f32 rim_level = 1.0f;
 };
 
 struct PortraitRendererDesc {

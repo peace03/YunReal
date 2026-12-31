@@ -142,4 +142,14 @@ Result<PackageArray> PortraitPackage::read(std::string_view name) const {
     return out;
 }
 
+Result<PersonSettings> read_person_settings(const PortraitPackage& package) {
+    PersonSettings out;
+    if (std::ranges::find(package.entries(), "person_settings", &PackageEntry::name) == package.entries().end()) return out;
+    const auto a = package.read("person_settings");
+    if (!a) return std::unexpected(a.error());
+    if (a->bytes.size() != sizeof(out)) return make_error(ErrorCode::ParseError, "Invalid portrait package", "person_settings: size");
+    std::memcpy(&out, a->bytes.data(), sizeof(out));
+    return out;
+}
+
 } // namespace yr::render::portrait

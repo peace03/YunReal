@@ -401,6 +401,8 @@ struct SkinParams {
     float4 age;
     float4 weights;
     float4 hz;
+    float4 person; // x: strength of what was drawn after the portraits of the 58-year-old, y: light through the ears, z: shirt
+    Array<float4, 8> neckline; // height v of the shirt edge over 32 steps of u
 };
 float crease_depth(float w, float D0, float fl, float e) {
     let x0 = sqrt(4.0 * D0 * D0 + w * w) - w;

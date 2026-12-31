@@ -77,6 +77,14 @@ TEST_CASE("Portrait lights and scene constants match the original frame", "[port
     check_near(s.lights[1].centre, {1.240855f, 0.429992f, -1.025493f}, 1e-4f);
     check_near(s.lights[2].centre, {0.412972f, 0.625587f, -1.127066f}, 1e-4f);
     CHECK(s.history_weight == Catch::Approx(0.125f));
+
+    const Vec3 rim = s.lights[2].radiance;
+    render::PortraitView soft = side_view();
+    soft.rim_level = 0.5f;
+    soft.key_pitch = 0.0f;
+    update_scene_constants(s, soft, {.frame = 1051, .uv_age = 7}, 1920, 1080);
+    check_near(s.lights[2].radiance, rim * 0.5f, 1e-4f);
+    CHECK(std::abs(s.lights[0].centre.y) < 0.1f); // the key box went down to the height of the head
 }
 
 TEST_CASE("Portrait shadow atlas tiles do not overlap", "[portrait]") {

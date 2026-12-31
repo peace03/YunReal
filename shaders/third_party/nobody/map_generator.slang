@@ -83,6 +83,7 @@ struct U {
     float crosshatch;
     float oil_fine;
     float leke2;
+    float4 person;
 };
 struct SpotSum {
     float mel;
@@ -797,7 +798,6 @@ float kenarKirisik(float2 x, float d) {
     let c = yonGur(float2(e.x / 5.0, e.y), float2(1.0, 0.0), 0.6, 1.2, u.seed ^ 114u);
     return -k * d * (exp(-2.6 * a * a) + 0.35 * exp(-2.6 * c * c) - 0.6);
 }
-static const float KATM = 0.8;
 float katlanti(float2 x) {
     let b = boy();
     Array<float2, 6> p = { float2(0.612, 0.804), float2(0.622, 0.786), float2(0.634, 0.768), float2(0.649, 0.750),
@@ -822,7 +822,7 @@ float katlanti(float2 x) {
     }
     s += 0.5 * value_noise(x / 5.0, u.seed ^ 121u).x;
     let uc = (0.9 + 0.3 * value_noise(x / 6.0, u.seed ^ 122u).x) * smooth_w(0.08, 0.5, yol) * (1.0 - smooth_w(0.7, 1.0, yol));
-    return KATM * uc * pick(1.0 - smooth_w(-2.0, 4.0, s), smooth_w(-11.0, -2.0, s), s < -2.0);
+    return u.person.x * uc * pick(1.0 - smooth_w(-2.0, 4.0, s), smooth_w(-11.0, -2.0, s), s < -2.0);
 }
 [shader("fragment")]
 float4 learned_height_fs(float4 q : SV_Position) : SV_Target0 {
