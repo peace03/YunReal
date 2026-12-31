@@ -24,6 +24,9 @@ struct PortraitView {
 struct PortraitRendererDesc {
     std::filesystem::path package;    ///< assets/third_party/nobody/adam58.yrnb
     std::filesystem::path shader_dir; ///< shaders/third_party/nobody
+    /// Experiment E2: assets/third_party/nobody/adam58_hair.yrnb adds hair, beard, brows, lashes and face fuzz, drawn by
+    /// compute shaders without triangles. Empty (the default) = the bald head of E1, with no extra memory or passes.
+    std::filesystem::path hair_package;
     u32 width = 1920;
     u32 height = 1080;
 };

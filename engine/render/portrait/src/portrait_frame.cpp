@@ -1,5 +1,5 @@
 // Pass order of the "Nobody" renderer (EddizEge/nobody, MIT): geometry, shadow atlas, UV light maps,
-// visibility buffer, skin, eyes, then temporal AA, depth of field, bloom and film.
+// visibility buffer, skin, eyes, then temporal AA, hair, depth of field, bloom and film.
 #include "portrait_renderer_impl.hpp"
 
 #include <algorithm>
@@ -49,11 +49,13 @@ Result<void> PortraitRendererImpl::record(rhi::IRhiCommandList& cmd, const Portr
     gpu_.upload(patch_params_, patch_);
     gpu_.upload(head_matrix_, view.head_pose);
     gpu_.upload(motion_amount_, std::array<u32, 4>{});
+    if (has_hair()) update_hair_constants(view, cut);
 
     update_geometry(cmd, moved);
     shadow_atlas(cmd);
     light_maps(cmd);
     visibility(cmd);
+    if (has_hair()) lash_shadow(cmd);
     eyes(cmd);
     post(cmd);
 
@@ -181,21 +183,26 @@ void PortraitRendererImpl::light_maps(rhi::IRhiCommandList& cmd) {
     uv_dispatch(cmd, {"uv_shading", "cs"}, kScatterMap, {{"output_tex", outgoing_}, {"uv_task", uv_tasks_[1]}});
 }
 
-void PortraitRendererImpl::visibility(rhi::IRhiCommandList& cmd) {
-    const u32 w = desc_.width, h = desc_.height;
+/// Triangle number and depth of the skin; the eye balls hide it and write their own depth only with `eye_depth`.
+void PortraitRendererImpl::visibility_ids(rhi::IRhiCommandList& cmd, rhi::BufferHandle scene, bool eye_depth, std::string_view name) {
+    const ResourceTable constants{{"S", scene}};
     cmd.begin_render_pass({.color_targets = {visibility_}, .clear_colors = {kClear}, .depth_target = depth_, .depth_clear_value = 0.0f,
-                           .width = w, .height = h, .debug_name = "visibility"});
+                           .width = desc_.width, .height = desc_.height, .debug_name = std::string(name)});
     RasterState state{.colours = {Format::R32_UINT}, .depth = Format::D32_FLOAT};
-    if (gpu_.bind(cmd, {"visibility", "triangle_id_vs"}, "triangle_id_fs", state)) {
+    if (gpu_.bind(cmd, {"visibility", "triangle_id_vs"}, "triangle_id_fs", state, constants)) {
         cmd.draw({.vertex_count = skin_triangles_ * 3});
         if (patch_.blend[1] > 0.0f) cmd.draw({.vertex_count = patch_triangles_ * 3, .first_vertex = (skin_triangles_ + eye_triangles_) * 3});
     }
-    state.depth_write = false; // the eye balls only hide skin behind them
-    if (gpu_.bind(cmd, {"visibility", "eye_depth_vs"}, "eye_id_fs", state)) {
+    state.depth_write = eye_depth;
+    if (gpu_.bind(cmd, {"visibility", "eye_depth_vs"}, "eye_id_fs", state, constants)) {
         cmd.draw({.vertex_count = eye_triangles_ * 3, .first_vertex = skin_triangles_ * 3});
     }
     cmd.end_render_pass();
+}
 
+void PortraitRendererImpl::visibility(rhi::IRhiCommandList& cmd) {
+    const u32 w = desc_.width, h = desc_.height;
+    visibility_ids(cmd, scene_constants_, false, "visibility");
     cmd.begin_render_pass({.color_targets = {scene_, motion_}, .clear_colors = {kClear, kClear}, .clear_depth = false, .width = w, .height = h,
                            .debug_name = "skin"});
     if (gpu_.bind(cmd, {"skin", "fullscreen_vs"}, "skin_fs", {.colours = {Format::RGBA16_FLOAT, Format::RG16_FLOAT}})) cmd.draw({.vertex_count = 3});
@@ -236,8 +243,10 @@ void PortraitRendererImpl::eyes(rhi::IRhiCommandList& cmd) {
 
 void PortraitRendererImpl::post(rhi::IRhiCommandList& cmd) {
     const u32 w = desc_.width, h = desc_.height;
-    const auto old_history = history_[clock_.frame & 1u], sharp = history_[1u - (clock_.frame & 1u)];
+    const auto old_history = history_[clock_.frame & 1u];
+    auto sharp = history_[1u - (clock_.frame & 1u)];
     gpu_.dispatch(cmd, {"temporal_aa", "cs"}, {{"scene_tex", scene_}, {"history_tex", old_history}, {"output_tex", sharp}}, groups(w, 8), groups(h, 8));
+    if (has_hair()) sharp = hair(cmd, sharp);
     gpu_.dispatch(cmd, {"focus_tiles", "focus_gather"}, {{"scene_tex", sharp}, {"tile_tex", focus_tiles_[1]}, {"output_tex", focus_tiles_[0]}},
                   groups(w, 128), groups(h, 128));
     gpu_.dispatch(cmd, {"focus_tiles", "spread"}, {{"scene_tex", sharp}, {"tile_tex", focus_tiles_[0]}, {"output_tex", focus_tiles_[1]}},

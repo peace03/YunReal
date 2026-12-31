@@ -3843,9 +3843,10 @@ SOFTWARE.
 
 - 저장소: https://github.com/EddizEge/nobody (커밋 `285b40c7970913da2d9d978711de83ea645ffe45`)
 - 저작권: Copyright (c) 2026 Ediz Ege Mercan
-- 사용 범위: 실험 E1 초상 렌더러. `shaders/third_party/nobody/*.slang`(WGSL을 Slang으로 옮기고 공개 식별자를 영어로 바꿈), `engine/render/portrait/src/`(TypeScript 계산을 C++로 옮김), `assets/third_party/nobody/adam58.yrnb`(컨트롤 메시·표·생성 필드를 압축 파일 하나로 묶음). 머리카락·옷·입안·물은 가져오지 않았습니다. 만드는 곳은 `yunreal_cli portrait-review`와 테스트뿐입니다.
+- 사용 범위: 실험 E1 초상 렌더러. `shaders/third_party/nobody/*.slang`(WGSL을 Slang으로 옮기고 공개 식별자를 영어로 바꿈), `engine/render/portrait/src/`(TypeScript 계산을 C++로 옮김), `assets/third_party/nobody/adam58.yrnb`(컨트롤 메시·표·생성 필드를 압축 파일 하나로 묶음), `adam58_hair.yrnb`(원작 `src/kil`이 시작할 때 만드는 58세 인물의 털 가닥과 솜털 표). 옷·입안·물은 가져오지 않았습니다. 만드는 곳은 `yunreal_cli portrait-review`와 테스트뿐입니다.
 - 원 저장소가 함께 고지한 코드: LTC 적분(Heitz·Dupuy·Hill·Neubelt 2017, BSD 형식, 논문 인용 필요), pcg3d(Jarzynski·Olano 2020, MIT), 노이즈 미분·smooth minimum(Inigo Quilez, MIT). LTC 표는 원작자가 다시 계산한 결과입니다.
 - 원작 README는 얼굴 모양·피부 표를 생성형 AI가 만든 실존하지 않는 인물의 초상에서 쟀다고 밝힙니다. 그 초상과 참고 사진은 저장소에 없고 가져오지도 않았습니다.
+- 털의 빛 계산(`hair.slang`)은 원작 주석에 따르면 Chiang 외 2016과 pbrt-v4 9.9절의 식을 따릅니다. 원 저장소는 이를 방법 인용으로만 적고 코드 고지는 두지 않았습니다. 털 방향·밀도 표도 같은 초상과 참고 사진을 보고 원작자가 정한 숫자이며, 사진은 저장소에 없습니다.
 - 논문: Eric Heitz, Jonathan Dupuy, Stephen Hill, David Neubelt, "Real-Time Polygonal-Light Shading with Linearly Transformed Cosines", ACM Transactions on Graphics 35(4), 2016.
 
 ```text

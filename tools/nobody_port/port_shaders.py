@@ -1,6 +1,7 @@
 """Writes shaders/third_party/nobody/*.slang from a folder of captured WGSL modules.
 
-usage: python port_shaders.py <wgsl folder> <out folder>
+usage: python port_shaders.py <wgsl folder> <out folder>         skin, eyes, light and post passes
+       python port_shaders.py <wgsl folder> <out folder> hair    only the hair files; nobody_common.slang stays as it is
 
 One-time tool. Hand edits made after the port, which a new run would drop: learned_sheen_fs (map_generator), empty_fs
 (shadow_atlas), the uint type of visibility_tex (skin) and wgsl_compat.slang.
@@ -23,7 +24,12 @@ NOTICE = """// Ported to Slang from "Nobody" (https://github.com/EddizEge/nobody
 CONSTANTS = {
     "uv_blur": {"SIGMA": "YR_BLUR_SIGMA_MM", "YON": "YR_BLUR_VERTICAL"},
     "deform_place": {"ND": "arrayLength(rest_normals)"},
+    "hair_temporal": {"AKAN": "false"},
 }
+# The RHI wants a fragment stage in every graphics pipeline.
+APPENDED = {"lash_shadow": '[shader("fragment")]\nvoid empty_fs() {\n}\n'}
+# One channel of an R32_UINT image must be declared as such.
+REPLACED = {"hair_blend": ("Texture2D<uint4> hair_depth", "Texture2D<uint> hair_depth")}
 GPU_WRITTEN = {"eye": {"gz"}}
 
 
@@ -40,12 +46,13 @@ def set_constants(out: str, text: str) -> str:
     return text
 
 
-def main() -> None:
-    src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+def load(src: Path, table: dict, words: dict[str, str]) -> dict:
+    """Module name -> (declarations its entry points reach, all declarations by name)."""
     mods = {}
-    for out, (num, keep) in names.MODULES.items():
+    for out, (num, keep) in table.items():
         path = next(p for p in src.iterdir() if p.name.startswith(f"{num}_"))
-        decls = split_decls(tokenize(path.read_text(encoding="utf-8")))
+        tokens = [words.get(t, t) for t in tokenize(path.read_text(encoding="utf-8"))]
+        decls = split_decls(tokens)
         entries = {d.name for d in decls if any(a[0] in ("compute", "vertex", "fragment") for a in d.attrs)}
         want = set(keep) if keep else entries
         by = {d.name: d for d in decls}
@@ -57,6 +64,30 @@ def main() -> None:
             used.add(n)
             todo += refs(by[n], set(by))
         mods[out] = ([d for d in decls if d.name in used], by)
+    return mods
+
+
+def write_hair(src: Path, dst: Path, common: dict) -> None:
+    for out, (decls, by) in load(src, names.HAIR_MODULES, names.HAIR_WORDS).items():
+        rename = names.RENAME | names.HAIR_RENAME | names.HAIR_MODULE_RENAME.get(out, {})
+        if clash := {v for k, v in rename.items() if k in by and v in {t for d in decls for t in d.tokens} and v != k}:
+            raise ValueError(f"{out}: new names already used by the source: {sorted(clash)}")
+        shared = {n for n, d in by.items() if n in common and shared_key(common[n]) == shared_key(d)}
+        local = {n for n in by if n in common} - shared
+        em = Emitter({k: v for k, v in rename.items() if k[0] == "." or k in by} | {n: f"hair_{n}" for n in local if n not in rename})
+        for d in decls:
+            if any(a[0] == "fragment" for a in d.attrs) and "->" in d.tokens:
+                em.frag_out.add(d.tokens[d.tokens.index("->") + 1])
+        own = [d for d in decls if d.name not in shared]
+        head = {d.name: em.decl(d) for d in own if d.kind == "var"}
+        text = NOTICE + '#include "nobody_common.slang"\n\n' + "\n".join(head.get(d.name) or em.decl(d) for d in own) + "\n"
+        text = text.replace(*REPLACED.get(out, ("\0", ""))) + APPENDED.get(out, "")
+        (dst / f"{out}.slang").write_text(set_constants(out, text), encoding="utf-8", newline="\n")
+
+
+def main() -> None:
+    src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+    mods = load(src, names.MODULES, {})
     words = {t for decls, _ in mods.values() for d in decls for t in d.tokens}
     if clash := {v for v in names.RENAME.values() if v in words}:
         raise ValueError(f"new names already used by the source: {sorted(clash)}")
@@ -90,6 +121,8 @@ def main() -> None:
                 common.pop(n)
                 changed = True
     dst.mkdir(parents=True, exist_ok=True)
+    if sys.argv[3:] == ["hair"]:
+        return write_hair(src, dst, common)
     em = emitter(set(common))
     text = NOTICE + '#ifndef YR_NOBODY_COMMON\n#define YR_NOBODY_COMMON\n#include "wgsl_compat.slang"\n\n'
     text += "\n".join(em.decl(d) for d in order if d.name in common) + "\n\n#endif\n"

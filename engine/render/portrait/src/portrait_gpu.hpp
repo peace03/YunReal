@@ -51,7 +51,7 @@ struct RasterState {
     u32 vertex_stride = 0;
 };
 
-enum class BufferUse : u8 { Storage, Uniform, Index, Vertex, Readback };
+enum class BufferUse : u8 { Storage, Uniform, Index, Vertex, Indirect, Readback };
 
 /// Owns the portrait's GPU objects and binds resources to shaders by their names. The first error sticks:
 /// later calls do nothing and status() reports it, so pass code reads as a list of passes.
@@ -95,6 +95,8 @@ public:
     ResourceTable table;
 
     void dispatch(rhi::IRhiCommandList& cmd, const ShaderPath& shader, const ResourceTable& overrides, u32 x, u32 y = 1, u32 z = 1);
+    /// Group counts come from `arguments`, a BufferUse::Indirect buffer.
+    void dispatch_indirect(rhi::IRhiCommandList& cmd, const ShaderPath& shader, const ResourceTable& overrides, rhi::BufferHandle arguments, u64 offset);
     /// Binds pipeline and resources inside an open render pass; false when a draw must be skipped.
     [[nodiscard]] bool bind(rhi::IRhiCommandList& cmd, const ShaderPath& vertex, std::string_view fragment_entry,
                             const RasterState& state, const ResourceTable& overrides = {});
@@ -134,6 +136,8 @@ private:
     const Stage* stage(const ShaderPath& path, rhi::ShaderStage kind);
     const Program* compute_program(const ShaderPath& path);
     const Program* graphics_program(const ShaderPath& vertex, std::string_view fragment_entry, const RasterState& state);
+    /// Name of the pass, empty when it cannot run.
+    std::string bind_compute(rhi::IRhiCommandList& cmd, const ShaderPath& shader, const ResourceTable& overrides);
     void bind_resources(rhi::IRhiCommandList& cmd, const Program& program, const ResourceTable& overrides, std::string_view what);
 
     rhi::IRhiDevice& device_;

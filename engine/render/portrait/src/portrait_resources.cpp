@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace yr::render {
 
@@ -12,7 +13,13 @@ Result<std::unique_ptr<PortraitRenderer>> PortraitRenderer::create(rhi::IRhiDevi
     auto package = portrait::PortraitPackage::load(desc.package);
     if (!package) return std::unexpected(package.error());
     auto renderer = std::make_unique<portrait::PortraitRendererImpl>(device, desc);
-    if (auto r = renderer->initialize(*package); !r) return std::unexpected(r.error());
+    std::optional<portrait::PortraitPackage> hair;
+    if (!desc.hair_package.empty()) {
+        auto loaded = portrait::PortraitPackage::load(desc.hair_package);
+        if (!loaded) return std::unexpected(loaded.error());
+        hair = std::move(*loaded);
+    }
+    if (auto r = renderer->initialize(*package, hair ? &*hair : nullptr); !r) return std::unexpected(r.error());
     return renderer;
 }
 
@@ -25,7 +32,7 @@ using rhi::Format;
 PortraitRendererImpl::PortraitRendererImpl(rhi::IRhiDevice& device, const PortraitRendererDesc& desc)
     : gpu_(device, desc.shader_dir), desc_(desc) {}
 
-Result<void> PortraitRendererImpl::initialize(const PortraitPackage& package) {
+Result<void> PortraitRendererImpl::initialize(const PortraitPackage& package, const PortraitPackage* hair) {
     auto mesh = build_portrait_mesh(package);
     if (!mesh) return std::unexpected(mesh.error());
     auto skin = bake_skin_maps(gpu_, package);
@@ -35,6 +42,7 @@ Result<void> PortraitRendererImpl::initialize(const PortraitPackage& package) {
     create_tables(package, *skin);
     create_eyes(package);
     create_targets();
+    if (hair != nullptr) create_hair(*hair);
     return gpu_.status();
 }
 

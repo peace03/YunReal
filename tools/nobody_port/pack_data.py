@@ -7,20 +7,18 @@ image file is involved. Container: b"YRNB0001", u32 header size, JSON header, zs
 from __future__ import annotations
 
 import json
-import struct
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
-import zstandard
 
 import cage
+from yrnb import Package
 
 CAP, SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 LOG = json.loads((CAP / "log.json").read_text(encoding="utf-8"))
-entries, blobs = [], []
-POOL = ThreadPoolExecutor(6)
+package = Package()
+put = package.put
 
 
 def res(i, t):
@@ -29,36 +27,6 @@ def res(i, t):
 
 def data(i, t):
     return np.fromfile(CAP / f"data/{i}.bin", t)
-
-
-def zigzag(d, bits):
-    d = ((d + (1 << (bits - 1))) % (1 << bits)) - (1 << (bits - 1))
-    return ((d << 1) ^ (d >> 63)) & ((1 << bits) - 1)
-
-
-def put(name, a, filt="none", shift=0):
-    """filters: none/delta over (N, C); paeth over (L, H, W, C). `shift` drops low bits (rounded)."""
-    a = np.ascontiguousarray(a)
-    kind = {"uint8": "u8", "uint16": "u16", "int16": "u16", "uint32": "u32", "float32": "f32", "float16": "u16"}[a.dtype.name]
-    bits = a.dtype.itemsize * 8
-    u = a.view(f"u{bits // 8}").astype(np.int64)
-    shape = list(a.shape)
-    if shift:
-        u = np.minimum((u + (1 << (shift - 1))) >> shift, (1 << (bits - shift)) - 1)
-    if filt == "paeth":
-        p = np.zeros_like(u)
-        left, up, ul = u[:, 1:, :-1], u[:, :-1, 1:], u[:, :-1, :-1]
-        hi, lo = np.maximum(left, up), np.minimum(left, up)
-        p[:, 1:, 1:] = np.where(ul >= hi, lo, np.where(ul <= lo, hi, left + up - ul))
-        u = np.moveaxis(zigzag(u - p, bits), -1, 0)
-    else:
-        u = u.reshape(len(u), -1)
-        if filt == "delta":
-            u = zigzag(np.diff(u, axis=0, prepend=0), bits)
-        u = u.T
-    raw = b"".join(((u >> (8 * k)) & 255).astype(np.uint8).tobytes() for k in range(bits // 8))
-    entries.append({"name": name, "type": kind, "shape": shape, "filter": filt, "shift": shift})
-    blobs.append(POOL.submit(lambda: zstandard.ZstdCompressor(level=19).compress(raw)))
 
 
 def mesh():
@@ -178,11 +146,4 @@ def tables():
 mesh()
 textures()
 tables()
-blobs = [b.result() for b in blobs]
-for i, entry in enumerate(entries):
-    entry |= {"offset": sum(map(len, blobs[:i])), "bytes": len(blobs[i])}
-    print(f"{entry['name']:24s} {entry['type']} {entry['shape']} {entry['filter']} -> {entry['bytes']}")
-head = json.dumps({"entries": entries}, separators=(",", ":")).encode()
-OUT.parent.mkdir(parents=True, exist_ok=True)
-OUT.write_bytes(b"YRNB0001" + struct.pack("<I", len(head)) + head + b"".join(blobs))
-print("total", OUT.stat().st_size)
+package.write(OUT)

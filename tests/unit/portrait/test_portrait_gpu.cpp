@@ -69,6 +69,30 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
         i32 worst = 0;
         for (usize i = 0; i < a->size(); ++i) worst = std::max(worst, std::abs(i32{(*a)[i]} - i32{(*b)[i]}));
         CHECK(worst <= 24); // the eye reflections and the grain keep small counters across the reset
+
+        // With the hair package grey strands cover the red skin of the temple; the backdrop stays.
+        auto haired = render::PortraitRenderer::create(dev, {.package = YR_REPO_ROOT "/assets/third_party/nobody/adam58.yrnb",
+                                                             .shader_dir = YR_REPO_ROOT "/shaders/third_party/nobody",
+                                                             .hair_package = YR_REPO_ROOT "/assets/third_party/nobody/adam58_hair.yrnb",
+                                                             .width = kWidth, .height = kHeight});
+        if (!haired) FAIL(describe(haired.error()));
+        CHECK((*haired)->memory_bytes() > (*portrait)->memory_bytes());
+        const auto c = render_frames(dev, **haired, 12);
+        REQUIRE(c.has_value());
+        const auto redness = [&](const std::vector<u8>& image, u32 x0, u32 y0, u32 x1, u32 y1) {
+            f64 sum = 0.0;
+            for (u32 y = y0; y < y1; ++y) {
+                for (u32 x = x0; x < x1; ++x) {
+                    const usize i = (usize{y} * kWidth + x) * 4;
+                    sum += static_cast<f64>(image[i]) - static_cast<f64>(image[i + 2]);
+                }
+            }
+            return sum / ((x1 - x0) * (y1 - y0));
+        };
+        const f64 bald = redness(*a, 127, 45, 131, 60), covered = redness(*c, 127, 45, 131, 60);
+        INFO("temple " << bald << " -> " << covered);
+        CHECK(covered < bald - 6.0);
+        CHECK(std::abs(redness(*a, 4, 4, 40, 40) - redness(*c, 4, 4, 40, 40)) < 0.5);
     }
     dev.wait_idle();
     const auto after = dev.resource_stats();

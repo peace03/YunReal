@@ -84,6 +84,8 @@ struct FrameClock {
 /// Fills everything except the previous-frame values, which are taken from `scene` before the update.
 void update_scene_constants(SceneConstants& scene, const PortraitView& view, const FrameClock& clock, u32 width, u32 height);
 
+[[nodiscard]] Mat4 unjittered_view_projection(const PortraitView& view, u32 width, u32 height);
+
 /// Blend of the fine eyelid patch: 0 far away, 1 close up; 0 when no eye is in the frame.
 [[nodiscard]] f32 eyelid_patch_weight(const PortraitView& view, const std::array<Vec3, 2>& eyes, u32 width, u32 height);
 

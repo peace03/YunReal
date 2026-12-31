@@ -1,6 +1,7 @@
 #pragma once
 
 #include "portrait_bake.hpp"
+#include "portrait_hair.hpp"
 #include "portrait_mesh.hpp"
 #include "portrait_optics.hpp"
 
@@ -17,7 +18,7 @@ public:
     PortraitRendererImpl(rhi::IRhiDevice& device, const PortraitRendererDesc& desc);
 
     /// Loads everything; the renderer is unusable when this fails.
-    [[nodiscard]] Result<void> initialize(const PortraitPackage& package);
+    [[nodiscard]] Result<void> initialize(const PortraitPackage& package, const PortraitPackage* hair);
 
     [[nodiscard]] Result<void> record(rhi::IRhiCommandList& cmd, const PortraitView& view) override;
     void reset_history() override;
@@ -55,8 +56,17 @@ private:
     void light_maps(rhi::IRhiCommandList& cmd);
     void blur(rhi::IRhiCommandList& cmd, u32 sigma, Resource input, Resource scratch, Resource output, u32 size, u32 output_size);
     void visibility(rhi::IRhiCommandList& cmd);
+    void visibility_ids(rhi::IRhiCommandList& cmd, rhi::BufferHandle scene, bool eye_depth, std::string_view name);
     void eyes(rhi::IRhiCommandList& cmd);
     void post(rhi::IRhiCommandList& cmd);
+
+    // portrait_hair_passes.cpp, only with a hair package
+    void create_hair(const PortraitPackage& package);
+    void update_hair_constants(const PortraitView& view, bool cut);
+    void lash_shadow(rhi::IRhiCommandList& cmd);
+    [[nodiscard]] rhi::TextureHandle hair(rhi::IRhiCommandList& cmd, rhi::TextureHandle bare);
+    [[nodiscard]] bool has_hair() const noexcept { return hair_.strand_count != 0; }
+
     void uv_dispatch(rhi::IRhiCommandList& cmd, const ShaderPath& shader, u32 size, ResourceTable overrides);
     [[nodiscard]] Resource seam(u32 size) const;
 
@@ -83,6 +93,13 @@ private:
     rhi::TextureHandle scene_, motion_, depth_, visibility_, focused_, result_;
     std::array<rhi::TextureHandle, 2> history_{}, focus_tiles_{};
     std::array<rhi::TextureHandle, kBloomLevels> bloom_down_{}, bloom_up_{};
+
+    // Hair
+    HairData hair_{}; ///< counts only once the tables are on the GPU
+    u32 hair_tile_count_ = 0;
+    bool fuzz_visible_ = false;
+    rhi::BufferHandle hair_counters_, hair_arguments_, hair_frame_, lash_range_, scene_still_, head_previous_, eye_places_;
+    std::array<rhi::TextureHandle, 2> hair_history_{};
 
     // State
     SceneConstants scene_data_{};

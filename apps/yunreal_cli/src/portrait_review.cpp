@@ -40,6 +40,7 @@ struct PortraitViewReport {
     std::string image;
     FrameStats frame_ms;              ///< CPU wall time between frames, two frames in flight, no presentation
     FrameStats gpu_ms;                ///< sum of the GPU pass timers of one frame
+    FrameStats hair_ms;               ///< the hair passes of that sum (names that start with "hair"), 0 without --hair
     std::map<std::string, f64> pass_ms; ///< p50 per frame
 };
 
@@ -48,6 +49,7 @@ struct PortraitReviewReport {
     u32 width = 0, height = 0;
     u32 settle_frames = 0, measured_frames = 0;
     bool head_moves = false;
+    bool hair = false;
     bool validation_layer = false;
     u32 validation_errors = 0;
     f64 create_ms = 0.0;
@@ -86,6 +88,7 @@ using Clock = std::chrono::steady_clock;
 struct Options {
     std::filesystem::path package = "assets/third_party/nobody/adam58.yrnb";
     std::filesystem::path shaders = "shaders/third_party/nobody";
+    std::filesystem::path hair; ///< empty: bald head
     std::filesystem::path views, out;
     std::string only;
     u32 width = 1920, height = 1080;
@@ -114,7 +117,7 @@ struct Options {
     if (file.head_pose[15] != 0.0f) std::memcpy(&pose, file.head_pose.data(), sizeof(pose));
 
     portrait.reset_history();
-    std::vector<f64> frame_ms, gpu_ms;
+    std::vector<f64> frame_ms, gpu_ms, hair_ms;
     std::map<std::string, std::vector<f64>> passes;
     std::deque<std::unique_ptr<rhi::IRhiCommandList>> in_flight;
     const auto frame = [&](u32 index, bool measured) -> Result<void> {
@@ -148,18 +151,21 @@ struct Options {
         (void)device.take_pass_timings(device.last_submission_id());
         if (auto r = frame(opts.settle + opts.measure + i, false); !r) return std::unexpected(r.error());
         device.wait_idle();
-        f64 total = 0.0;
+        f64 total = 0.0, hair = 0.0;
         std::map<std::string, f64> one;
         for (const auto& t : device.take_pass_timings(device.last_submission_id())) {
             total += t.gpu_time_ms;
+            if (t.pass_name.starts_with("hair")) hair += t.gpu_time_ms;
             one[t.pass_name] += t.gpu_time_ms;
         }
         gpu_ms.push_back(total);
+        hair_ms.push_back(hair);
         for (const auto& [name, ms] : one) passes[name].push_back(ms);
     }
     device.wait_idle();
 
-    PortraitViewReport report{.name = file.name, .image = file.name + ".png", .frame_ms = stats(frame_ms), .gpu_ms = stats(gpu_ms)};
+    PortraitViewReport report{.name = file.name, .image = file.name + ".png", .frame_ms = stats(frame_ms), .gpu_ms = stats(gpu_ms),
+                             .hair_ms = stats(hair_ms)};
     for (const auto& [name, ms] : passes) report.pass_ms[name] = stats(ms).p50;
     auto pixels = device.readback_texture(portrait.output());
     if (!pixels) return std::unexpected(pixels.error());
@@ -185,11 +191,12 @@ struct Options {
     const auto vram = [&] { return static_cast<f64>(dev.resource_stats().vram_usage_bytes) / (1024.0 * 1024.0); };
     PortraitReviewReport report{.adapter = dev.capabilities().adapter_name, .width = opts.width, .height = opts.height,
                                 .settle_frames = opts.settle, .measured_frames = opts.measure, .head_moves = opts.head_moves,
+                                .hair = !opts.hair.empty(),
                                 .validation_layer = dev.validation_layer_active(), .vram_idle_mib = vram()};
     {
         const auto start = Clock::now();
         auto portrait = render::PortraitRenderer::create(
-            dev, {.package = opts.package, .shader_dir = opts.shaders, .width = opts.width, .height = opts.height});
+            dev, {.package = opts.package, .shader_dir = opts.shaders, .hair_package = opts.hair, .width = opts.width, .height = opts.height});
         if (!portrait) return std::unexpected(portrait.error());
         report.create_ms = ms_since(start);
         for (const auto& view : views) {
@@ -212,12 +219,17 @@ int handle_portrait_review(std::span<std::string_view> args) {
     Options opts;
     const auto usage = [] {
         std::cerr << "Usage: yunreal_cli portrait-review --views <views.json> --out <dir> [--package <file.yrnb>] [--shaders <dir>]\n"
-                     "       [--only <view>] [--width 1920] [--height 1080] [--settle 96] [--measure <frames>] [--move-head] [--no-validation]\n";
+                     "       [--only <view>] [--width 1920] [--height 1080] [--settle 96] [--measure <frames>] [--move-head] [--hair]\n"
+                     "       [--no-validation]\n";
         return 1;
     };
     for (usize i = 0; i < args.size(); ++i) {
         if (args[i] == "--move-head") {
             opts.head_moves = true;
+            continue;
+        }
+        if (args[i] == "--hair") {
+            opts.hair = "assets/third_party/nobody/adam58_hair.yrnb";
             continue;
         }
         if (args[i] == "--no-validation") {

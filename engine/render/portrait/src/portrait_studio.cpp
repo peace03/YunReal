@@ -185,6 +185,10 @@ void update_scene_constants(SceneConstants& s, const PortraitView& view, const F
     }
 }
 
+Mat4 unjittered_view_projection(const PortraitView& view, u32 width, u32 height) {
+    return view_projection(view, static_cast<f64>(width) / height, 0.0, 0.0);
+}
+
 f32 eyelid_patch_weight(const PortraitView& view, const std::array<Vec3, 2>& eyes, u32 width, u32 height) {
     const f32 aspect = static_cast<f32>(width) / static_cast<f32>(height);
     const Mat4 vp = view_projection(view, aspect, 0.0, 0.0);

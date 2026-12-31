@@ -232,13 +232,13 @@ class Emitter:
                 out.append(f)
                 prev, i = f, j + 1
                 continue
-            if x in ("atomicAdd", "atomicMax", "atomicLoad", "atomicStore"):
+            if x in ("atomicAdd", "atomicMax", "atomicLoad", "atomicStore", "atomicOr"):
                 k = match_close(t, i + 1)
                 c, depth = i + 2, 0
                 while c < k and (depth or t[c] != ","):
                     depth += (t[c] in "([") - (t[c] in ")]")
                     c += 1
-                op = {"atomicAdd": "add", "atomicMax": "max", "atomicLoad": "load", "atomicStore": "store"}[x]
+                op = {"atomicAdd": "add", "atomicMax": "max", "atomicLoad": "load", "atomicStore": "store", "atomicOr": "or"}[x]
                 out += self.body(["("] + t[i + 2:c])[1:] + [".", op, "("] + self.body(t[c + 1:k]) + [")"]
                 prev, i = ")", k + 1
                 continue

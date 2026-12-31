@@ -6,8 +6,17 @@ MODULES = {
     "ear_visibility": (150, []), "bounce_trace": (151, []), "bounce_gather": (152, []), "uv_blur": (153, []),
     "uv_raster": (161, []), "shadow_atlas": (163, []), "visibility": (164, []),
     "bloom": (170, []), "camera_film": (172, []), "bvh_refit": (173, []), "temporal_aa": (175, []), "uv_bridge": (180, []),
-    "focus_tiles": (181, []), "depth_of_field": (183, []), "eye": (184, []), "eye_prepare": (339, []),
+    "focus_tiles": (181, []), "depth_of_field": (183, []), "eye": (184, []), "eye_prepare": (338, []),
 }
+# The hair passes come later and share nobody_common.slang without changing it.
+HAIR_MODULES = {
+    "hair": (185, ["tabloKur", "albumKur", "donustur", "ayvaUret", "dolayliYaz", "yazInce", "yazGenis", "karola", "karoYaz", "birlestir", "birlestirY"]),
+    "hair_prepare": (654, ["koseYaz"]), "hair_blend": (657, []), "lash_shadow": (663, []), "hair_temporal": (176, []),
+}
+# Names that mean something else in one hair file.
+HAIR_MODULE_RENAME = {"hair_blend": {"renk": "hair_colour_tex"}}
+# The hair sources carry a prefixed copy of the scene structs next to their own light struct.
+HAIR_WORDS = {"Isik": "StrandLight", "cIsik": "Isik", "cGorunum": "Gorunum", "cSahne": "Sahne", "cS": "S", "cAtlas": "atlas", "cOrnK": "ornK"}
 # names of resources, types, entry points, fields and main functions; "." marks a struct field.
 # Local variables keep the original Turkish words, so the port can be read next to the original.
 RENAME: dict[str, str] = {
@@ -102,4 +111,22 @@ RENAME: dict[str, str] = {
     ".ortak": "shared_gain", ".alaca": "mottle", ".cil": "freckles", ".dagi": "diffuse", ".parlak": "specular",
     ".hareket": "motion", ".derinlik": "depth", ".gir": "enter", ".cik": "leave", ".oyuk": "hollow", ".sirt": "back",
     ".gec": "through",
+}
+HAIR_RENAME: dict[str, str] = {
+    "K": "hair_frame", "Kare": "HairFrame", "Tel": "Strand", "Nokta": "StrandPoint", "teller": "strands", "bilgi": "point_strand",
+    "parcalar": "segments", "konum": "root_positions", "normal": "root_normals", "nokta": "points_rw", "renk": "point_colours_rw",
+    "dilim": "slices_rw", "sayac": "hair_counters", "katman": "hair_layers", "karoListe": "hair_tiles_rw", "karoListeO": "hair_tiles",
+    "tablo": "lobe_table", "orn": "clamp_sampler", "album": "albedo_table", "giris": "scene_tex", "noktaO": "points",
+    "renkO": "point_colours", "dilimO": "slices", "dolayliO": "hair_arguments", "cikis": "hair_output", "tabloY": "lobe_table_rw",
+    "albumY": "albedo_table_rw", "telKare": "strand_state_rw", "telKareO": "strand_state", "dolayli": "hair_arguments_rw",
+    "deriZ": "depth_tex", "cikisZ": "hair_depth_rw", "sayi": "hair_counts", "tabloKur": "build_lobe_table",
+    "albumKur": "build_albedo_table", "donustur": "transform_strands", "ayvaUret": "grow_fuzz", "ayvaT": "fuzz_table", "dolayliYaz": "write_dispatch_arguments",
+    "yazInce": "raster_thin", "yazGenis": "raster_wide", "karola": "list_tiles", "karoYaz": "write_tile_arguments",
+    "birlestir": "resolve_tiles", "birlestirY": "resolve_tiles_near", "koseYaz": "copy_roots",
+    "liste": "hair_tiles", "dz": "hair_depth", "once": "bare_tex", "durusOnce": "head_matrix_previous", "gozler": "eye_places",
+    "inceK": "fine_gain", "telIsik": "shade_strand", "telAl": "load_strand", "gor": "root_visibility", "kaplama": "coverage",
+    "ucPayi": "end_share", "katmanaYaz": "insert_layer", "izPay": "root_shadow", "seyrelt": "thin_out", "durus": "head_matrix",
+    "ekran": "to_screen", "nokYaz": "pack_point", "nokAl": "load_point", "fresnel": "hair_fresnel", "kirpikYon": "lash_direction",
+    ".egri": "curve", ".yon": "direction", ".aci": "angle", ".agirlik": "barycentric", ".ucgen": "triangle_id", ".tur": "kind",
+    ".sira": "rank", ".kume": "tuft",
 }

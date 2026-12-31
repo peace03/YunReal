@@ -38,6 +38,18 @@ extension Mat4x3 {
     }
 }
 
+extension Mat3x3 {
+    __init(float a0, float a1, float a2, float b0, float b1, float b2, float d0, float d1, float d2) {
+        c = {float3(a0, a1, a2), float3(b0, b1, b2), float3(d0, d1, d2)};
+    }
+}
+extension Mat4x4 {
+    __init(float a0, float a1, float a2, float a3, float b0, float b1, float b2, float b3, float d0, float d1, float d2, float d3, float e0,
+           float e1, float e2, float e3) {
+        c = {float4(a0, a1, a2, a3), float4(b0, b1, b2, b3), float4(d0, d1, d2, d3), float4(e0, e1, e2, e3)};
+    }
+}
+
 float2 operator*(Mat2x2 m, float2 v) { return m.c[0] * v.x + m.c[1] * v.y; }
 float3 operator*(Mat2x3 m, float2 v) { return m.c[0] * v.x + m.c[1] * v.y; }
 float2 operator*(Mat3x2 m, float3 v) { return m.c[0] * v.x + m.c[1] * v.y + m.c[2] * v.z; }
@@ -57,6 +69,10 @@ Mat2x3 operator-(Mat2x3 a, Mat2x3 b) { return Mat2x3(a.c[0] - b.c[0], a.c[1] - b
 Mat2x3 operator*(float k, Mat2x3 a) { return Mat2x3(k * a.c[0], k * a.c[1]); }
 Mat3x3 transpose_w(Mat3x3 m) {
     return Mat3x3(float3(m.c[0].x, m.c[1].x, m.c[2].x), float3(m.c[0].y, m.c[1].y, m.c[2].y), float3(m.c[0].z, m.c[1].z, m.c[2].z));
+}
+Mat4x4 transpose_w(Mat4x4 m) {
+    return Mat4x4(float4(m.c[0].x, m.c[1].x, m.c[2].x, m.c[3].x), float4(m.c[0].y, m.c[1].y, m.c[2].y, m.c[3].y),
+                  float4(m.c[0].z, m.c[1].z, m.c[2].z, m.c[3].z), float4(m.c[0].w, m.c[1].w, m.c[2].w, m.c[3].w));
 }
 Mat4x3 transpose_w(Mat3x4 m) {
     return Mat4x3(float3(m.c[0].x, m.c[1].x, m.c[2].x), float3(m.c[0].y, m.c[1].y, m.c[2].y), float3(m.c[0].z, m.c[1].z, m.c[2].z),
@@ -108,6 +124,7 @@ __generic<T, let N : int> Array<T, N> make_array(Array<T, N> a) { return a; }
 __generic<T> Array<T, 2> make_array(T a, T b) { return {a, b}; }
 __generic<T> Array<T, 3> make_array(T a, T b, T c) { return {a, b, c}; }
 __generic<T> Array<T, 4> make_array(T a, T b, T c, T d) { return {a, b, c, d}; }
+__generic<T> Array<T, 7> make_array(T a, T b, T c, T d, T e, T f, T g) { return {a, b, c, d, e, f, g}; }
 
 __generic<T> uint arrayLength(StructuredBuffer<T> b) { return b.getCount(); }
 __generic<T> uint arrayLength(RWStructuredBuffer<T> b) { return b.getCount(); }
@@ -116,6 +133,9 @@ float4 unpack4x8unorm(uint v) { return unpackUnorm4x8ToFloat(v); }
 float2 unpack2x16float(uint v) { return unpackHalf2x16ToFloat(v); }
 float2 unpack2x16unorm(uint v) { return unpackUnorm2x16ToFloat(v); }
 float2 unpack2x16snorm(uint v) { return unpackSnorm2x16ToFloat(v); }
+float4 unpack4x8snorm(uint v) { return unpackSnorm4x8ToFloat(v); }
+uint pack2x16float(float2 v) { return packHalf2x16(v); }
+uint pack4x8unorm(float4 v) { return packUnorm4x8(v); }
 uint pack2x16unorm(float2 v) { return packUnorm2x16(v); }
 
 // ---- textures: the source passes the sampler as an argument --------------------------------------
@@ -138,6 +158,8 @@ float textureSampleCompareLevel(Texture2D<float> t, SamplerComparisonState s, fl
 float4 textureGather(int channel, Texture2D<float4> t, SamplerState s, float2 uv) { return t.GatherRed(s, uv); } // channel 0 only
 float4 textureLoad(Texture2D<float4> t, int2 p, int level) { return t.Load(int3(p, level)); }
 float4 textureLoad(Texture2D<float4> t, uint2 p, int level) { return t.Load(int3(int2(p), level)); }
+float4 textureLoad(Texture3D<float4> t, uint3 p, int level) { return t.Load(int4(int3(p), level)); }
+uint4 textureLoad(Texture2D<uint4> t, int2 p, int level) { return t.Load(int3(p, level)); }
 uint textureLoad(Texture2D<uint> t, int2 p, int level) { return t.Load(int3(p, level)); }
 float textureLoad(Texture2D<float> t, int2 p, int level) { return t.Load(int3(p, level)); }
 float textureLoad(Texture2D<float> t, uint2 p, int level) { return t.Load(int3(int2(p), level)); }
@@ -146,6 +168,8 @@ float4 textureLoad(Texture2DArray<float4> t, uint2 p, uint layer, int level) { r
 float4 textureLoad(Texture2DArray<float4> t, int2 p, uint layer, int level) { return t.Load(int4(p, int(layer), level)); }
 void textureStore(RWTexture2D<float4> t, int2 p, float4 v) { t[uint2(p)] = v; }
 void textureStore(RWTexture2D<float4> t, uint2 p, float4 v) { t[p] = v; }
+void textureStore(RWTexture3D<float4> t, uint3 p, float4 v) { t[p] = v; }
+void textureStore(RWTexture2D<uint> t, int2 p, uint4 v) { t[uint2(p)] = v.x; }
 void textureStore(RWTexture2DArray<float4> t, int2 p, int layer, float4 v) { t[uint3(uint2(p), uint(layer))] = v; }
 void textureStore(RWTexture2DArray<float4> t, uint2 p, uint layer, float4 v) { t[uint3(p, layer)] = v; }
 uint2 textureDimensions(Texture2D<float4> t) {

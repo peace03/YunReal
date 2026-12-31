@@ -5,7 +5,7 @@ import struct
 import sys
 from pathlib import Path
 
-NAMES = {"front": "front", "45": "deg45", "side": "side", "eye": "eye_1to1", "skin": "skin_1to1"}
+NAMES = {"front": "front", "45": "deg45", "side": "side", "eye": "eye_1to1", "skin": "skin_1to1", "hair": "hair_1to1", "beard": "beard_1to1"}
 
 
 def main() -> None:
