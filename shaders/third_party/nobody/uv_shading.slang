@@ -285,11 +285,11 @@ Dome dome_relief(float2 uv, float2 dv, float fp, float pay0, float cev, float di
     }
     o.ac = ac;
     let ag = AGE_WEIGHTS;
-    let yG = dot(ag, KBYG);
-    let yR = dot(ag, KBYR);
-    let yL = dot(ag, KBYL);
+    let yG = LOOK(KBYG);
+    let yR = LOOK(KBYR);
+    let yL = LOOK(KBYL);
     let r = length(R);
-    let aln = dot(ag, KBAL) * smooth_w(42.0, 58.0, R.y);
+    let aln = LOOK(KBAL) * smooth_w(42.0, 58.0, R.y);
     let hw = Y.b.x * smooth_w(1.4, 2.8, r) * (1.0 - smooth_w(9.0 + 7.0 * AGE_WEIGHTS.w, 15.0 + 12.0 *
         AGE_WEIGHTS.w, r));
     let D = dome_pattern(Y, kim);
@@ -306,17 +306,17 @@ Dome dome_relief(float2 uv, float2 dv, float fp, float pay0, float cev, float di
     var n4 = 0.0;
     let X = D.X + 0.40 * sin(0.85 * D.X.zxy + 1.1 * sin(0.6 * D.X.yzx)) + 0.10 * sin(D.X.yzx * 4.1 + 1.7 * D.X.zxy) + 0.03 *
         sin(D.X.zxy * 13.1 + 5.3 * D.X.yzx + 3.0 * n2);
-    let der = clamp(KBD.x + dot(ag, KBYD) * KBD.y * n2 + dot(ag, KBYD) * KBD.z * n1, KBD.w, 1.9);
+    let der = clamp(KBD.x + LOOK(KBYD) * KBD.y * n2 + LOOK(KBYD) * KBD.z * n1, KBD.w, 1.9);
     {
         let H = dome_cell(X, e, uz, s, t ^ 201u);
         let b = clamp(H.b, -0.2, 1.3);
         var dip = saturate((KBDI.x + KBDI.y * n3 - H.b) / 0.6);
         dip = dip * dip * (3.0 - 2.0 * dip) * (0.4 + 0.6 * der);
         let iri = ag.w * smooth_w(0.1, 0.17, Y.b.y);
-        let sg = max(Y.b.y + 0.26 * aln + 0.16 * ag.w + 0.10 * ag.y, bur * clamp(KBZS + dot(ag, KBZQ) + 1.1 * n1 + 0.6 * n3,
+        let sg = max(Y.b.y + 0.26 * aln + 0.16 * ag.w + 0.10 * ag.y, bur * clamp(KBZS + LOOK(KBZQ) + 1.1 * n1 + 0.6 * n3,
             0.08, 0.95));
         let ro = lerp_w(KBG0 * (0.7 + 0.8 * H.zm.z) * (1.0 + KBYB.y * iri * (2.2 * H.zm.z * H.zm.z - 0.3)) * (1.0 - 0.3 *
-            ag.x), dot(ag, KBZY) * lerp_w(KBZR.x, KBZR.y, H.zm.z * H.zm.z * H.zm.z), bur);
+            ag.x), LOOK(KBZY) * lerp_w(KBZR.x, KBZR.y, H.zm.z * H.zm.z * H.zm.z), bur);
         let rs = sqrt(ro * ro + 0.12 * fp * fp);
         let dolu = bur * smooth_w(0.72, 0.80, H.zm.x);
         let ken = 1.0 - bur * smooth_w(0.17, 0.27, H.m);
@@ -324,7 +324,7 @@ Dome dome_relief(float2 uv, float2 dv, float fp, float pay0, float cev, float di
             ag.x) - H.zm.y) / 0.05)) * exp(-H.m * H.m / (rs * rs)) * ro / rs;
         var ren = yR * (dip - 0.18) * KBR.x + (1.0 - bur) * gz * KBR.y * (1.0 + 1.2 * ag.w + 0.8 * ag.y + 0.9 * aln * ag.y) -
             yR * KBR.w * (b - 0.62);
-        o.colour += ac * max(Y.a.w, 0.6 * bur) * KBC * ren + ac * bur * gz * dot(ag, KBZI) * lerp_w(KBZK.yz, float2(0.0,
+        o.colour += ac * max(Y.a.w, 0.6 * bur) * KBC * ren + ac * bur * gz * LOOK(KBZI) * lerp_w(KBZK.yz, float2(0.0,
             -0.25), dolu);
         n4 = 1.4 * (H.z - 0.5);
     }
@@ -341,7 +341,7 @@ Dome dome_relief(float2 uv, float2 dv, float fp, float pay0, float cev, float di
     if (hw > 0.01) {
         let f = 2.0 * PI * (r / KBH + 0.9 * n1);
         let c = 0.5 + 0.5 * cos(f);
-        let A = dot(ag, KBYC) * o.ac * hw * 0.030 * clamp(0.7 + 1.6 * n3, 0.0, 1.5);
+        let A = LOOK(KBYC) * o.ac * hw * 0.030 * clamp(0.7 + 1.6 * n3, 0.0, 1.5);
         o.colour += A / 0.03 * c * c * float2(0.08, 0.16);
     }
     let dam = max(bur, KBDA * ag.w * smooth_w(0.45, 0.85, Y.a.w));
@@ -350,12 +350,12 @@ Dome dome_relief(float2 uv, float2 dv, float fp, float pay0, float cev, float di
         let u = abs(kaba.v.x + 0.10 * n2) * KBKS / max(length(kaba.g), 0.5);
         let en = KBZV.x * KBZV.x + 0.2 * fp * fp;
         let dal = KBZV.x / sqrt(en) * exp(-u * u / en) * smooth_w(0.02, 0.30, n3);
-        o.colour += o.ac * (dam * dot(ag, KBZW) * float2(0.05, KBZV.y) * dal + bur * dot(ag, KBZL) * ((max(al, 0.45 * al) +
+        o.colour += o.ac * (dam * LOOK(KBZW) * float2(0.05, KBZV.y) * dal + bur * LOOK(KBZL) * ((max(al, 0.45 * al) +
             0.05) * float2(KBZA.z, 1.0) + float2(0.06, KBZA.w) * smooth_w(0.10, 0.42, n3 + 0.6 * n1 + 0.25 * n4)));
     }
     o.colour *= guc;
     o.kis = o.ac * max(Y.b.w, bur) * lerp_w(lerp_w(0.45, 1.0, bur), 1.0, smooth_w(0.025, 0.06, fp));
-    o.colour = o.colour * seam_map * lerp_w(1.0, dot(ag, KBZN), bur) + alaca * lerp_w(1.0, dot(ag, KBZN), bur) * max(seam_map,
+    o.colour = o.colour * seam_map * lerp_w(1.0, LOOK(KBZN), bur) + alaca * lerp_w(1.0, LOOK(KBZN), bur) * max(seam_map,
         KBTO * cev * (1.0 - smooth_w(24.0, 31.0, R.y)));
     o.kis *= seam_map;
     return o;
@@ -425,7 +425,7 @@ float2 kiOku(float2 p) {
     return o * 2.00787 * float2(12.0, 8.0);
 }
 SkinSample kiDeri(SkinSample d, float2 uv) {
-    if (skin_params.person.x == 0.0) {
+    if (NO_PORTRAIT_MARKS) {
         return d;
     }
     if (!kiVar(uv)) {
@@ -435,12 +435,12 @@ SkinSample kiDeri(SkinSample d, float2 uv) {
     let z = kiPay(p) * kiOku(p);
     let zb = min(z.x, 5.0);
     var o = d;
-    o.melanin *= exp(-dot(AGE_WEIGHTS, KIB) * zb);
-    o.blood *= exp(dot(AGE_WEIGHTS, KIK) * z.y);
+    o.melanin *= exp(-LOOK(KIB) * zb);
+    o.blood *= exp(LOOK(KIK) * z.y);
     return o;
 }
 SkinSample dyDeri(SkinSample d, float2 uv, float fp, float fpu, float dud) {
-    if (skin_params.person.x == 0.0) {
+    if (NO_PORTRAIT_MARKS) {
         return d;
     }
     let k = AGE_WEIGHTS.y + DY58 * AGE_WEIGHTS.z;
@@ -487,7 +487,7 @@ float koDuz() {
     }
 }
 SkinSample koDeri(SkinSample d, float2 uv, float fp) {
-    if (skin_params.person.x == 0.0) {
+    if (NO_PORTRAIT_MARKS) {
         return d;
     }
     let k58 = AGE_WEIGHTS.z;
@@ -564,7 +564,7 @@ float4 dPk(int k, float2 uv) {
         n), float2(1.0 - 0.5 / n))) * 0.25);
 }
 Yz90 kazAyagi(Yz90 y0, float2 uv, float fp) {
-    if (skin_params.person.x == 0.0) {
+    if (NO_PORTRAIT_MARKS) {
         return y0;
     }
     var o = y0;
@@ -671,7 +671,7 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
     let cev = nl >= 8;
     let c3 = cevreUc(uv);
     let cpy = c3.x;
-    let cds = pick(cpy, c3.y, cev) * dot(AGE_WEIGHTS, CVSUS);
+    let cds = pick(cpy, c3.y, cev) * LOOK(CVSUS);
     var kx = fpx * KES;
     var ky = fpy * KES;
     var fk = 0.5 * fp;
@@ -863,11 +863,11 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
     o.melanin = exp(kb_.colour.x) * T3.x * T3.x * skin_params.y3.y * (1.0 + leke) * (1.0 + 0.8 * tikac * (1.0 - 0.7 *
         AGE_WEIGHTS.w)) * (1.0 - 0.32 * min(1.0, dolu));
     o.blood = exp(kb_.colour.y) * T3.y * T3.y * skin_params.y3.z * (1.0 + kizil + damar) * (1.0 - 0.38 * min(1.0, dolu));
-    o.melanin *= ckr.x * exp(dot(AGE_WEIGHTS, KPMEL) * kpg * (1.0 - 0.85 * kpInik) * (1.0 - dot(AGE_WEIGHTS, float4(0.45, 0.90, 1.5, 1.35)) * kpk) + kpM);
+    o.melanin *= ckr.x * exp(LOOK(KPMEL) * kpg * (1.0 - 0.85 * kpInik) * (1.0 - LOOK_OR(0.0, float4(0.45, 0.90, 1.5, 1.35)) * kpk) + kpM);
     o.blood *= ckr.y * exp(CVKIV.w * lerp_w(1.0, 0.25, AGE_WEIGHTS.x + AGE_WEIGHTS.y) * ckv.x +
-        kpK + dot(AGE_WEIGHTS, KPKAN) * kpg * (1.0 - (1.2 - 0.9 * AGE_WEIGHTS.x) * kpk));
+        kpK + LOOK(KPKAN) * kpg * (1.0 - (1.2 - 0.9 * AGE_WEIGHTS.x) * kpk));
     o.oxygen = clamp(pick(P1.w * skin_params.y3.w, yOks, 0.0 > 0.5) * (1.0 - 0.12 * altMor) * (1.0 - CVFI.z * pick(1.0, 0.4,
-        ci == 1u) * cw * (AGE_WEIGHTS.z + 0.3 * AGE_WEIGHTS.w)), 0.0, 1.0);
+        ci == 1u) * cw * UNDER_EYE_DARK), 0.0, 1.0);
     o.stubble = sakal;
     return cocukTen(dyCocuk(dyDeri(koDeri(kiDeri(o, uv), uv, fp), uv, fp, fpu, 1.0 - dudakta)));
 }

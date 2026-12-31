@@ -11,7 +11,7 @@
 namespace yr::render::portrait {
 namespace {
 
-constexpr u32 kLevels = 3;
+constexpr u32 kDefaultLevels = 3, kMaxLevels = 3;
 
 struct Surface {
     std::vector<Quad> quads;
@@ -19,9 +19,9 @@ struct Surface {
     std::vector<f64> values;
 };
 
-/// Three subdivision steps of `values` (dims per vertex) over a quad cage.
-Surface subdivide(u32 vertices, std::vector<Quad> quads, CreaseMap creases, std::vector<f64> values, u32 dims) {
-    for (u32 i = 0; i < kLevels; ++i) {
+/// Catmull-Clark steps of `values` (dims per vertex) over a quad cage.
+Surface subdivide(u32 levels, u32 vertices, std::vector<Quad> quads, CreaseMap creases, std::vector<f64> values, u32 dims) {
+    for (u32 i = 0; i < levels; ++i) {
         const SubdivisionLevel level(vertices, std::move(quads), creases);
         values = level.carry(values, dims);
         vertices = level.fine_vertices();
@@ -127,6 +127,13 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
     }
     const auto rows = [&](const char* name) { return d.at(name).shape[0]; };
 
+    // A dense cage needs fewer steps; pools without the entry take three.
+    u32 levels = kDefaultLevels;
+    if (const auto entry = package.read("cage_levels"); entry) {
+        const auto values = entry->as<u32>();
+        levels = values.empty() ? 0 : values[0];
+    }
+    if (levels == 0 || levels > kMaxLevels) return make_error(ErrorCode::ParseError, "Portrait package: subdivision steps.");
     CreaseMap creases;
     const auto crease = d.at("cage_creases").as<u16>();
     for (usize i = 0; i + 2 < crease.size(); i += 3) creases[edge_key(crease[i], crease[i + 1])] = crease[i + 2] / 100.0;
@@ -134,12 +141,12 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
     const auto offset = d.at("control_offset").as<f32>();
     if (offset.size() != cage.size()) return make_error(ErrorCode::ParseError, "Portrait package: control offsets do not match the base cage.");
     for (usize i = 0; i < cage.size(); ++i) cage[i] += offset[i];
-    const Surface shape = subdivide(rows("base_cage"), to_quads(d.at("cage_quads").as<u16>()), std::move(creases),
+    const Surface shape = subdivide(levels, rows("base_cage"), to_quads(d.at("cage_quads").as<u16>()), std::move(creases),
                                     {cage.begin(), cage.end()}, 3);
     std::vector<f64> cage_uv;
     for (const u16 v : d.at("cage_uvs").as<u16>()) cage_uv.push_back(v / 65535.0);
     // Same faces, but vertices split along the UV cuts: borders stay sharp, no creases.
-    const Surface chart = subdivide(rows("cage_uvs"), to_quads(d.at("cage_uv_quads").as<u16>()), {}, std::move(cage_uv), 2);
+    const Surface chart = subdivide(levels, rows("cage_uvs"), to_quads(d.at("cage_uv_quads").as<u16>()), {}, std::move(cage_uv), 2);
     if (chart.quads.size() != shape.quads.size() || rows("displacement") != shape.vertices || rows("skin_zones") != shape.vertices) {
         return make_error(ErrorCode::ParseError, "Portrait package: the cage does not match its tables.");
     }

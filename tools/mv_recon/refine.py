@@ -26,7 +26,7 @@ import raster  # noqa: E402
 F = torch.float32
 OPTIONS = {
     "steps": [220, 520], "size": 1024, "hair_mm": {"top": 9.0, "side": 4.5}, "prior": 0.004, "expression": 0.05, "normal": 1.0, "outline": 0.35, "outline_back": 0.2,
-    "landmark": 0.05, "lids": 0.25, "smooth": [2.0, 1.5, 3.0], "size_mm": [0.02, 0.05, 0.2], "mirror": 0.3, "spread": [100.0, 30.0, 12.0], "hair_slack_mm": 4.0, "rate_mm": [0.15, 0.08, 0.04], "touch": 0.3, "hair_normal": 0.08, "tilt": 1.0, "warp": 0.25, "fine_from_doubt": 1, "eye_gap_mm": 0.15,
+    "landmark": 0.05, "lids": 0.25, "smooth": [2.0, 1.5, 3.0], "size_mm": [0.02, 0.05, 0.2], "mirror": 0.3, "spread": [100.0, 30.0, 12.0], "hair_slack_mm": 4.0, "rate_mm": [0.15, 0.08, 0.04], "touch": 0.3, "hair_normal": 0.08, "tilt": 1.0, "warp": 0.25, "fine_from_doubt": 1, "eye_gap_mm": 0.10, "ball_mm": 11.83, "loose": 0.8,
     "weights": {},
 }
 LIDS = [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7, 263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373,
@@ -72,13 +72,14 @@ class Spread(torch.autograd.Function):
         x = u.clone() if start is None else start.clone()
         r = u - torch.sparse.mm(a, x)
         p, rr = r, (r * r).sum(0)
-        for _ in range(steps):
+        limit = 1e-16 * (u * u).sum().clamp_min(1e-20)
+        for k in range(steps):
             ap = torch.sparse.mm(a, p)
             alpha = rr / (p * ap).sum(0).clamp_min(1e-30)
             x = x + alpha * p
             r = r - alpha * ap
             new = (r * r).sum(0)
-            if float(new.max()) < 1e-16 * max(float((u * u).sum()), 1e-20):
+            if k % 8 == 7 and bool(new.max() < limit):  # reading the number stops the card: not every round
                 break
             p, rr = r + new / rr.clamp_min(1e-30) * p, new
         return x
@@ -253,6 +254,14 @@ class Problem:
         for l in levels:
             socket, outer = (l.carry(a.reshape(-1, 1))[:, 0] for a in (socket, outer))
         self.margin = torch.tensor(np.nonzero((socket > 0.35) & (outer > 0.35))[0]).cuda()
+        # Lids, nostrils and lips have forms of 1 to 2 mm: there the surface may bend more easily.
+        with torch.no_grad():
+            x0, x1, x2 = self.surface(self.w, self.e, [torch.zeros((n, 3), dtype=F).cuda() for n in self.count])
+            p = (x0[self.lm_ids] * self.lm_bary[..., None]).sum(1)
+            self.stiff = []
+            for q in (x0, x1, x2):
+                near = torch.cat([1e3 * torch.cdist(q, p[ids]).min(1).values[:, None] / reach for ids, reach in ((LIDS, 7.0), (NOSTRILS[:2] + NOSTRILS[3:12], 5.0), (LIPS, 4.0))], 1).min(1).values
+                self.stiff.append(1 - o["loose"] * torch.exp(-0.5 * near ** 2))
         self.d = [torch.zeros((n, 3), dtype=F).cuda() for n in self.count]
         self.tilt = torch.zeros((len(names), 6, 3), dtype=F).cuda()
         self.warp = torch.zeros((len(names), 2, 9, 9), dtype=F).cuda()  # mm; how far each picture bends away from one rigid head
@@ -270,7 +279,10 @@ class Problem:
             a = torch.cat([2 * p, torch.ones(len(p), 1).cuda()], 1)
             q = torch.linalg.lstsq(a, (p * p).sum(1, keepdim=True)).solution[:, 0]
             out.append(torch.cat([q[:3], torch.sqrt(q[3:] + (q[:3] ** 2).sum())]))
-        return torch.stack(out)
+        ball = torch.stack(out)
+        # The eyeball of GNM is 14.5 mm wide, the one of the renderer 11.6 mm (in its own scale): same front, smaller radius.
+        r = 1e-3 * self.o["ball_mm"]
+        return torch.cat([ball[:, :2], ball[:, 2:3] + ball[:, 3:] - r, torch.full_like(ball[:, 3:], r)], 1)
 
     def camera(self, i, cams, x):
         r = cameras.FLIP.to(x) @ cameras.rotation(cams[i, :3])
@@ -375,7 +387,7 @@ class Problem:
             if free:
                 for l in range(3):
                     s = 1e3 * d[l]
-                    total = total + o["smooth"][l] * (torch.sparse.mm(self.lap[l], s) ** 2).sum(1).mean() + o["size_mm"][l] * (s ** 2).sum(1).mean()
+                    total = total + o["smooth"][l] * (self.stiff[l] * (torch.sparse.mm(self.lap[l], s) ** 2).sum(1)).mean() + o["size_mm"][l] * (s ** 2).sum(1).mean()
                     m = s[self.mirror[l]] * torch.tensor([-1.0, 1, 1]).cuda()
                     total = total + o["mirror"] * o["size_mm"][l] * ((s - m) ** 2).sum(1).mean()
                 ball = self.eyes(w)
@@ -383,8 +395,10 @@ class Problem:
                     gap = (x - c[:3]).norm(dim=1) - c[3]
                     bad = torch.relu(o["eye_gap_mm"] - 1e3 * gap[~self.hidden])
                     total = total + 0.3 * (torch.sqrt(bad ** 2 + 0.01) - 0.1).sum() / 200
-                    ring = 1e3 * gap[self.margin]
-                    ring = ring[ring.detach() < 6]
+                    # The wet edge lies on the ball between the corners; the corners themselves stand off it.
+                    q = x[self.margin]
+                    side = 1e3 * (q[:, 0] - c[0]).abs().detach()
+                    ring = (1e3 * gap[self.margin])[side < 9.5]
                     total = total + o["touch"] * torch.sqrt((ring - 2 * o["eye_gap_mm"]) ** 2 + 0.01).mean()
             total.backward()
             opt.step()

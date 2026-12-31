@@ -410,11 +410,25 @@ struct SkinParams {
     float4 eye;                // brightness and redness of the caruncle, redness and brightness of the lid margins (1 = the shared colours)
 };
 // Not in the original: its page compiles the shaders for one age and folds the weights of the four ages (8, 24, 58, 90) into constants.
-// A new person (YR_PERSON) reads them from the identity packet; the 58-year-old keeps the constants and with them his exact code.
-#ifdef YR_PERSON
-#define AGE_WEIGHTS skin_params.weights
-#else
+// Every float4 it mixes with them was fitted to portraits of one man at those ages. The 58-year-old keeps them and with them his exact
+// code. A new person (YR_PERSON) only shares the shape of the formulas (which branch an adult takes); the numbers come from
+// person_look.slang and from the identity file, and what was drawn after his portraits is compiled out.
 #define AGE_WEIGHTS float4(0.0, 0.0, 1.0, 0.0)
+#ifdef YR_PERSON
+#include "person_look.slang"
+#define LOOK(K) LOOK_##K
+#define LOOK_AT(K, i) LOOK_##K[i]
+#define LOOK_OR(value, K) (value)
+#define NEW_PERSON true
+#define NO_PORTRAIT_MARKS true
+#define UNDER_EYE_DARK 0.0
+#else
+#define LOOK(K) dot(AGE_WEIGHTS, K)
+#define LOOK_AT(K, i) dot(AGE_WEIGHTS, K[i])
+#define LOOK_OR(value, K) dot(AGE_WEIGHTS, K)
+#define NEW_PERSON false
+#define NO_PORTRAIT_MARKS (skin_params.person.x == 0.0)
+#define UNDER_EYE_DARK (AGE_WEIGHTS.z + 0.3 * AGE_WEIGHTS.w)
 #endif
 float crease_depth(float w, float D0, float fl, float e) {
     let x0 = sqrt(4.0 * D0 * D0 + w * w) - w;

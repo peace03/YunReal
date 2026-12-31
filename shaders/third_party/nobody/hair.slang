@@ -956,6 +956,7 @@ void transform_strands(uint3 g : SV_DispatchThreadID) {
         T0 = q_[0];
         KK = q_[1];
     }
+#ifndef YR_PERSON // bends the lashes of closed lids; asks two vertices of his mesh how far the lids are open. A new person's lids stay open.
     if (tur == 3u) {
         let kx = 1e3 * (transpose_w(head_matrix()) * float4(kok0 - head_matrix()[3].xyz, 0.0)).x;
         let ko = pick(KAPAKORTA.zw, KAPAKORTA.xy, kx > 0.0);
@@ -967,6 +968,7 @@ void transform_strands(uint3 g : SV_DispatchThreadID) {
             r0 *= 1.0 + 0.9 * kp * (1.0 - 0.085 * min(floor(max(-0.5 * S.x, 0.0)), 8.0));
         }
     }
+#endif
     let k = max(length(KK), 1e-3);
     let U = KK / k;
     let V0 = normalize(hair_frame.eye - kok);

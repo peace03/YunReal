@@ -31,8 +31,10 @@ Result<void> PortraitRendererImpl::initialize(const PortraitPackage& package, co
     const auto person = read_person_settings(package);
     if (!person) return std::unexpected(person.error());
     // Without that define the skin is the 58-year-old's, whose numbers are constants.
+    if (person->portrait_marks == 0.0f) {
+        for (const char* module : {"skin", "uv_shading", "eye", "hair"}) gpu_.define(module, "YR_PERSON");
+    }
     for (const char* module : {"skin", "uv_shading", "eye"}) {
-        if (person->portrait_marks == 0.0f) gpu_.define(module, "YR_PERSON");
         if (compact_) gpu_.define(module, "YR_COMPACT");
     }
     if (compact_) gpu_.define("corner_split", "YR_COMPACT");
