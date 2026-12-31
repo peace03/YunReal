@@ -177,7 +177,7 @@ def write(tables, src, folder, cfg, fit, patch, picture=None):
     for r in rows:
         x, y, z = r[:3]
         up = float(np.clip((y - 60) / 45, 0, 1))
-        r[7] = 260 if y > -30 else r[7]
+        r[7] = spec["hair_mm"].get("per_cm2", 260) if y > -30 else r[7]
         r[8] = 80
         r[9] = round((side + (top - side) * up) / (0.8 + 0.2 * up), 1) if y > -30 else r[9]
         r[10] = 0

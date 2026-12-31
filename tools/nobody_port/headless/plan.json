@@ -1,0 +1,9 @@
+[["goto", "http://127.0.0.1:8123/index.html?elle=1&yas=58&lang=en&alet=0&kayit=1"],
+ ["wait", "!!window.nobody && nobody.durum.evre==='hazir'", 200],
+ ["eval", "nobody.cagri('evi',{yan:0,dik:0}).then(()=>1)"],
+ ["eval", "nobody.cagri('kare',1/60,150)", 200],
+ ["png", "front", "nobody.cagri('resim').then((b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})))"],
+ ["eval", "nobody.cagri('girdi',{tur:'yaklas',kat:0.12,x:0.088,y:0.215})", 200], ["sleep", 6], ["eval", "nobody.cagri('kare',1/60,60)", 200],
+ ["eval", "nobody.cagri('evi',{yan:0,dik:0}).then(()=>1)"], ["eval", "nobody.cagri('kare',1/60,60)", 200],
+ ["weval", "[__cap.log.length,__cap.bytes,__cap.data.length,__cap.d.size]"],
+ ["meta"], ["data"], ["stop", "next.json"]]

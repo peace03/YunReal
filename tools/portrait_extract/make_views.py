@@ -11,8 +11,9 @@ import numpy as np
 EYE = np.array([0.0, -0.018, 1.53])
 FLIP = np.diag([1.0, -1.0, -1.0])  # picture axes (x right, y down, z ahead) to the axes of the renderer
 CLOSE = {"eye_1to1": ([33.0, 17.5, 80], 46), "skin_1to1": ([38.0, -22, 70], 46), "lips_1to1": ([0, -45, 95], 64), "hair_1to1": ([22.0, 92, 70], 70),
-         "ear_1to1": ([70.0, -2, 0], 90)}  # place on the head in mm, height of the picture in mm
-FROM = {"ear_1to1": "side"}
+         "ear_1to1": ([70.0, -2, 0], 90),
+         "nose_1to1": ([0, -14, 100], 52), "nose45_1to1": ([0, -14, 100], 52), "noseside_1to1": ([0, -14, 100], 52), "eye45_1to1": ([33.0, 17.5, 80], 46)}  # place on the head in mm, height of the picture in mm
+FROM = {"ear_1to1": "side", "nose45_1to1": "deg45", "noseside_1to1": "side", "eye45_1to1": "deg45"}
 SOFT = dict(key_yaw=-14.0, key_pitch=24.0, key_level=0.42, fill_level=2.4, rim_level=2.0)
 
 

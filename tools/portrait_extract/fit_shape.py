@@ -2,7 +2,8 @@
 (DAViD, optional), a few marked ear points. The result is a displacement of the vertices of subdivision level 1 and, along the normal, of level 2.
 usage: python fit_shape.py <shape folder> <landmark map .npz> <face_landmarker.task> <views.json> <out .npz> [picture .png]
 views.json: {"eye_distance_mm": 60.5, "hair_mm": {"top": 9, "side": 5}, "views": [{"name", "image", "weight", "normals" (.npy or null),
-"points": {"k_sa_L": [x, y], ...}}]}, all paths local. Portraits and results stay on this computer."""
+"points": {"k_sa_L": [x, y], ...}, "marks": {"delik/d1/2/L": [x, y], ...}, "lines": {"goz/C/1-9/L": [[x, y], ...], ...}}]}, all paths local.
+"marks" pull one control vertex to a picture place, "lines" pull a chain of ring vertices onto a drawn line (lid edges, lid fold). Portraits and results stay on this computer."""
 from __future__ import annotations
 
 import json
@@ -78,7 +79,7 @@ class View:
         self.image = np.asarray(im.resize((1024, round(im.height * self.scale)), 3))
         full = detect(detector_, np.asarray(im), (0, 150, 300))
         self.marks = full[:, :2] * self.scale
-        self.points = {k: np.array(v, float) * self.scale for k, v in d.get("points", {}).items()}
+        self.points, self.marked, self.lines = ({k: np.array(v, float) * self.scale for k, v in d.get(key, {}).items()} for key in ("points", "marks", "lines"))
         h, w = self.image.shape[:2]
         self.cam = Camera(np.eye(3), [0, 0, 1500], f_ratio * w, (w / 2, h / 2), (w, h))
         self.bg = backdrop(self.image)
@@ -125,6 +126,31 @@ def rows(points, coef, n3):
     """Residual rows on level-3 vertices: points (r, k) vertex numbers, coef (r, k, 3)."""
     r, k = points.shape
     return sparse.csr_matrix((coef.ravel(), (np.repeat(np.arange(r), 3 * k), (points[..., None] * 3 + np.arange(3)).ravel())), (r, 3 * n3))
+
+
+def ring_chain(shape, name):
+    """Level-3 vertices along "part/ring/first-last/side" of the control mesh, in order."""
+    head, span, side = name.rsplit("/", 2)
+    first, last = map(int, span.split("-"))
+    chain = [shape.names.index(f"{head}/{i}/{side}") for i in range(first, last + 1)]
+    for level in shape.levels:
+        edge = {(a, b): level.n + k for k, (a, b) in enumerate(zip(level.a.tolist(), level.b.tolist()))}
+        finer = [chain[0]]
+        for a, b in zip(chain, chain[1:]):
+            finer += [edge[(a, b)] if (a, b) in edge else edge[(b, a)], b]
+        chain = finer
+    return np.array(chain)
+
+
+def to_line(points, line):
+    """Offset from each point to the nearest place of a polyline, and the unit normal there."""
+    a, d = line[:-1], np.diff(line, axis=0)
+    t = np.clip(((points[:, None] - a) * d).sum(2) / (d ** 2).sum(1), 0, 1)
+    off = a + t[..., None] * d - points[:, None]
+    k = (off ** 2).sum(2).argmin(1)
+    r = np.arange(len(points))
+    normal = unit(np.stack([-d[k, 1], d[k, 0]], 1))
+    return off[r, k], normal
 
 
 def contour_vertices(X, tris, n, cam, hit_depth):
@@ -201,7 +227,7 @@ def main():
     lm = np.load(sys.argv[2])
     det = detector(sys.argv[3])
     cfg = json.load(open(sys.argv[4], encoding="utf-8"))
-    opt = {"iterations": 13, "bend": 2.5, "stretch": 0.08, "symmetry": 0.03, "landmark": 1.0, "outline": 0.5, "normal": 1.6, "anchor": 0.004, "focal": 2.36, "stiff_start": 60.0, "reach": 9.0, "ease": 0.4, "wing_bend": 1.0, "wing_free": 0.4,
+    opt = {"iterations": 13, "bend": 2.5, "stretch": 0.08, "symmetry": 0.03, "landmark": 1.0, "outline": 0.5, "normal": 1.6, "anchor": 0.004, "focal": 2.36, "stiff_start": 60.0, "reach": 9.0, "ease": 0.4, "wing_bend": 1.0, "wing_free": 0.4, "mark": 6.0, "line": 3.0, "slack": 0.35, "mark_symmetry": 1.5, "canal": 0.5,
            "scale": 1.0, **cfg.get("options", {})}
     views = [View(v, det, opt["focal"]) for v in cfg["views"]]
     ops = [operator(level) for level in shape.levels]
@@ -230,6 +256,9 @@ def main():
     trust[[10, 338, 297, 332, 284, 251, 21, 54, 103, 67, 109]] = 0  # under the hairline
     trust[LIDS] *= 2.0
     trust[LIPS] *= 1.5
+    if any(v.lines for v in views):  # drawn lid lines replace the detector there
+        trust[LIDS] = 0
+    chains = {name: ring_chain(shape, name) for v in views for name in v.lines}
     colour = colours(shape)
     wings = lambda p: smooth(24, 18, np.abs(p[:, 0])) * smooth(-48, -42, p[:, 1]) * smooth(-10, -16, p[:, 1]) * smooth(80, 86, p[:, 2])  # noqa: E731
     if any(k.startswith("al_") for v in views for k in v.points):  # the detector reports average nostrils: marked points replace it there
@@ -268,6 +297,10 @@ def main():
         fine = np.maximum(fine, np.exp(-(np.linalg.norm(x1 - (S[tri_v[i]] * tri_w[i][:, None]).sum(0), axis=1) / 7) ** 2))
     bend_w *= 1 - opt["ease"] * fine
     bend_w *= 1 + opt["wing_bend"] * wings(x1)  # deep grooves around the nostrils: move as a whole
+    near_mark = np.zeros(n1)  # marked rims may bend away from the template
+    for name in {k for v in views for k in v.marked}:
+        near_mark = np.maximum(near_mark, np.exp(-(np.linalg.norm(x1 - S[shape.names.index(name)], axis=1) / 4) ** 2))
+    bend_w *= 1 - (1 - opt["slack"]) * near_mark
 
     # size of the whole head: with the pose of the front picture the pupils must be eye_distance_mm apart
     L = (S[tri_v] * tri_w[..., None]).sum(1)
@@ -364,6 +397,26 @@ def main():
                 J = project_rows(cam, X[i:i + 1]) / mm
                 M = rows(np.array([[i], [i]]), J[0][:, None, :], n3)
                 add(M, np.asarray(M @ (X - S).ravel()) - e / mm, np.full(2, 1.5 * v.weight))
+            shift = np.zeros(2)
+            if v is not front and v.marked:  # side pictures give the form of the marked rim, the front picture its place
+                shift = np.median([t - uv[shape.names.index(k)] for k, t in v.marked.items()], 0)
+            for name, t in v.marked.items():
+                i = shape.names.index(name)
+                M = rows(np.array([[i], [i]]), (project_rows(cam, X[i:i + 1]) / mm)[0][:, None, :], n3)
+                add(M, np.asarray(M @ (X - S).ravel()) + (t - shift - uv[i]) / mm, np.full(2, opt["mark"] * v.weight * (0.3 + 0.7 * progress)))
+            for name, line in v.lines.items():
+                i = chains[name]
+                gap, across = to_line(uv[i], line)
+                slide = np.zeros_like(across)
+                slide[[0, -1]] = unit(np.stack([across[[0, -1], 1], -across[[0, -1], 0]], 1))  # the ends of the chain also slide to the ends of the line
+                ends = line[[0, -1]] - uv[i[[0, -1]]]
+                J = project_rows(cam, X[i]) / mm
+                M = rows(i[:, None], (J * across[:, :, None]).sum(1)[:, None, :], n3)
+                add(M, np.asarray(M @ (X - S).ravel()) + (gap * across).sum(1) / mm, np.full(len(i), opt["line"] * v.weight * (0.3 + 0.7 * progress) / np.sqrt(len(i) / 10)))
+                M = rows(i[[0, -1], None], (J[[0, -1]] * slide[[0, -1], :, None]).sum(1)[:, None, :], n3)
+                add(M, np.asarray(M @ (X - S).ravel()) + (ends * slide[[0, -1]]).sum(1) / mm, np.full(2, opt["line"] * v.weight * progress))
+            if v.lines:
+                info.append("lines %.2f" % np.mean([np.linalg.norm(to_line(uv[chains[k]], line)[0], axis=1).mean() / mm for k, line in v.lines.items()]))
             # normals: edges of level 2 lie in the surface
             if v.normals is not None and it >= 2:
                 X2, nq = X[:n2], n[:n2]
@@ -423,13 +476,19 @@ def main():
         stiff = opt["stiff_start"] ** (1 - progress)
         G = [sparse.vstack(A)]
         rhs = [np.concatenate(B)]
-        G += [sparse.diags(np.repeat(bend_w * stiff, 3)) @ Bend, opt["stretch"] * Stretch, opt["symmetry"] * Sym,
+        G += [sparse.diags(np.repeat(bend_w * stiff, 3)) @ Bend, opt["stretch"] * Stretch, sparse.diags(np.repeat(opt["symmetry"] + opt["mark_symmetry"] * near_mark, 3)) @ Sym,
               sparse.diags(np.repeat(anchor, 3))]
         rhs += [G[k] @ d0.ravel() for k in range(1, 5)]
         M, r = sparse.vstack(G).tocsr(), np.concatenate(rhs)
         N = (M.T @ M + 1e-9 * sparse.identity(3 * n1)).tocsc()
         d1 = splu(N, permc_spec="MMD_AT_PLUS_A", options=dict(SymmetricMode=True), diag_pivot_thresh=0.0).solve(M.T @ r).reshape(-1, 3)
         print("%d (%.0f s)" % (it, time.time() - start), " | ".join(info), "| mean move %.2f mm" % np.linalg.norm(d1, axis=1).mean(), flush=True)
+    if any(v.marked for v in views):  # the canals behind the nostrils follow the moved rims and stay inside the wings
+        for sign in (1, -1):
+            side = np.char.startswith(part[:n1], "delik/") & (sign * x1[:, 0] > 0)
+            rim, canal = side & (part[:n1] == "delik/d1"), side & (part[:n1] != "delik/d1")
+            axis = (x1 + d1)[rim].mean(0) + (x1[canal] - x1[rim].mean(0)) * [0, 1, 0]
+            d1[canal] = axis + opt["canal"] * (x1[canal] - x1[rim].mean(0)) * [1, 0, 1] - x1[canal]
     h2 = relief(S + P13 @ d1, shape, views, E2, ops[2], fine_zone, opt, [(eyes[s] + eye_shift[s], around[s], least[s]) for s in (0, 1)])
     X = S + P13 @ d1
     X = X + (ops[2] @ h2)[:, None] * tri_normals(X, shape.tris)

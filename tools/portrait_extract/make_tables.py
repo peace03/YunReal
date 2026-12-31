@@ -1,7 +1,10 @@
 """Writes the folder of replacement number tables for bundle.mjs: which person, the shape layers, and what of the default person is switched off.
 usage: python make_tables.py <nobody checkout> <fit .npz> <person.json> <encode_shape.mjs> <tables folder> [skin maps .npz] [shape folder] [views.json]
 person.json: {"seed", "male" (1 or 0), "melanin", "blood", "oxygen", "gaze" [x, y, z] in m,
-"lids" [[upper, lower] mm for the left, the right eye], "lip_gain" [blood, melanin], "skin_gain" [melanin, blood], "ear_glow"}"""
+"lids" [[upper, lower] mm for the left, the right eye], "lip_gain" [blood, melanin], "skin_gain" [melanin, blood], "ear_glow", "age",
+"lid_line" [darkness ln, groove mm, half width mm, darkness at the lash roots ln] of the open lid fold, "nostril" [reach, light under the nose],
+"lid_tone" ln [melanin, blood] at the lid edge, "eye" [brightness, redness of the caruncle, redness, brightness of the lid margins]}
+The eyes keep the base column of the original: what it adds for other ages was drawn after portraits of its own person."""
 import json
 import shutil
 import subprocess

@@ -76,6 +76,7 @@ def write(tables, src, who, maps, patch):
         (tables / name).parent.mkdir(parents=True, exist_ok=True)
         (tables / name).write_text(text, encoding="utf-8")
     clear = json.loads(json.dumps(CLEAR)) | shader_tables(src)
+    clear["doku/deri.ts"].append(["const ayar = (yas: number): ArrayBuffer => {", "const ayar = (_: number): ArrayBuffer => { const yas = %g;" % who["age"]])
     lip = [n["lip"][0] * who["lip_gain"][0], n["lip"][1] * who["lip_gain"][1]]
     clear["doku/deri.ts"][1][1] = clear["doku/deri.ts"][1][1].replace("LIP_MEL", "%.3f" % (1.08 * lip[1])).replace("LIP_KAN", "%.3f" % (4.7 * lip[0]))
     text = (src / "doku/parlak.ts").read_text(encoding="utf-8")

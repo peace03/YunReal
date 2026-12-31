@@ -1,6 +1,7 @@
-"""Neckline of the shirt in the portraits, as heights v of the texture square over 32 steps of u (0..1).
+"""Numbers of a person that the renderer needs besides tables: neckline of the shirt in the portraits, as heights v of the texture
+square over 32 steps of u (0..1), and height of the upper lid fold over the lid edge.
 usage: python collar.py <shape folder> <views.json> <fit .npz> <person.json> <out .json> [picture]
-The result also carries "ear_glow" of person.json and is what pack_data.py --new-person reads."""
+The result also carries KEPT of person.json and is what pack_data.py --new-person reads."""
 import json
 import sys
 from pathlib import Path
@@ -13,6 +14,20 @@ from head_mesh import Camera, Shape, clay, tri_normals, unit
 from person_hair import look
 
 STEPS = 32
+FOLD_X = np.arange(-14, 15, 4)  # mm outwards from the middle of the eye
+KEPT = ("ear_glow", "lid_line", "nostril", "lid_tone", "eye")
+
+
+def lid_fold(shape, X, eyes):
+    """Way over the skin from the lid edge (ring F) to the fold (ring C) at FOLD_X, right eye first."""
+    out = []
+    for side, eye, sign in (("R", eyes[1], -1), ("L", eyes[0], 1)):
+        F, P, C = ([shape.names.index(f"goz/{ring}/{i}/{side}") for i in range(1, 10)] for ring in "FPC")
+        way = np.linalg.norm(X[F] - X[P], axis=1) + np.linalg.norm(X[P] - X[C], axis=1)
+        x = sign * (X[C][:, 0] - eye[0])
+        curve = np.polyfit(x, way, 3)  # a fold is smooth, nine measured corners are not
+        out.append(np.polyval(curve, np.clip(FOLD_X, x.min(), x.max())).round(2).tolist())
+    return out
 
 
 def main():
@@ -45,7 +60,10 @@ def main():
     line = ndimage.gaussian_filter1d(0.5 * (line + line[::-1]), 0.7, mode="nearest")
     print("collar: %d of %d columns seen, v %.3f..%.3f, middle %.3f" % (found.sum(), STEPS, line.min(), line.max(), line[STEPS // 2]))
     person = json.loads(Path(sys.argv[4]).read_text(encoding="utf-8"))
-    Path(sys.argv[5]).write_text(json.dumps({"ear_glow": person["ear_glow"], "neckline": line.round(4).tolist()}), encoding="utf-8")
+    fold = lid_fold(shape, X, d["eyes"])
+    print("lid fold", fold)
+    look_ = {"neckline": line.round(4).tolist(), "lid_fold": fold, **{k: person[k] for k in KEPT}}
+    Path(sys.argv[5]).write_text(json.dumps(look_), encoding="utf-8")
     if len(sys.argv) > 6:
         shirt = uv[:, 1] < np.interp(uv[:, 0] * STEPS - 0.5, np.arange(STEPS), line)
         rows = []
