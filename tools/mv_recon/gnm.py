@@ -39,6 +39,117 @@ class Head:
         return cage.levels(len(self.skin_ids), self.skin_quads, {}, count)
 
 
+def nostril_ring(head, grow):
+    """Vertices of the nostril pockets and of `grow` face rings around them."""
+    q = head.skin_quads
+    m = ~(head.skin_group("skin_exterior") | head.skin_group("eye_sockets") | head.skin_group("mouth_sock"))
+    faces = m[q].all(1)
+    for _ in range(grow):
+        v = np.zeros(len(m), bool)
+        v[q[faces]] = True
+        faces = v[q].any(1)
+    v = np.zeros(len(m), bool)
+    v[q[faces]] = True
+    return v
+
+
+def nostril_canals(head, landmarks, directions=64):
+    """How deep each skin vertex lies in a nostril (0 rim .. 1) and the way of the canals (m per unit).
+
+    The nostrils of GNM are pockets of 5 to 8 mm whose lit back wall shows from the front. They are found on the mean head by the
+    share of open sky, so the numbers belong to the topology; pushing them on along the canal lets shadows close them."""
+    x, t = head.v[head.skin_ids] * 1e3, triangles(head.skin_quads)
+    m = np.load(landmarks)
+    mark = (head.v[m["ids"]] * m["bary"][..., None]).sum(1) * 1e3
+    base = mark[[98, 97, 2, 326, 327, 1]].mean(0)
+    n = np.zeros_like(x)
+    e = np.cross(x[t[:, 1]] - x[t[:, 0]], x[t[:, 2]] - x[t[:, 0]])
+    for k in range(3):
+        np.add.at(n, t[:, k], e)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    near = np.nonzero(np.linalg.norm(x - base, axis=1) < 20)[0]
+    t = t[np.linalg.norm(x[t].mean(1) - base, axis=1) < 32]
+    k = np.arange(directions) + 0.5  # evenly spread over the sphere
+    up, turn = 1 - 2 * k / directions, k * 2.399963
+    sky = np.c_[np.sqrt(1 - up ** 2) * np.cos(turn), up, np.sqrt(1 - up ** 2) * np.sin(turn)]
+    a = x[t[:, 0]]
+    e1, e2, o = x[t[:, 1]] - a, x[t[:, 2]] - a, x[near] + 0.05 * n[near]
+    s = o[:, None] - a[None]
+    q = np.cross(s, e1[None])
+    reach, full, free = (q * e2).sum(2), np.zeros(len(near)), np.zeros(len(near))
+    for d in sky:
+        h = np.cross(d, e2)
+        det = (e1 * h).sum(1)
+        inv = np.where(np.abs(det) > 1e-9, 1 / np.where(det == 0, 1, det), 0)
+        u, v = (s * h).sum(2) * inv, (q @ d) * inv
+        hit = ((u >= 0) & (v >= 0) & (u + v <= 1) & (reach * inv > 1e-2)).any(1)
+        w = np.maximum(n[near] @ d, 0)
+        full += w
+        free += w * ~hit
+    deep = np.zeros(len(x))
+    deep[near] = np.clip((0.55 - free / full) / 0.30, 0, 1)
+    deep[~nostril_ring(head, 0)] = 0  # the rim itself was fitted to the pictures and stays
+    deep[np.abs(x[:, 0]) > 14] = 0  # the grooves beside the wings are no canals
+    return deep * deep * (3 - 2 * deep), np.array([0.0, 0.009, -0.0045])
+
+
+def on_lid_edge(head, ids, bary, which):
+    """Rows (skin vertices, weights) of the landmarks `which` moved to the front edge of the lids. The detector puts them on the edge
+    in a portrait, but about a millimetre beside it on a grey render without lashes, which is where the map comes from."""
+    q, x = head.skin_quads, head.v[head.skin_ids]
+    lining = head.skin_group("eye_sockets")
+    touch = lining[q].all(1)
+    v = np.zeros(len(x), bool)
+    v[q[touch]] = True
+    grown = v[q].any(1)
+    e = np.sort(np.concatenate([q[grown][:, [0, 1]], q[grown][:, [1, 2]], q[grown][:, [2, 3]], q[grown][:, [3, 0]]]), 1)
+    e, count = np.unique(e, axis=0, return_counts=True)
+    e = e[count == 1]
+    p = (head.v[ids[which]] * bary[which][..., None]).sum(1)
+    flat = np.array([1, 1, 0.3])  # the way in depth counts less: the detector sees a picture
+    a, b = x[e[:, 0]] * flat, x[e[:, 1]] * flat
+
+    def nearest(p):
+        at = p[:, None] * flat
+        f = np.clip(((at - a) * (b - a)).sum(2) / np.maximum(((b - a) ** 2).sum(1), 1e-12), 0, 1)
+        k = np.linalg.norm(at - (a + f[..., None] * (b - a)), axis=2).argmin(1)
+        f = f[np.arange(len(p)), k]
+        return k, f, x[e[k, 0]] * (1 - f)[:, None] + x[e[k, 1]] * f[:, None]
+
+    _, _, to = nearest(p)
+    lost = np.nonzero(np.linalg.norm(p - to, axis=1) > 0.008)[0]  # found somewhere else on the render: between its neighbours
+    for i in lost:
+        r = i // 16 * 16
+        p[i] = (to[r + (i - 1) % 16] + to[r + (i + 1) % 16]) / 2
+    k, f, to = nearest(p)
+    print("lid landmarks moved to the edge, mm:", np.round(1e3 * np.linalg.norm(p - to, axis=1), 1).tolist(), "lost ones", lost.tolist())
+    return np.stack([e[k, 0], e[k, 1], e[k, 1]], 1), np.stack([1 - f, f, 0 * f], 1)
+
+
+def bust(head):
+    """Offsets (m) that give the short bust of GNM shoulders under the shirt and take its cut edge out of the picture. No portrait
+    measures these parts: the shirt covers them."""
+    x, q = head.v[head.skin_ids], head.skin_quads
+    s = np.clip((0.155 - x[:, 1]) / 0.09, 0, 1)
+    wide = np.clip(s / 0.4, 0, 1)
+    out = np.zeros_like(x)
+    out[:, 0] = 0.5 * x[:, 0] * wide * wide * (3 - 2 * wide)
+    out[:, 1] = -0.03 * s * s
+    e = np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 3]], q[:, [3, 0]]]), 1)
+    e, count = np.unique(e, axis=0, return_counts=True)
+    ring = np.zeros(len(x), bool)
+    ring[e[count == 1]] = True
+    ring &= x[:, 1] < 0.155
+    done = np.zeros(len(x), bool)
+    for down in (0.09, 0.05, 0.025, 0.010, 0.003):
+        out[ring, 1] -= down
+        done |= ring
+        near = np.zeros(len(x), bool)
+        near[e[ring[e].any(1)]] = True
+        ring = near & ~done
+    return out
+
+
 def triangles(quads):
     return np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
 

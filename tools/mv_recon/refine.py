@@ -16,179 +16,20 @@ import time
 
 import numpy as np
 import torch
-from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cameras  # noqa: E402
 import gnm  # noqa: E402
 import raster  # noqa: E402
+from portrait_view import LIDS, LIPS, NOSTRILS, View, nostril_holes  # noqa: E402
+from surface_steps import EvenAdam, Spread, WidePull, laplacian, mirrored, sparse, spread_matrix  # noqa: E402
 
 F = torch.float32
 OPTIONS = {
     "steps": [220, 520], "size": 1024, "hair_mm": {"top": 9.0, "side": 4.5}, "prior": 0.004, "expression": 0.05, "normal": 1.0, "outline": 0.35, "outline_back": 0.2,
-    "landmark": 0.05, "lids": 0.25, "smooth": [2.0, 1.5, 3.0], "size_mm": [0.02, 0.05, 0.2], "mirror": 0.3, "spread": [100.0, 30.0, 12.0], "hair_slack_mm": 4.0, "rate_mm": [0.15, 0.08, 0.04], "touch": 0.3, "hair_normal": 0.08, "tilt": 1.0, "warp": 0.25, "fine_from_doubt": 1, "eye_gap_mm": 0.10, "ball_mm": 11.83, "loose": 0.8,
+    "landmark": 0.05, "lids": 0.25, "smooth": [2.0, 1.5, 3.0], "size_mm": [0.02, 0.05, 0.2], "mirror": 0.3, "spread": [100.0, 30.0, 12.0], "hair_slack_mm": 4.0, "slack_mm": [0.05, 0.45], "pull_mm": [8.0, 4.0], "rate_mm": [0.15, 0.08, 0.04], "touch": 0.3, "hair_normal": 0.08, "plain_mm": 3.0, "tilt": 1.0, "warp": 0.08, "fine_from_doubt": 1, "eye_gap_mm": 0.10, "ball_mm": 11.83, "loose": 0.8, "nostrils": 0.4,
     "weights": {},
 }
-LIDS = [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7, 263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373,
-        390, 249]
-NOSTRILS = [98, 97, 2, 326, 327, 64, 294, 48, 278, 1, 4, 5, 195, 197, 129, 358, 60, 290, 99, 328, 240, 460, 75, 305]
-LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 185, 40, 39, 37, 0, 267, 269, 270, 409, 78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 191,
-        80, 81, 82, 13, 312, 311, 310, 415]
-
-
-def sparse(m):
-    m = m.tocsr()
-    return torch.sparse_csr_tensor(torch.tensor(m.indptr, dtype=torch.int64), torch.tensor(m.indices, dtype=torch.int64), torch.tensor(m.data, dtype=F),
-                                   size=m.shape, check_invariants=False).cuda()
-
-
-def laplacian(edges, n):
-    """Umbrella operator I - D^-1 A."""
-    from scipy import sparse as sp
-    a = sp.coo_matrix((np.ones(2 * len(edges)), (np.r_[edges[:, 0], edges[:, 1]], np.r_[edges[:, 1], edges[:, 0]])), shape=(n, n)).tocsr()
-    return sp.eye(n).tocsr() - sp.diags(1 / np.maximum(np.asarray(a.sum(1)).ravel(), 1)) @ a
-
-
-def spread_matrix(edges, n, k):
-    """I + k (D - A)."""
-    from scipy import sparse as sp
-    a = sp.coo_matrix((np.ones(2 * len(edges)), (np.r_[edges[:, 0], edges[:, 1]], np.r_[edges[:, 1], edges[:, 0]])), shape=(n, n)).tocsr()
-    return (sp.eye(n) + k * (sp.diags(np.asarray(a.sum(1)).ravel()) - a)).tocsr()
-
-
-def mirrored(x):
-    """Partner of every vertex under x -> -x on a symmetric mesh."""
-    from scipy.spatial import cKDTree
-    d, i = cKDTree(x).query(x * [-1, 1, 1])
-    return i, d
-
-
-class Spread(torch.autograd.Function):
-    """d = (I + k L)^-1 u by conjugate gradients, the same solve backwards: a push on one vertex moves its neighbourhood
-    (Nicolet et al. 2021, "Large Steps in Inverse Rendering of Geometry", own implementation)."""
-
-    @staticmethod
-    def solve(a, u, start=None, steps=30):
-        x = u.clone() if start is None else start.clone()
-        r = u - torch.sparse.mm(a, x)
-        p, rr = r, (r * r).sum(0)
-        limit = 1e-16 * (u * u).sum().clamp_min(1e-20)
-        for k in range(steps):
-            ap = torch.sparse.mm(a, p)
-            alpha = rr / (p * ap).sum(0).clamp_min(1e-30)
-            x = x + alpha * p
-            r = r - alpha * ap
-            new = (r * r).sum(0)
-            if k % 8 == 7 and bool(new.max() < limit):  # reading the number stops the card: not every round
-                break
-            p, rr = r + new / rr.clamp_min(1e-30) * p, new
-        return x
-
-    @staticmethod
-    def forward(ctx, u, a):
-        ctx.a = a
-        return Spread.solve(a, u)
-
-    @staticmethod
-    def backward(ctx, g):
-        return Spread.solve(ctx.a, g), None
-
-
-class EvenAdam:
-    """Adam with one step size for the whole surface: vertices that hardly any pixel sees must not take full steps."""
-
-    def __init__(self, var, rate, betas=(0.9, 0.99)):
-        self.var, self.rate, self.betas, self.k = var, rate, betas, 0
-        self.m = [torch.zeros_like(v) for v in var]
-        self.v = [torch.zeros(()).cuda() for _ in var]
-
-    def step(self, scale):
-        self.k += 1
-        a, b = self.betas
-        with torch.no_grad():
-            for i, x in enumerate(self.var):
-                g = x.grad
-                size = g.norm(dim=1)
-                seen = size[size > 0]
-                top = torch.kthvalue(seen, max(1, int(0.98 * len(seen)))).values if len(seen) else size.max()
-                g = g * (top / size.clamp_min(1e-30)).clamp_max(1)[:, None]  # a few torn vertices must not set the pace
-                self.m[i] = a * self.m[i] + (1 - a) * g
-                self.v[i] = b * self.v[i] + (1 - b) * top ** 2
-                x -= self.rate[i] * scale * (self.m[i] / (1 - a ** self.k)) / (torch.sqrt(self.v[i] / (1 - b ** self.k)) + 1e-12)
-                x.grad = None
-
-
-class View:
-    def __init__(self, folder, name, size, o, mm_per_px):
-        d = np.load(f"{folder}/{name}.npz")
-        self.name = name
-        h, w = d["matte"].shape
-        self.k = size / h
-        grid = ((np.arange(size) + 0.5) / self.k - 0.5)
-        pick = np.clip(np.round(grid).astype(int), 0, h - 1)
-        at = np.ix_(pick, np.clip(np.round((np.arange(round(w * self.k)) + 0.5) / self.k - 0.5).astype(int), 0, w - 1))
-        self.h, self.w = size, len(at[1][0])
-        smoothing = max(0.0, 0.5 / self.k - 0.5)
-        n = np.stack([ndimage.gaussian_filter(d["normal"][..., k].astype("f4"), smoothing)[at] if smoothing > 0.05 else d["normal"][..., k].astype("f4")[at] for k in range(3)], -1)
-        n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
-        kind, matte, doubt = d["kind"][at], d["matte"][at].astype("f4"), d["doubt"][at].astype("f4")
-        solid = ndimage.binary_opening(matte > 0.5, iterations=2)
-        px = 1 / mm_per_px
-        skin = (kind == 2) & solid
-        core = ndimage.binary_erosion(skin, iterations=max(1, round(0.7 * px)))
-        hair = (kind == 1) & solid
-        hair = ndimage.binary_opening(hair, iterations=max(1, round(2 * px)))
-        core &= ndimage.distance_transform_edt(~hair) > 4 * px
-        # Hair and eyebrows bend the normals of the skin next to them.
-        weight = core / (1 + (doubt / 12) ** 2)
-        points = d["landmarks"][:, :2] * self.k
-        self.eyes = np.zeros((self.h, self.w), bool)
-        from PIL import Image, ImageDraw
-        im = Image.new("L", (self.w, self.h))
-        for ring in (LIDS[:16], LIDS[16:]):
-            ImageDraw.Draw(im).polygon([tuple(p) for p in points[ring]], fill=255)
-        self.eyes = ndimage.binary_dilation(np.asarray(im) > 0, iterations=max(1, round(0.3 * px)))
-        weight = weight * ~self.eyes
-        # Cropped hair follows the skull: its wide form counts a little.
-        wide_n = np.stack([ndimage.gaussian_filter(n[..., k], 6 * px) for k in range(3)], -1)
-        wide_n /= np.maximum(np.linalg.norm(wide_n, axis=-1, keepdims=True), 1e-6)
-        inner = ndimage.binary_erosion(hair, iterations=max(1, round(5 * px)))
-        n = np.where(inner[..., None], wide_n, n)
-        self.skin_weight = torch.tensor(weight, dtype=F).cuda()
-        weight = np.where(inner, o["hair_normal"], weight)
-        self.normal = torch.tensor(n, dtype=F).cuda()
-        self.weight = torch.tensor(weight, dtype=F).cuda()
-        self.inside = torch.tensor(solid).cuda()
-        self.kind = torch.tensor(kind.astype("i8")).cuda()
-        sdf = ndimage.distance_transform_edt(~solid) - ndimage.distance_transform_edt(solid)
-        rim_r, rim_c = np.nonzero(solid & ~ndimage.binary_erosion(solid, iterations=1, border_value=1))
-        # Which part the outline shows: skin exactly, hair with its thickness, clothes not at all. Lashes are thin: they fail the opening.
-        wide = np.stack([ndimage.uniform_filter((kind == k).astype("f4"), 9) for k in (1, 2, 3)], -1)
-        part = 1 + wide[rim_r, rim_c].argmax(-1)
-        top, bottom = points[10, 1], points[152, 1]
-        up = np.clip((points[10, 1] + 0.25 * (bottom - top) - rim_r) / (0.35 * (bottom - top)), 0, 1)
-        thick = np.where(part == 1, (o["hair_mm"]["side"] + (o["hair_mm"]["top"] - o["hair_mm"]["side"]) * up) * px, 0)
-        use = np.where(part == 2, 1.0, np.where(part == 1, 0.35, 0.0))
-        # Close to clothes the cut of the shirt is no outline of the body.
-        cloth = ndimage.distance_transform_edt(kind != 3)
-        use = use * (cloth[rim_r, rim_c] > 5 * px) * (rim_r < self.h - 4) * (rim_c > 3) * (rim_c < self.w - 4)
-        near = ndimage.distance_transform_edt(np.isin(np.arange(self.h * self.w).reshape(self.h, self.w), rim_r * self.w + rim_c, invert=True), return_indices=True)[1]
-        table_t, table_u = np.zeros((self.h, self.w), "f4"), np.zeros((self.h, self.w), "f4")
-        table_t[rim_r, rim_c], table_u[rim_r, rim_c] = thick, use
-        self.offset = torch.tensor(table_t[near[0], near[1]], dtype=F).cuda()
-        self.use = torch.tensor(table_u[near[0], near[1]], dtype=F).cuda()
-        self.sdf = torch.tensor(sdf, dtype=F).cuda()
-        skin_rim = use >= 1
-        self.rim = torch.tensor(np.stack([rim_c[skin_rim], rim_r[skin_rim]], 1) + 0.5, dtype=F).cuda()
-        self.points = torch.tensor(points[:468], dtype=F).cuda()
-        y, x = np.mgrid[0:self.h, 0:self.w]
-        x, y = (x / self.w * 2 - 1).astype("f4"), (y / self.h * 2 - 1).astype("f4")
-        self.waves = torch.tensor(np.stack([np.ones_like(x), x, y, x * y, x * x, y * y], -1), dtype=F).cuda()
-        self.region = torch.tensor(((kind == 2) & solid)).cuda()
-
-    def sample(self, table, xy):
-        g = torch.stack([xy[:, 0] / self.w * 2 - 1, xy[:, 1] / self.h * 2 - 1], 1)[None, None]
-        return torch.nn.functional.grid_sample(table[None, None], g, align_corners=False, padding_mode="border")[0, 0, 0]
 
 
 class Problem:
@@ -222,13 +63,20 @@ class Problem:
         edges = [np.unique(np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 3]], q[:, [3, 0]]]), 1), axis=0) for q in quads]
         self.lap = [sparse(laplacian(e, n)) for e, n in zip(edges, self.count)]
         self.spread = [sparse(spread_matrix(e, n, k)) for e, n, k in zip(edges, self.count, o["spread"])]
+        # An outline or a landmark pulls single lines and points of the skin: wide parts must answer, or they leave ridges and spikes.
+        self.pull = [sparse(spread_matrix(edges[l], self.count[l], (o["pull_mm"][k] / m) ** 2)) for k, (l, m) in enumerate(((2, 0.75), (0, 3.0)))]
         self.mirror = [torch.tensor(mirrored(r)[0]).cuda() for r in rest]
         self.edges, self.faces = raster.edges_of(self.tris[2])
         m = np.load(map_path)
         to = head.to_skin[m["ids"]]
         self.lm_ok = torch.tensor((to >= 0).all(1)).cuda()
         self.lm_ids, self.lm_bary = torch.tensor(np.maximum(to, 0)).cuda(), torch.tensor(m["bary"], dtype=F).cuda()
+        self.lm_edge = torch.zeros(468, dtype=torch.bool).cuda()
+        self.lm_edge[LIDS] = True
+        edge_ids, edge_bary = gnm.on_lid_edge(head, m["ids"], m["bary"], LIDS)
+        self.lm_ids[LIDS], self.lm_bary[LIDS] = torch.tensor(edge_ids).cuda(), torch.tensor(edge_bary, dtype=F).cuda()
         w = 1 / (0.8 + 0.7 * np.clip(m["spread"] * 1e3, 0.4, 20))
+        w[LIDS] = 1 / 1.5
         w[cameras.OVAL] *= 0.05
         w[cameras.BROW] = 0
         self.lm_weight = torch.tensor(w, dtype=F).cuda()
@@ -244,16 +92,27 @@ class Problem:
             c = cam.clone()
             c[3:6] /= self.scale
             self.lm_vis.append(lm.visible(c, 0.25).float())
-        inner = ["mouth_sock", "eye_sockets"]
-        hidden = np.any([head.skin_group(g) for g in inner], 0).astype(float)
+        hidden = (~head.skin_group("skin_exterior")).astype(float)[:, None]  # linings of eyes, mouth and nostrils
+        canal, way = gnm.nostril_canals(head, map_path)
+        extra = (canal[:, None] * way + gnm.bust(head)) * self.scale
+        self.extra = [extra]
         for l in levels:
-            hidden = l.carry(hidden[:, None])[:, 0] if hidden.ndim == 1 else l.carry(hidden)[:, 0]
+            hidden, extra = l.carry(hidden), l.carry(extra)
+            self.extra.append(extra)
+        hidden = hidden[:, 0]
         self.hidden = torch.tensor(hidden > 0.5).cuda()
         # Lid margin: where the skin outside meets the lining of the socket.
         socket, outer = head.skin_group("eye_sockets").astype(float), head.skin_group("skin_exterior").astype(float)
         for l in levels:
             socket, outer = (l.carry(a.reshape(-1, 1))[:, 0] for a in (socket, outer))
         self.margin = torch.tensor(np.nonzero((socket > 0.35) & (outer > 0.35))[0]).cuda()
+        # Rim of the nostrils: between the first and the second ring of faces outside the pocket.
+        rim = gnm.nostril_ring(head, 1).astype(float)
+        for l in levels:
+            rim = l.carry(rim.reshape(-1, 1))[:, 0]
+        self.rim = torch.tensor(np.nonzero(np.abs(rim - 0.5) < 0.2)[0]).cuda()
+        table, edge, both = nostril_holes(data[names[0]]["image"], self.views[0].points.cpu().numpy(), o["size"])
+        self.holes = (torch.tensor(table, dtype=F).cuda(), torch.tensor(edge, dtype=F).cuda()) if both else None
         # Lids, nostrils and lips have forms of 1 to 2 mm: there the surface may bend more easily.
         with torch.no_grad():
             x0, x1, x2 = self.surface(self.w, self.e, [torch.zeros((n, 3), dtype=F).cuda() for n in self.count])
@@ -297,7 +156,7 @@ class Problem:
         g = torch.stack([xy[:, 0] / v.w * 2 - 1, xy[:, 1] / v.h * 2 - 1], 1)[None, None]
         return xy + torch.nn.functional.grid_sample(warp[i:i + 1], g, mode="bicubic", align_corners=True, padding_mode="border")[0, :, 0].T / v.mm
 
-    def picture_loss(self, i, cams, x, x0, normals, tilt, warp=None, report=False):
+    def picture_loss(self, i, cams, x, x0, normals, tilt, warp=None, report=False, wide=None):
         v, o = self.views[i], self.o
         xy, z, r = self.camera(i, cams, x)
         t = self.tris[2]
@@ -309,7 +168,7 @@ class Problem:
         if not report:
             at = self.bend(i, warp, where.flip(1).to(F) + 0.5)
             g = torch.stack([at[:, 0] / v.w * 2 - 1, at[:, 1] / v.h * 2 - 1], 1)[None, None]
-            want = torch.nn.functional.grid_sample(v.normal.permute(2, 0, 1)[None], g, align_corners=False, padding_mode="border")[0, :, 0].T
+            want = torch.nn.functional.grid_sample(v.wide.permute(2, 0, 1)[None], g, align_corners=False, padding_mode="border")[0, :, 0].T
             want = torch.nn.functional.normalize(want + torch.linalg.cross(v.waves[a, b] @ tilt[i], want), dim=1)
         weight = v.weight[a, b] * (~self.hidden[tri[:, 0]]) * (n[:, 2].detach() > 0.12)
         cos = (n * want).sum(1).clamp(-1, 1)
@@ -326,17 +185,25 @@ class Problem:
         s = 2 - 2 * cos
         normal = (weight * torch.sqrt(s + 0.004)).sum() / v.weight.sum()
         rim = raster.outline_points(xy.detach(), z.detach(), t, self.edges, self.faces, hit)
+        if wide is not None:  # the same places with a softened way back
+            xy = self.camera(i, cams, wide)[0]
         mid = self.bend(i, warp, xy[self.edges[rim]].mean(1))
         use = v.sample(v.use, mid.detach())
         gap = (v.sample(v.sdf, mid) + v.sample(v.offset, mid.detach())) * v.mm
         haired = v.sample(v.offset, mid.detach()) > 0  # its thickness is a guess: leave it some room
-        gap = torch.where(haired, torch.sign(gap) * torch.relu(gap.abs() - o["hair_slack_mm"]), gap)
+        # The outlines of the pictures disagree by about half a millimetre. Without room for that every outline of a turned head is
+        # pressed into the cheek the other pictures see from the front, as a ridge.
+        slack = o["slack_mm"][0 if v.gain >= 1 else 1]
+        gap = torch.sign(gap) * torch.relu(gap.abs() - torch.where(haired, o["hair_slack_mm"], slack))
         outline = (use * torch.sqrt(gap ** 2 + 0.05)).sum() / use.sum().clamp_min(1)
         q = v.rim[torch.randint(len(v.rim), (min(len(v.rim), 1500),)).cuda()] if len(v.rim) else v.rim
         far, j = torch.cdist(q, mid.detach()).min(1) if len(mid) else (torch.zeros(0).cuda(), torch.zeros(0, dtype=torch.long).cuda())
         near = far * v.mm < 12
-        back = torch.sqrt((((q[near] - mid[j[near]]) * v.mm) ** 2).sum(1) + 0.05).mean() if near.any() else outline * 0
+        back = torch.sqrt(torch.relu(torch.sqrt((((q[near] - mid[j[near]]) * v.mm) ** 2).sum(1) + 1e-6) - slack) ** 2 + 0.05).mean() if near.any() else outline * 0
         p = (x0[self.lm_ids] * self.lm_bary[..., None]).sum(1)
+        # Subdivision draws a thin edge back: the lids are compared where the finished surface has them.
+        drawn = ((x[self.lm_ids] - x0.detach()[self.lm_ids]) * self.lm_bary[..., None]).sum(1).detach()
+        p = p + torch.where(self.lm_edge[:, None], drawn, 0)
         pxy, _, _ = self.camera(i, cams, p)
         err = (self.bend(i, warp, pxy) - v.points) * v.mm
         lw = self.lm_weight * self.lm_vis[i] * self.lm_ok
@@ -374,8 +241,9 @@ class Problem:
             x0, x1, x = self.surface(w, e, d)
             n = raster.vertex_normals(x, self.tris[2])
             total, parts = 0, []
+            wide, wide0 = (WidePull.apply(x, self.pull[0]), WidePull.apply(x0, self.pull[1])) if free else (None, x0)
             for i, v in enumerate(self.views):
-                a = self.picture_loss(i, cams, x, x0, n, tilt, warp)
+                a = self.picture_loss(i, cams, x, wide0, n, tilt, warp, wide=wide)
                 parts.append([float(q.detach()) for q in a])
                 total = total + v.gain * (o["normal"] * a[0] + o["outline"] * a[1] + o["outline_back"] * a[2] + (o["landmark"] if free else 0.12) * a[3])
             total = total + o["prior"] * (w * w).mean() * 25 + o["expression"] * (e * e).mean() * 25 + o["tilt"] * (tilt ** 2).sum()
@@ -390,6 +258,12 @@ class Problem:
                     total = total + o["smooth"][l] * (self.stiff[l] * (torch.sparse.mm(self.lap[l], s) ** 2).sum(1)).mean() + o["size_mm"][l] * (s ** 2).sum(1).mean()
                     m = s[self.mirror[l]] * torch.tensor([-1.0, 1, 1]).cuda()
                     total = total + o["mirror"] * o["size_mm"][l] * ((s - m) ** 2).sum(1).mean()
+                if self.holes:  # the front portrait shows how far the nostrils are open
+                    v = self.views[0]
+                    at = self.bend(0, warp, self.camera(0, cams, x[self.rim])[0])
+                    table, edge = self.holes
+                    a, b = v.sample(table, at) * v.mm, torch.cdist(edge, at).min(1).values * v.mm
+                    total = total + o["nostrils"] * (torch.sqrt(a ** 2 + 0.01).mean() + torch.sqrt(b ** 2 + 0.01).mean())
                 ball = self.eyes(w)
                 for c in ball:  # lids rest on the eyeball
                     gap = (x - c[:3]).norm(dim=1) - c[3]
@@ -429,8 +303,10 @@ def main(model, map_path, folder, config, start, out, options="{}"):
         x0, _, x = p.surface(p.w, p.e, p.d)
         zero = [torch.zeros_like(d) for d in p.d]
         plain = p.surface(p.w, p.e, zero)[2]
+        fitted = x
+        x0, x = (q + torch.tensor(c, dtype=F).cuda() for q, c in ((x0, p.extra[0]), (x, p.extra[2])))  # last: no picture shows these parts
         reports["seconds"] = round(time.time() - begin, 1)
-        reports["moved_mm"] = [round(1e3 * float(q), 3) for q in torch.quantile((x - plain).norm(dim=1), torch.tensor([0.5, 0.9, 0.99]).cuda())]
+        reports["moved_mm"] = [round(1e3 * float(q), 3) for q in torch.quantile((fitted - plain)[~p.hidden].norm(dim=1), torch.tensor([0.5, 0.9, 0.99]).cuda())]
         reports["tilt_deg"] = [round(float(torch.rad2deg((v.waves[v.weight > 0] @ p.tilt[i]).norm(dim=1).mean())), 2) for i, v in enumerate(p.views)]
         reports["bend_mm"] = []
         for i, v in enumerate(p.views):

@@ -2,7 +2,8 @@
 
 usage: python -I pack_gnm.py pool <gnm_head.npz> <uv .npz> <refined .npz> <human_pool.yhpool> <out .yhpool> [--skin <cells .npz>]
        python -I pack_gnm.py person <gnm_head.npz> <uv .npz> <refined .npz> <human_pool.yhpool> <source.yhuman> <gnm pool> <out .yhuman>
-                                    [--eyes <eye parts .npz>] [--skin <skin tables .npz>] [--name <text>]
+                                    [--eyes <eye parts .npz>] [--skin <skin tables .npz>] [--hair <eyebrows .npz>]
+                                    [--settings <lid fold .npz>] [--name <text>]
 Everything Nobody keeps per vertex, triangle or strand root is carried over through the texture coordinate: skin zones, lid
 coordinates, roots and directions of hair and fuzz. Maps and strokes live in texture space already and are copied.
 """
@@ -22,9 +23,11 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "nobody_port")]
 import gnm  # noqa: E402
 import yhuman  # noqa: E402
 import yrnb  # noqa: E402
+import strand_roots  # noqa: E402
 from nobody_head import Nobody  # noqa: E402
 
 LEVELS = 2
+FUZZ = 0.4  # fuzz per area against the source, which has as much as a grown man; the portraits show none (a design value)
 LINING = ["goz/I1", "goz/I2", "agiz/i3", "agiz/ic", "agiz/g1", "agiz/g2", "agiz/g3", "agiz/g4", "agiz/b1", "agiz/b2"]
 
 
@@ -268,10 +271,12 @@ def write_person(a):
     uv = (src.uv[src.triangles[ot]] * np.c_[1 - bary.sum(1), bary][..., None]).sum(1)
     tri, w, miss = t.locate(uv)
     all_old = Chart(src.uv, src.triangles)
-    snorm = lambda v: np.round(np.clip(v, -1, 1) * 32767).astype(np.int16).view(np.uint16)  # noqa: E731
-    way = p["strand_direction"].view(np.int16).astype(float) / 32767
     out["strand_triangle"], out["strand_barycentric"] = tri.astype(np.uint32).reshape(-1, 1), np.round(w * 65535).astype(np.uint16)
-    out["strand_direction"] = snorm(all_old.carry_direction(ot, way, t.locate, tri))
+    xs, xt = src.x[src.weld], 1e3 * x[t.weld]
+    before = strand_roots.Roots(xs, strand_roots.cross_normals(xs, src.triangles, src.weld), src.triangles, ot, bary)
+    after = strand_roots.Roots(xt, strand_roots.cross_normals(xt, t.triangles, t.weld), t.triangles, tri, w)
+    out |= strand_roots.moved(p, before, after)
+    print("strand roots moved, mm: median %.2f, 99%% %.2f" % tuple(np.quantile(np.linalg.norm(before.place - after.place, axis=1), [0.5, 0.99])))
     print("strands %d, roots off the layout %d" % (len(tri), (miss > 0.05).sum()))
     fuzz = p["fuzz_table"].reshape(-1, 1).view(np.uint8).reshape(-1, 4)
     centre, _, miss = old(t.uv[t.triangles].mean(1))
@@ -279,9 +284,11 @@ def write_person(a):
     way = f[:, :2].copy().view(np.int8).astype(float) / 127
     f[:, :2] = np.round(all_old.carry_direction(centre, way, t.locate, np.arange(len(centre))) * 127).astype(np.int8).view(np.uint8)
     f[~(t.locate.good) | (fuzz[centre] == 0).all(1) | (miss > 0.2)] = 0
+    face = f[:, 2] < 230  # ears keep theirs
+    f[face, 2] = np.round(FUZZ * f[face, 2])
     out["fuzz_table"] = np.ascontiguousarray(f).view(np.uint32).reshape(-1, 1)
 
-    for extra in (a.eyes, a.skin):
+    for extra in (a.eyes, a.skin, a.hair, a.settings):
         if extra:
             with np.load(extra) as e:
                 out |= {k: e[k] for k in e.files if not k.startswith("_")}
@@ -315,6 +322,8 @@ def main():
     for n in ("model", "uv", "refined", "nobody", "source", "pool", "out"):
         q.add_argument(n)
     q.add_argument("--eyes")
+    q.add_argument("--hair")
+    q.add_argument("--settings")
     q.add_argument("--skin")
     q.add_argument("--name")
     a = p.parse_args()

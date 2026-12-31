@@ -10,7 +10,6 @@ person at four ages is emptied: `skin_constants`, the second parameter layer, bl
 """
 import os
 import sys
-from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -29,18 +28,18 @@ N = 512
 # directedness | gloss, oil film, share of light with openings, diffuse redness
 REGIONS = {
     "rest": ((), 0, 120, 6, 0.14, 0.018, 0.50, 0.013, 1.3, 1.0, 0.00, 1.0, 0.00),
-    "forehead": ((10, 151, 109, 338, 67, 297), 22, 290, 22, 0.17, 0.030, 0.45, 0.012, 1.4, 1.25, 0.15, 1.0, 0.02),
-    "brow": ((8, 9), 9, 250, 24, 0.18, 0.030, 0.45, 0.012, 1.3, 1.2, 0.12, 1.0, 0.02),
-    "bridge": ((6, 197, 195, 5), 9, 230, 32, 0.18, 0.032, 0.42, 0.007, 1.1, 1.35, 0.20, 1.0, 0.06),
-    "tip": ((1, 4, 44, 274), 9, 220, 42, 0.22, 0.042, 0.40, 0.006, 1.0, 1.4, 0.22, 1.0, 0.10),
-    "wing": ((48, 278, 64, 294), 7, 220, 40, 0.22, 0.042, 0.40, 0.007, 1.1, 1.2, 0.12, 1.0, 0.10),
-    "inner_cheek": ((36, 266, 203, 423), 10, 200, 32, 0.20, 0.036, 0.46, 0.012, 1.3, 1.15, 0.08, 1.0, 0.08),
-    "apple": ((50, 280, 117, 346), 14, 190, 18, 0.18, 0.028, 0.48, 0.013, 1.3, 1.2, 0.10, 1.0, 0.09),
-    "cheek": ((187, 411, 213, 433, 147, 376), 20, 170, 12, 0.16, 0.024, 0.50, 0.014, 1.3, 1.05, 0.04, 1.0, 0.05),
-    "lip_skin": ((164, 0, 37, 267, 18), 7, 200, 14, 0.15, 0.022, 0.45, 0.013, 1.4, 1.05, 0.03, 1.0, 0.02),
-    "chin": ((199, 152, 175, 200), 13, 220, 22, 0.17, 0.028, 0.46, 0.012, 1.1, 1.2, 0.10, 1.0, 0.03),
-    "lids": ((159, 145, 386, 374, 27, 257, 23, 253, 119, 348), 8, 70, 0, 0.10, 0.008, 0.45, 0.010, 1.6, 1.0, 0.00, 0.3, 0.00),
-    "corner": ((33, 263, 130, 359), 8, 110, 4, 0.13, 0.016, 0.48, 0.013, 1.7, 1.0, 0.00, 0.7, 0.00),
+    "forehead": ((10, 151, 109, 338, 67, 297), 22, 290, 22, 0.17, 0.030, 0.45, 0.012, 1.4, 1.35, 0.36, 1.0, 0.02),
+    "brow": ((8, 9), 9, 250, 24, 0.18, 0.030, 0.45, 0.012, 1.3, 1.3, 0.30, 1.0, 0.02),
+    "bridge": ((6, 197, 195, 5), 9, 230, 32, 0.18, 0.032, 0.42, 0.007, 1.1, 1.4, 0.40, 1.0, 0.06),
+    "tip": ((1, 4, 44, 274), 9, 220, 42, 0.22, 0.042, 0.40, 0.006, 1.0, 1.5, 0.48, 1.0, 0.10),
+    "wing": ((48, 278, 64, 294), 7, 220, 40, 0.22, 0.042, 0.40, 0.007, 1.1, 1.25, 0.22, 1.0, 0.10),
+    "inner_cheek": ((36, 266, 203, 423), 10, 200, 32, 0.20, 0.036, 0.46, 0.012, 1.3, 1.2, 0.22, 1.0, 0.08),
+    "apple": ((50, 280, 117, 346), 14, 190, 18, 0.18, 0.028, 0.48, 0.013, 1.3, 1.35, 0.34, 1.0, 0.09),
+    "cheek": ((187, 411, 213, 433, 147, 376), 20, 170, 12, 0.16, 0.024, 0.50, 0.014, 1.3, 1.15, 0.14, 1.0, 0.05),
+    "lip_skin": ((164, 0, 37, 267, 18), 7, 200, 14, 0.15, 0.022, 0.45, 0.013, 1.4, 1.1, 0.10, 1.0, 0.02),
+    "chin": ((199, 152, 175, 200), 13, 220, 22, 0.17, 0.028, 0.46, 0.012, 1.1, 1.25, 0.24, 1.0, 0.03),
+    "lids": ((159, 145, 386, 374, 27, 257, 23, 253, 119, 348), 8, 70, 0, 0.10, 0.008, 0.45, 0.010, 1.6, 1.15, 0.20, 0.3, 0.00),
+    "corner": ((33, 263, 130, 359), 8, 110, 4, 0.13, 0.016, 0.48, 0.013, 1.7, 1.1, 0.12, 0.7, 0.00),
 }
 RANGE = [([-1, -1, 0.5, 0.5], [1, 1, 1, 1], [2, 2, 2, 2]), ([0] * 4, [1] * 4, [0.7, 0.03, 300, 1]), ([0] * 4, [1, 0.5, 1, 0.5], [2.5, 2, 10, 2]),
          ([0] * 4, [1] * 4, [100, 0.5, 0.15, 1]), ([0, -1.5, 0, 0], [1] * 4, [3, 3, 3, 1]), ([0] * 4, [1] * 4, [2.4, 2, 1, 1]),
@@ -129,6 +128,41 @@ def packed(P, tiles):
     return out
 
 
+LID_EDGE = (159, 145, 386, 374, 33, 263, 133, 362, 158, 385, 153, 380, 161, 388, 163, 390)
+
+
+def calm_lids(C, place, marks):
+    """Colour of the skin round the eyes without its finest part. It was read from the portraits over another head: a fold or a lash
+    that was a millimetre off left red and brown patches on the lids."""
+    far = np.sqrt(np.min([((place - marks[i]) ** 2).sum(-1) for i in LID_EDGE], 0))
+    near = np.clip((17 - far) / 6, 0, 1)
+    skin = (C[1, ..., 1] < 0.03).astype(float)  # not the lining behind the lids
+    for layer, c in ((1, 0), (1, 1), (4, 0), (4, 1)):
+        soft = ndimage.gaussian_filter(C[layer, ..., c] * skin, 9) / np.maximum(ndimage.gaussian_filter(skin, 9), 1e-3)
+        C[layer, ..., c] += near * skin * (soft - C[layer, ..., c])
+    print("skin round the eyes smoothed: %.1f %% of the square" % (100 * (near * skin > 0.5).mean()))
+
+
+def calm_iris(colour, height):
+    """Iris maps without crypts: the portrait shows an even dark brown one. Deep pits are filled from the same ring around them."""
+    c, h = colour.astype(float), height.view(np.float16).astype(float)
+
+    def level(a):  # usual value of a ring (rows: radius, columns: angle)
+        b = np.pad(a, ((0, 0), (40, 40)), mode="wrap")[::2, ::2]
+        b = ndimage.percentile_filter(b, 55, size=(5, 31), mode="nearest")
+        return ndimage.uniform_filter(np.kron(b, np.ones((2, 2))), 9, mode="nearest")[:, 40:-40]
+
+    light = c[..., :3].sum(-1)
+    for k in range(len(c)):
+        pit = ndimage.gaussian_filter(np.clip((0.88 - light[k] / np.maximum(level(light[k]), 1)) / 0.15, 0, 1), 1.5, mode=("nearest", "wrap"))
+        pit = np.clip(2.5 * pit, 0, 1)[..., None]
+        ring = np.stack([level(c[k, ..., i]) for i in range(3)], -1)
+        c[k, ..., :3] = c[k, ..., :3] * (1 - pit) + ring * pit
+        h[k] = h[k] * (1 - pit) + level(h[k, ..., 0])[..., None] * pit
+        print("iris %d: %.1f %% of the map filled" % (k, 100 * (pit > 0.5).mean()))
+    return np.round(c).clip(0, 255).astype(colour.dtype), half(h)
+
+
 def main(model, landmarks, uv, refined, source, out, out_pool):
     t = Target(model, uv)
     d = np.load(refined)
@@ -156,8 +190,11 @@ def main(model, landmarks, uv, refined, source, out, out_pool):
     G[3, ..., 2] = small(red)
     C = s["skin_colour_fields"].view(np.float16).astype(float)
     C[2, ..., 1], C[2, ..., 2], C[2, ..., 3] = 0, 0.6, 0.7  # freckles, blotches, domes: the same everywhere
+    C[4, ..., 2] = 0  # weight of the coarse lumps and brown marks the generator keeps for ears: they are skin like the rest
+    calm_lids(C, own.place, marks)
     C[3, ..., :3] = own.place  # where the noise is taken
-    np.savez(out, skin_fields=half(P1), param_layers=layers, learned_grids=half(G), skin_colour_fields=half(C),
+    iris, relief = calm_iris(s["iris_colour"], s["iris_height"])
+    np.savez(out, iris_colour=iris, iris_height=relief, skin_fields=half(P1), param_layers=layers, learned_grids=half(G), skin_colour_fields=half(C),
              skin_constants=np.zeros_like(s["skin_constants"]))
     # Cells of the pool: the same regions on the mean head, no folds, no direction measured on anybody.
     mean = t.place(t.head.v[t.head.skin_ids] * float(d["scale"]))

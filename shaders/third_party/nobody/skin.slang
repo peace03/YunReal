@@ -2270,7 +2270,7 @@ ShadeResult skin_light(float2 uv, float3 P, float3 N, float3 n0_, float3 n2_, fl
         let k2 = float3(2.9, 1.9, 2.9);
         let w1 = 1.0 - smooth_w(0.22, 0.55, piksel);
         let w2 = 1.0 - smooth_w(0.08, 0.24, piksel);
-        let kk = KTANE * kul * lerp_w(1.0, KUD.w, kiy * kulakArka(P)) * LOOK_OR(1.0, pick(float4(0.65, 1.0, 1.1, 1.1), KULAKTANE, kiy > 0.0));
+        let kk = KTANE * kul * lerp_w(1.0, KUD.w, kiy * kulakArka(P)) * LOOK_OR(0.35, pick(float4(0.65, 1.0, 1.1, 1.1), KULAKTANE, kiy > 0.0));
         let w3 = 1.0 - smooth_w(0.05, 0.13, piksel);
         var g = k1 / k1.x * w1 * tane3(q * k1).xyz;
         if (w2 > 0.0) {

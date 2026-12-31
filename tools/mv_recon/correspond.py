@@ -21,48 +21,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gnm  # noqa: E402
 from nobody_head import Nobody  # noqa: E402
-
-
-def edges_of(q):
-    e = np.sort(np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 3]], q[:, [3, 0]]]), 1)
-    return np.unique(e, axis=0, return_counts=True)
-
-
-def loops(edges):
-    near = {}
-    for a, b in edges:
-        near.setdefault(int(a), []).append(int(b))
-        near.setdefault(int(b), []).append(int(a))
-    out, left = [], set(near)
-    while left:
-        s = min(left)
-        line, before, at = [s], None, s
-        while True:
-            step = [k for k in near[at] if k != before and (k not in line or (k == s and len(line) > 2))]
-            if not step or step[0] == s:
-                break
-            before, at = at, step[0]
-            line.append(at)
-        out.append(np.array(line))
-        left -= set(line)
-    return out
-
-
-def ring_faces(q, inside, grow):
-    """A set of faces grown by `grow` face rings (negative: shrunk)."""
-    m = inside.copy()
-    n = q.max() + 1
-    for _ in range(abs(grow)):
-        v = np.zeros(n, bool)
-        v[q[m if grow > 0 else ~m]] = True
-        m = v[q].any(1) if grow > 0 else m & ~v[q].any(1)
-    return m
-
-
-def ring(q, inside, grow):
-    """Boundary loop of such a set."""
-    e, c = edges_of(q[ring_faces(q, inside, grow)])
-    return max(loops(e[c == 1]), key=len)
+from rings import above_the_edge, edges_of, match_ring, nostril, ring, ring_faces  # noqa: E402
 
 
 def laplacian(edges, n, weight=None):
@@ -129,41 +88,6 @@ def similarity(a, b, w):
     r = u @ np.diag([1, 1, np.sign(np.linalg.det(u @ vt))]) @ vt
     k = np.trace(r.T @ ((b - cb).T @ ((a - ca) * w[:, None]))) / (w @ ((a - ca) ** 2).sum(1))
     return k, r, cb - k * r @ ca
-
-
-def along(curve, start, share):
-    """Points of a closed curve at the given shares of its length, from its vertex `start`."""
-    c = np.roll(curve, -start, 0)
-    c = np.concatenate([c, c[:1]])
-    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
-    return np.stack([np.interp(share * s[-1], s, c[:, k]) for k in range(c.shape[1])], 1)
-
-
-def match_ring(source, target):
-    """Partner of every vertex of one closed curve on another: both start at the inner corner, run the same way, and the
-    share of the way is taken between the two corners (smallest and largest |x|)."""
-    def corners(c):
-        i, j = np.abs(c[:, 0]).argmin(), np.abs(c[:, 0]).argmax()
-        return i, j
-    if (np.sign(source[:, 0]).min() < 0) and source[:, 0].max() > 0:  # mouth
-        corners = lambda c: (c[:, 0].argmin(), c[:, 0].argmax())  # noqa: E731
-    def order(c):
-        i, _ = corners(c)
-        k = (np.arange(len(c)) + i) % len(c)
-        d = c[k]
-        area = np.sum(d[:, 0] * np.roll(d[:, 1], -1) - np.roll(d[:, 0], -1) * d[:, 1])
-        return k if area * np.sign(d[:, 0].mean() if abs(d[:, 0].mean()) > 5 else 1) > 0 else np.r_[k[:1], k[1:][::-1]]
-    ks, kt = order(source), order(target)
-    s, t = source[ks], np.concatenate([target[kt], target[kt][:1]])
-    s = np.concatenate([s, s[:1]])
-    ls, lt = (np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))] for c in (s, t))
-    js, jt = corners(source[ks])[1], corners(target[kt])[1]
-    half = np.interp(ls[:-1], [0, ls[js], ls[-1]], [0, lt[jt], lt[-1]])
-    row = np.clip(np.searchsorted(lt, half, side="right") - 1, 0, len(lt) - 2)
-    f = (half - lt[row]) / np.maximum(lt[row + 1] - lt[row], 1e-12)
-    out = np.zeros((len(source), 3))
-    out[ks] = np.stack([kt[row], np.r_[kt, kt[:1]][row + 1], f], 1)
-    return out  # rows of target a, b and the share between them
 
 
 def main(model, map_gnm, refined, pool, person, map_nobody, out):
@@ -339,6 +263,15 @@ def main(model, map_gnm, refined, pool, person, map_nobody, out):
                         step[o] = i
             done -= set(step)
             at = step
+    # Nostrils: the pocket of the mesh into the dark of the map, and no pull on the skin next to it.
+    pocket = ~(head.skin_group("skin_exterior") | socket | sock)
+    for side_name, sign in (("L", 1), ("R", -1)):
+        inside = (pocket & (template[:, 0] * sign > 0))[q].all(1)
+        rim = nob.curve("delik", "d1", side_name)
+        found = nostril(q, template, inside, nob.x[rim], uv[[copies[int(k)][0] for k in rim]], sign, links)
+        fixed += list(found); fixed_uv += list(found.values())
+        near = np.linalg.norm(p[weld[:first], None] - y[list(found)][None], axis=2).min(1)
+        trust *= np.clip((near - 0.5) / 5, 0, 1)
     fixed, fixed_uv = np.array(fixed), np.array(fixed_uv)
     print("lining vertices set", len(fixed), "deeper ones", int(lining.sum()) - len(fixed))
 
@@ -366,6 +299,7 @@ def main(model, map_gnm, refined, pool, person, map_nobody, out):
         touch = np.asarray((abs(look[hit]) > 1e-3).sum(0)).ravel() > 0
         soft[touch] *= 3
         trust[hit] *= 0.3
+    z[:, 1] = above_the_edge(z)
     miss = np.linalg.norm(look @ z - want, axis=1)[trust > 0.5]
     print("layout miss (map units, about 1.15 mm) median %.3f 95%% %.3f" % (np.median(miss), np.quantile(miss, 0.95)))
     np.savez(out, uv=z / 400, uv_quads=qc, weld=np.r_[np.arange(n), path[:-1]], scale=size, turn=r, move=t, bent=y, lining=lining)
