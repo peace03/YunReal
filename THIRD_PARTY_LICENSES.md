@@ -3828,16 +3828,19 @@ SOFTWARE.
 
 - 코드: https://github.com/google/GNM , 가중치: https://huggingface.co/google/gnm-v4 (리비전 `8d61589a34a9d2edbaf29a36bf280421f3aab632`, 게이트 없음)
 - 사용 범위: `tools/uncanny_head/`가 사용자가 직접 받은 `gnm_head.npz`와 `head_sparse_68.txt`를 읽습니다. GNM 코드와 데이터는 저장소에 넣지 않았습니다. 이 도구로 만든 머리는 GNM 파생물이므로 배포할 때 Apache-2.0 사본과 변경 표시를 함께 넣어야 합니다.
+- 멀티뷰 복원 실험(`tools/mv_recon/`)은 GNM의 메시 연결과 평균 머리를 `assets/third_party/nobody/gnm_pool.yhpool`에, 253개 정체성 축으로 맞춘 뒤 변형한 가상 인물의 머리를 `virtual29_gnm.yhuman`에 담습니다. 두 파일은 GNM Head의 **파생물**입니다. 바꾼 점: 피부 표면만 쓰고, UV를 Nobody 배치로 바꾸고, 2단계 세분화·변위·눈꺼풀 패치를 더했습니다. 정체성·표정 축 자체는 들어 있지 않습니다. 라이선스 원문: `assets/third_party/nobody/GNM_LICENSE.txt`(Apache-2.0).
 
 ## microsoft/DAViD 법선 모델 — MIT License (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
 
 - 가중치: `normal-model-vitl16_384.onnx`(SHA-256 `759cdfe092befb0ef3358caa346b581e03d454906c57c21d657022db99e461d3`), 코드와 가중치 모두 MIT. 백본의 사전학습 자료는 확인하지 못했습니다.
+- 전경 마스크 모델 `foreground-segmentation-model-vitl16_384.onnx`(SHA-256 `ff003d3c0dff61a19af4d3721716c4e7eeba3830e70e2b6abc53d6ecde8683bf`, 코드·가중치 MIT)는 `tools/mv_recon/view_inputs.py`가 실루엣을 뽑을 때 씁니다. 법선 모델도 같은 도구가 씁니다.
 - 사용 범위: `tools/uncanny_head/normals_david.py`가 로컬 CPU에서 사진의 표면 법선을 추정할 때만 씁니다. 실험 E3은 그 결과를 `tools/portrait_extract/fit_shape.py`에 넣어 가상 인물의 얼굴 굴곡을 맞췄습니다.
 
 ## google-ai-edge/mediapipe Face Landmarker — Apache License 2.0 (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
 
 - 모델: `face_landmarker.task`(float16, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`)
 - 사용 범위: `tools/uncanny_head/landmarks.py`와 실험 E3의 `tools/portrait_extract/landmark_map.py`·`fit_shape.py`가 로컬에서 얼굴 기준점을 찾을 때만 씁니다. 신원 식별에는 쓰지 않습니다.
+- `selfie_multiclass_256x256.tflite`(SHA-256 `c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0`): 모델 카드에 Apache License 2.0으로 적혀 있습니다. `tools/mv_recon/view_inputs.py`가 피부·머리카락·옷을 가를 때만 씁니다.
 
 ## black-forest-labs/FLUX.2-klein-4B — Apache License 2.0 (오프라인 초상 생성, 저장소·엔진·배포물 미포함)
 

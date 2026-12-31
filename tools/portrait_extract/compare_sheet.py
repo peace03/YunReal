@@ -1,6 +1,7 @@
 """Portrait beside one or more renders for every view of make_views.py.
 
 usage: compare_sheet.py <crops.json> <title=renders dir>[;<title=dir>...] <out.png> <view>=<portrait.png>... [--views a,b] [--cell 720] [--columns 2]
+A folder with {} in it is a file pattern: {} stands for the view without _soft (pictures that do not depend on the light).
 The sheet shows the input portrait, so it stays out of the repository.
 """
 
@@ -48,7 +49,8 @@ def main(args):
         portrait = portraits[source].crop([round(v) for v in (x0 * w, y0 * h, x1 * w, y1 * h)])
         images = [(portrait, "입력 가상 초상")]
         for title, folder in renders:
-            render = Image.open(os.path.join(folder, name + ".png")).convert("RGB")
+            path = folder.replace("{}", name.removesuffix("_soft")) if "{}" in folder else os.path.join(folder, name + ".png")
+            render = Image.open(path).convert("RGB")
             edge = (render.width - render.height) // 2
             images.append((render.crop((edge, 0, edge + render.height, render.height)), title))
         for k, (image, title) in enumerate(images):

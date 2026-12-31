@@ -11,6 +11,9 @@ folded age weights float4(0, 0, 1, 0) by AGE_WEIGHTS and added what stands behin
 eye); it also moved the reads of the person's maps to skin_maps.slang (YR_COMPACT, YR_POOL_CELLS; skin, uv_shading, corner_split,
 eye), split the eyelid patch from the shared mesh (triangle_corner, corner_uv: skin, visibility), packed previous_corners, the
 zone values (uv_raster) and the ray tree's corner numbers (bvh_refit), and gave hair_prepare the entry list_points.
+The multi-view reconstruction (option 2) took the age columns out of new persons: person_look.slang holds their neutral strengths, the
+macros LOOK, LOOK_AT, LOOK_OR, NEW_PERSON and NO_PORTRAIT_MARKS (nobody_common; used in skin, uv_shading, hair) choose between those and the
+columns of the original person, and what was painted after the original portrait stands behind them.
 """
 import re
 import sys
