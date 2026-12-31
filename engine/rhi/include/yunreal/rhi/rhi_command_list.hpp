@@ -47,8 +47,11 @@ public:
     virtual void copy_texture(TextureHandle dst, TextureHandle src) = 0;
 
     // New Phase 3 commands have default no-op bodies so existing test doubles keep compiling.
-    /// Indirect args: DispatchIndirectArguments {x,y,z} (3 x u32) at offset_bytes.
-    virtual void dispatch_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/ = 0) {}
+    /// Indirect args: DispatchIndirectArguments {x,y,z} (3 x u32) at offset_bytes. Timed when named.
+    virtual void dispatch_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/ = 0,
+                                   std::string_view /*debug_name*/ = {}) {}
+    /// Indirect args: 4 x u32 (vertex_count, instance_count, first_vertex, first_instance) at offset_bytes.
+    virtual void draw_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/ = 0) {}
     /// Indirect args: 5 x u32 per draw (index_count, instance_count, first_index, vertex_offset, first_instance).
     virtual void draw_indexed_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/,
                                        u32 /*draw_count*/) {}

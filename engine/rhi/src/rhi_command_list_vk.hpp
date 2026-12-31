@@ -65,7 +65,9 @@ public:
     void copy_buffer(BufferHandle src, BufferHandle dst, u64 size_bytes, u64 src_offset_bytes = 0,
                      u64 dst_offset_bytes = 0) override;
 
-    void dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0) override;
+    void dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0,
+                           std::string_view debug_name = {}) override;
+    void draw_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0) override;
     void draw_indexed_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
                                u32 draw_count) override;
     void set_meshlet_pipeline(MeshletPipelineHandle pipeline) override;

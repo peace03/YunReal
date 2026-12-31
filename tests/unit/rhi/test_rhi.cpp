@@ -1017,7 +1017,7 @@ TEST_CASE("RHI Phase 2 compute dispatch UAV, sampler, 2DArray/3D textures, copy_
     REQUIRE(device->validation_error_count() == 0);
 }
 
-TEST_CASE("RHI blend equations: alpha (default), additive and premultiplied", "[rhi][blend]") {
+TEST_CASE("RHI blend equations and draw_indirect", "[rhi][blend]") {
     auto dev_ret = yr::rhi::create_rhi_device({.backend = yr::rhi::BackendKind::Vulkan, .headless = true,
                                                .enable_validation = true, .enable_gpu_timestamps = false});
     if (!dev_ret) {
@@ -1044,7 +1044,13 @@ TEST_CASE("RHI blend equations: alpha (default), additive and premultiplied", "[
     auto rt = device->create_texture({.width = 8, .height = 8, .format = yr::rhi::Format::RGBA8_UNORM, .render_target = true});
     REQUIRE(rt.has_value());
 
-    const auto draw = [&](bool blend, yr::rhi::BlendEquation mode) {
+    // Two argument sets for draw_indirect: no instance, then the whole triangle.
+    auto indirect = device->create_buffer({.size_bytes = 32, .indirect_buffer = true, .debug_name = "DrawArgs"});
+    REQUIRE(indirect.has_value());
+    const std::array<yr::u32, 8> arguments{3, 0, 0, 0, 3, 1, 0, 0};
+    REQUIRE(device->upload_buffer(*indirect, {reinterpret_cast<const yr::u8*>(arguments.data()), sizeof(arguments)}).has_value());
+
+    const auto draw = [&](bool blend, yr::rhi::BlendEquation mode, std::optional<yr::u64> indirect_offset = {}) {
         yr::rhi::GraphicsPipelineDesc d{
             .vertex_shader = *vs,
             .fragment_shader = *fs,
@@ -1069,7 +1075,11 @@ TEST_CASE("RHI blend equations: alpha (default), additive and premultiplied", "[
                                .width = 8, .height = 8, .debug_name = "BlendModePass"});
         cmd.set_pipeline(*pso);
         cmd.set_vertex_buffer(0, *vb, 0);
-        cmd.draw({.vertex_count = 3});
+        if (indirect_offset) {
+            cmd.draw_indirect(*indirect, *indirect_offset);
+        } else {
+            cmd.draw({.vertex_count = 3});
+        }
         cmd.end_render_pass();
         cmd.end();
         REQUIRE(device->submit(cmd).has_value());
@@ -1091,6 +1101,18 @@ TEST_CASE("RHI blend equations: alpha (default), additive and premultiplied", "[
     CHECK(near(draw(true, yr::rhi::BlendEquation::Additive), {51, 115, 179, 255}));             // 0.2, 0.45, 0.7, dst alpha kept
     CHECK(near(draw(true, yr::rhi::BlendEquation::Premultiplied), {26, 153, 255, 255}));        // src + 0.5 * dst: 0.1, 0.6, 1.0
 
+    CHECK(near(draw(true, yr::rhi::BlendEquation::Additive, 16), {51, 115, 179, 255}));
+    CHECK(near(draw(true, yr::rhi::BlendEquation::Additive, 0), {51, 51, 51, 255})); // zero instances draw nothing
+    {
+        auto bad = device->create_command_list();
+        REQUIRE(bad.has_value());
+        (*bad)->begin();
+        (*bad)->draw_indirect(*indirect, 0); // outside a render pass
+        (*bad)->end();
+        CHECK_FALSE(device->submit(**bad).has_value());
+    }
+
+    device->destroy_buffer(*indirect);
     device->destroy_texture(*rt);
     device->destroy_buffer(*vb);
     device->destroy_shader(*fs);

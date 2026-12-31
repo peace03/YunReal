@@ -31,8 +31,12 @@ nvrhi::BufferHandle RhiCommandListVk::resolve_indirect_buffer(BufferHandle handl
     return b->buffer;
 }
 
-void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes) {
-    const DiagScope diag(*this, "dispatch_indirect", offset_bytes);
+void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
+                                         std::string_view debug_name) {
+    DiagScope diag(*this, "dispatch_indirect", offset_bytes);
+    if (!debug_name.empty()) {
+        diag.name = debug_name;
+    }
     if (recorded_error_.has_value()) {
         return;
     }
@@ -63,11 +67,71 @@ void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offse
         return;
     }
     const auto offset = static_cast<uint32_t>(offset_bytes);
-    recorded_ops_.push_back([this, vol = volatile_ops_, state, offset](nvrhi::ICommandList& cmd) {
+    nvrhi::TimerQueryHandle timer;
+    if (!debug_name.empty()) {
+        timer = device_.create_timer_query();
+        pending_timings_.push_back(
+            PendingTiming{.pass_name = std::string(debug_name), .draw_calls = 1, .triangles = 0, .timer_query = timer});
+    }
+    recorded_ops_.push_back([this, vol = volatile_ops_, state, offset, timer](nvrhi::ICommandList& cmd) {
+        if (timer) {
+            cmd.beginTimerQuery(timer);
+        }
         apply_volatile_ops(cmd, vol);
         cmd.setComputeState(state);
         cmd.dispatchIndirect(offset);
+        if (timer) {
+            cmd.endTimerQuery(timer);
+        }
     });
+}
+
+void RhiCommandListVk::draw_indirect(BufferHandle indirect_buffer, u64 offset_bytes) {
+    const DiagScope diag(*this, "draw_indirect", offset_bytes);
+    if (recorded_error_.has_value()) {
+        return;
+    }
+    if (!is_open_ || is_closed_ || !in_render_pass_) {
+        set_error(ErrorCode::InvalidArgument, "draw_indirect requires an open command list inside a render pass.");
+        return;
+    }
+    const auto* pipeline = device_.get_pipeline(current_pipeline_);
+    if (!pipeline || !pipeline->pipeline) {
+        set_error(ErrorCode::InvalidArgument, "No valid graphics pipeline bound for draw_indirect.");
+        return;
+    }
+    nvrhi::BufferHandle args = resolve_indirect_buffer(indirect_buffer, "draw_indirect");
+    if (!args) {
+        return;
+    }
+    if (offset_bytes % 4 != 0 || offset_bytes > std::numeric_limits<u32>::max() ||
+        offset_bytes + sizeof(nvrhi::DrawIndirectArguments) > device_.get_buffer(indirect_buffer)->desc.size_bytes) {
+        set_error(ErrorCode::InvalidArgument, "draw_indirect arguments exceed buffer bounds.");
+        return;
+    }
+
+    current_graphics_state_.vertexBuffers.resize(0);
+    for (size_t i = 0; i < vertex_buffer_slots_.size(); ++i) {
+        if (vertex_buffer_active_[i]) {
+            current_graphics_state_.vertexBuffers.push_back(vertex_buffer_slots_[i]);
+        }
+    }
+    current_graphics_state_.setIndexBuffer(nvrhi::IndexBufferBinding{});
+    current_graphics_state_.setIndirectParams(args);
+    if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings, "draw_indirect",
+                            BindPoint::Graphics)) {
+        current_graphics_state_.setIndirectParams(nullptr);
+        return;
+    }
+    const u32 state_index = stash_graphics_state(current_graphics_state_);
+    current_graphics_state_.setIndirectParams(nullptr);
+    const auto offset = static_cast<uint32_t>(offset_bytes);
+    recorded_ops_.push_back([this, vol = volatile_ops_, state_index, offset](nvrhi::ICommandList& cmd) {
+        apply_volatile_ops(cmd, vol);
+        cmd.setGraphicsState(recorded_graphics_states_[state_index]);
+        cmd.drawIndirect(offset);
+    });
+    ++current_pass_draw_calls_;
 }
 
 void RhiCommandListVk::draw_indexed_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
