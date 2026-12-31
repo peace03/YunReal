@@ -1,0 +1,138 @@
+{
+ "eye_distance_mm": 61.5,
+ "hair_mm": {
+  "top": 10,
+  "side": 5
+ },
+ "views": [
+  {
+   "name": "front",
+   "image": "flat_1.png",
+   "weight": 1.0,
+   "points": {
+    "k_sa_R": [
+     440,
+     491
+    ],
+    "k_sba_R": [
+     503,
+     714
+    ],
+    "k_sa_L": [
+     1088,
+     491
+    ],
+    "k_sba_L": [
+     1031,
+     711
+    ],
+    "al_R": [
+     697,
+     692
+    ],
+    "sbal_R": [
+     727,
+     727
+    ],
+    "kanat_ust_R": [
+     712,
+     657
+    ],
+    "delik_dis_R": [
+     723,
+     706
+    ],
+    "delik_on_R": [
+     738,
+     700
+    ],
+    "delik_ic_R": [
+     746,
+     709
+    ],
+    "delik_arka_R": [
+     734,
+     711
+    ],
+    "al_L": [
+     839,
+     692
+    ],
+    "sbal_L": [
+     810,
+     727
+    ],
+    "kanat_ust_L": [
+     824,
+     656
+    ],
+    "delik_dis_L": [
+     814,
+     706
+    ],
+    "delik_on_L": [
+     799,
+     700
+    ],
+    "delik_ic_L": [
+     791,
+     709
+    ],
+    "delik_arka_L": [
+     803,
+     711
+    ],
+    "c": [
+     768,
+     722
+    ]
+   },
+   "normals": "nr_front.npy"
+  },
+  {
+   "name": "deg45",
+   "image": "q45_3.png",
+   "weight": 0.6,
+   "points": {
+    "k_sa_L": [
+     691,
+     327
+    ],
+    "k_pa_L": [
+     722,
+     371
+    ],
+    "k_sba_L": [
+     639,
+     472
+    ]
+   },
+   "normals": "nr_deg45.npy"
+  },
+  {
+   "name": "side",
+   "image": "prof_1.png",
+   "weight": 0.6,
+   "points": {
+    "k_sa_L": [
+     652,
+     323
+    ],
+    "k_pa_L": [
+     690,
+     376
+    ],
+    "k_sba_L": [
+     606,
+     476
+    ]
+   },
+   "normals": "nr_side.npy"
+  }
+ ],
+ "options": {
+  "normal": 3.0,
+  "stretch": 0.15,
+  "wing_bend": 2.0
+ }
+}

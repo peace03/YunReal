@@ -4,7 +4,9 @@ usage: python port_shaders.py <wgsl folder> <out folder>         skin, eyes, lig
        python port_shaders.py <wgsl folder> <out folder> hair    only the hair files; nobody_common.slang stays as it is
 
 One-time tool. Hand edits made after the port, which a new run would drop: learned_sheen_fs (map_generator), empty_fs
-(shadow_atlas), the uint type of visibility_tex (skin) and wgsl_compat.slang.
+(shadow_atlas), the uint type of visibility_tex (skin) and wgsl_compat.slang. Experiment E3 added the last rows of SkinParams
+(nobody_common) and U.person (map_generator, in place of the constant KATM), the early returns on skin_params.person.x in
+skin and uv_shading, the factor person.y in kulakSizma, and shirt_over_skin (skin).
 """
 import re
 import sys

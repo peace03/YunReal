@@ -1,32 +1,29 @@
-"""Builds assets/third_party/nobody/adam58.yrnb from GPU inputs recorded in a headless run of the MIT web demo.
+"""Builds a portrait package (.yrnb) from GPU inputs recorded in a headless run of the MIT web demo.
 
-usage: python pack_data.py <capture folder> <original src folder> <out file>      (needs numpy, zstandard)
-The capture holds the exact buffers and textures the original uploads for its default person (age 58); no portrait, photo or
-image file is involved. Container: b"YRNB0001", u32 header size, JSON header, zstd blobs. See portrait_package.cpp.
+usage: python pack_data.py <capture folder> <original src folder> <out file> [--new-person <look.json>]      (needs numpy, zstandard)
+The capture holds the exact buffers and textures the page uploads for one person: its default one (adam58.yrnb) or, with the
+tables of tools/portrait_extract, a new one. No portrait, photo or image file is read here. --new-person also writes the
+settings of the skin map generator, which the engine otherwise takes from the 58-year-old, and leaves out what the shaders
+draw after his portraits. Container: b"YRNB0001", u32 header size, JSON header, zstd blobs. See portrait_package.cpp.
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 import numpy as np
 
 import cage
+from capture import Capture
 from yrnb import Package
 
-CAP, SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-LOG = json.loads((CAP / "log.json").read_text(encoding="utf-8"))
+CAP, SRC, OUT = Capture(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+EYE = 13248  # indices of the two eyeballs behind those of the skin
 package = Package()
 put = package.put
-
-
-def res(i, t):
-    return np.fromfile(CAP / f"res/{i}_0.bin", t)
-
-
-def data(i, t):
-    return np.fromfile(CAP / f"data/{i}.bin", t)
+res, data, find = CAP.res, CAP.data, CAP.find
 
 
 def mesh():
@@ -40,11 +37,14 @@ def mesh():
     first[welded[::-1]] = np.arange(len(welded))[::-1]
     diag = cage.diagonals(SRC, len(faces))
     tris = cage.triangles(faces, diag)
-    gold = res(556, np.uint32)[:945771].reshape(-1, 3)
+    corners = find("kose", "ucgen")
+    gold = CAP.first(corners, np.uint32)
+    patch_at = max(u[0] for u in CAP.uploads[corners])  # the eyelid patch is written behind skin and eyeballs
+    gold, eyes = gold[:patch_at // 4 - EYE].reshape(-1, 3), gold[patch_at // 4 - EYE:patch_at // 4].reshape(-1, 3)
     key = lambda t: (t[:, 0].astype(np.int64) << 40) + (t[:, 1].astype(np.int64) << 20) + t[:, 2]  # noqa: E731
     shown = np.isin(key(tris), key(gold))
     assert np.array_equal(tris[shown], gold)
-    pos = res(1955, np.float32).reshape(-1, 3)[:len(welded)].astype(np.float64)[first]
+    pos = res(find("gövde", "bas"), np.float32).reshape(-1, 3)[:len(welded)].astype(np.float64)[first]
     n0 = len(names)
 
     def cc(x):
@@ -66,84 +66,100 @@ def mesh():
     put("displacement", np.round(disp / scale).astype(np.int16), "delta")
     put("displacement_scale", np.array([[scale]], np.float32))
     put("clothing_hidden", np.packbits(~shown, bitorder="little"))
-    ten = res(561, np.float32).reshape(-1, 8)[:len(welded)][first]
+    ten = res(find("ten", "ten"), np.float32).reshape(-1, 8)[:len(welded)][first]
     lo, hi = ten.min(0), ten.max(0)
     put("skin_zone_range", np.stack([lo, hi]).astype(np.float32))
     put("skin_zones", np.round((ten - lo) / np.maximum(hi - lo, 1e-9) * 65535).astype(np.uint16), "delta")
     nv, eye0 = len(welded), 172575  # the original keeps 6720 shirt vertices between skin and eyes
-    prox = data(137, np.uint32)[:-13248].reshape(-1, 3)
+    prox = next(d for d in (data(int(f.stem), np.uint32) for f in sorted((CAP.dir / "data").glob("*.bin"), key=lambda p: int(p.stem)) if 600000 < f.stat().st_size < 1200000 and f.stat().st_size % 12 == 0)
+                if np.array_equal(d[-EYE:], eyes.ravel()))[:-EYE].reshape(-1, 3)
     put("proxy_triangles", prox[(prox < nv).all(1)], "delta")
-    put("eye_ball_positions", res(545, np.float32).reshape(-1, 3))
-    put("eye_ball_triangles", (res(556, np.uint32)[945771:959019].reshape(-1, 3) - eye0).astype(np.uint16), "delta")
+    put("eye_ball_positions", res(find("yerles", "konumG"), np.float32).reshape(-1, 3))
+    put("eye_ball_triangles", (eyes - eye0).astype(np.uint16), "delta")
     # Eyelid patch: coarse triangle numbers move from the clothed list to the full list.
     full = np.nonzero(shown)[0]
-    n, m, kb, nt = res(552, np.uint32)[:4]
-    k = res(2621, np.uint32).reshape(-1, 4)[:m].copy()
+    n = max(u[0] for u in CAP.uploads[find("kose", "uvler")]) // 8
+    k = res(find("yama", "yamaK"), np.uint32).reshape(-1, 4).copy()
     k[:, 0] = full[k[:, 0]]
     put("lid_patch_vertices", k, "delta")
-    put("lid_patch_coarse", res(2622, np.uint32).reshape(-1, 4)[:kb], "delta")
-    d = res(2623, np.uint32).reshape(-1, 2).copy()
+    put("lid_patch_coarse", res(find("yamaKaba", "yamaV"), np.uint32).reshape(-1, 4), "delta")
+    d = res(find("yama", "yamaD"), np.uint32).reshape(-1, 2).copy()
     d[:, 0] = full[d[:, 0]]
     put("lid_patch_nodes", d, "delta")
-    bits = np.unpackbits(res(553, np.uint32).view(np.uint8), bitorder="little")[:nt].astype(bool)
+    bits = np.unpackbits(res(find("ucgen", "yamaS"), np.uint32).view(np.uint8), bitorder="little")[:len(gold)].astype(bool)
     hide = np.zeros(len(tris), bool)
     hide[full[bits]] = True
     put("lid_patch_covers", np.packbits(hide, bitorder="little"))
-    raw = data(580, np.uint32).reshape(-1, 3) - n
+    raw = CAP.first(corners, np.uint32, patch_at).reshape(-1, 3) - n
     put("lid_patch_triangles", raw.astype(np.uint32), "delta")
 
 
 def assembled(tex, layer, size):
     """Texture layer put together from its recorded uploads (before anything is rendered into it)."""
     out = np.zeros((size, size, 4), np.uint8)
-    for x in LOG:
-        if x[0] == "wt" and x[1] == tex and x[2] == 0 and x[3][2] == layer:
-            (ox, oy, _), (w, h) = x[3], x[6][:2]
-            out[oy:oy + h, ox:ox + w] = data(x[4], np.uint8).reshape(h, w, 4)
+    for mip, origin, k, (w, h) in CAP.uploads[tex]:
+        if mip == 0 and origin[2] == layer:
+            out[origin[1]:origin[1] + h, origin[0]:origin[0] + w] = data(k, np.uint8).reshape(h, w, 4)
     return out
 
 
 def textures():
-    def grid(ids, layers):
-        parts = [data(i, np.uint16).reshape(layers, -1, 512, 4) for i in ids]
-        return np.concatenate(parts, 1)
-    put("skin_fields", grid((199, 200, 201), 8), "paeth", 3)
-    put("skin_colour_fields", grid((202, 203, 204), 5), "paeth", 3)
-    put("learned_grids", data(377, np.uint16).reshape(4, 96, 96, 4), "paeth")
-    put("param_layers", np.stack([assembled(1147, k, 2048) for k in (1, 2)]), "paeth")
-    put("iris_colour", res(353, np.uint8).reshape(2, 512, 2048, 4), "paeth", 1)
-    put("iris_height", res(354, np.uint16).reshape(2, 512, 2048, 1), "paeth", 3)
-    put("sclera_veins", res(355, np.uint8).reshape(2, 2048, 2048, 1), "paeth")
-    put("sclera_detail", res(356, np.uint8).reshape(2, 512, 512, 4), "paeth")
-    put("iris_caustic", res(357, np.uint16).reshape(16, 64, 64, 4), "paeth")
-    put("lash_occlusion", np.stack([res(i, np.uint8).reshape(128, 1024, 2) for i in (676, 685)]), "paeth")
-    put("ltc_table", res(566, np.uint16).reshape(1, 16, 16, 4))
-    put("hair_shadow", res(4760, np.uint8).reshape(2, 1024, 1024, 4), "paeth")
-    put("face_state", res(4768, np.uint16).reshape(2, 512, 512, 4), "paeth", 2)
-    put("blood_flow", res(2145, np.uint16).reshape(1, 512, 512, 4), "paeth", 2)
+    put("skin_fields", CAP.slices(find("harita", "P"), np.uint16), "paeth", 3)
+    put("skin_colour_fields", CAP.slices(find("harita", "B"), np.uint16), "paeth", 3)
+    put("learned_grids", CAP.slices(find("harita", "OG", size=[96, 96, 4]), np.uint16), "paeth")
+    colours = find("deri", "dRenk")
+    put("param_layers", np.stack([assembled(colours, k, 2048) for k in (1, 2)]), "paeth")
+    put("iris_colour", res(find("goz", "gzIrisRenk"), np.uint8).reshape(2, 512, 2048, 4), "paeth", 1)
+    put("iris_height", res(find("goz", "gzIrisYuk"), np.uint16).reshape(2, 512, 2048, 1), "paeth", 3)
+    put("sclera_veins", res(find("goz", "gzDamar"), np.uint8).reshape(2, 2048, 2048, 1), "paeth")
+    put("sclera_detail", res(find("goz", "gzDamar2"), np.uint8).reshape(2, 512, 512, 4), "paeth")
+    put("iris_caustic", res(find("goz", "gzKostik"), np.uint16).reshape(16, 64, 64, 4), "paeth")
+    put("lash_occlusion", np.stack([res(find("goz", "gzKirpik", i), np.uint8).reshape(128, 1024, 2) for i in (0, 1)]), "paeth")
+    put("ltc_table", res(find("deri", "ltcT"), np.uint16).reshape(1, 16, 16, 4))
+    put("hair_shadow", res(find("deri", "kilH"), np.uint8).reshape(2, 1024, 1024, 4), "paeth")
+    put("face_state", res(find("deri", "yuzH"), np.uint16).reshape(2, 512, 512, 4), "paeth", 2)
+    put("blood_flow", res(find("yerles", "kanH", 0, [512, 512]), np.uint16).reshape(1, 512, 512, 4), "paeth", 2)
 
 
 def tables():
-    for name, i, c in (("crease_grid", 702, 2), ("crease_list", 703, 1), ("crease_parts", 704, 4), ("spot_grid", 705, 2),
-                       ("spot_list", 706, 1), ("spot_strokes", 707, 4), ("dictionary_strokes", 1480, 8),
-                       ("groove_strokes", 1495, 8), ("relief_atoms", 1502, 8), ("ear_relief_atoms", 1518, 8),
-                       ("colour_atoms", 1781, 8), ("ear_colour_atoms", 1796, 8), ("ear_map", 1517, 4), ("skin_constants", 16, 4)):
-        put(name, res(i, np.uint32).reshape(-1, c))
+    for name, var, c in (("crease_grid", "pk", 2), ("crease_list", "pi", 1), ("crease_parts", "pl", 4), ("spot_grid", "ik", 2), ("spot_list", "ii", 1), ("spot_strokes", "il", 4)):
+        put(name, CAP.first(find("harita", var, 0), np.uint32).reshape(-1, c))
+    for number, name in enumerate(("dictionary_strokes", "groove_strokes")):
+        put(name, CAP.first(find("harita", "sz", number), np.uint32).reshape(-1, 8))
+    for number, name in enumerate(("relief_atoms", None, "ear_relief_atoms", "colour_atoms", "ear_colour_atoms")):  # the second is another state of the ear
+        if name:
+            put(name, CAP.first(find("harita", "at", number), np.uint32).reshape(-1, 8))
+    put("ear_map", CAP.first(find("harita", "CI"), np.uint32).reshape(-1, 4))
+    put("skin_constants", CAP.first(find("deri", "sabitT"), np.uint32).reshape(-1, 4))
     # Start values of the skin node buffer: hair follicles, cell tile numbers, dome table (skin place and zone values).
-    put("follicles", data(214, np.uint32).reshape(-1, 1))
-    put("cell_tiles", data(211, np.uint32).reshape(-1, 1))
-    put("dome_table", data(212, np.uint32).reshape(-1, 8))
-    put("skin_settings", res(1908, np.uint32).reshape(-1, 4))
-    for name, i in (("eye_left", 675), ("eye_right", 684), ("eye_left_frame", 693), ("eye_right_frame", 695)):
-        put(name, res(i, np.uint32).reshape(-1, 4))
-    put("head_pose", np.fromfile(CAP / "views/front_560.bin", np.uint32).reshape(-1, 4))
-    for name, i, t, c in (("eye_mesh_positions", 319, np.float32, 3), ("eye_mesh_normals", 320, np.float32, 3),
-                          ("eye_mesh_params", 321, np.float32, 4)):
-        put(name, res(i, t).reshape(-1, c))
-    put("eye_mesh_indices", data(13, np.uint32).reshape(-1, 3), "delta")
+    nodes = find("deri", "dDug")
+    put("follicles", CAP.first(nodes, np.uint32).reshape(-1, 1))
+    put("cell_tiles", CAP.first(nodes, np.uint32, 16777216).reshape(-1, 1))
+    put("dome_table", CAP.first(nodes, np.uint32, 16793600).reshape(-1, 8))
+    put("skin_settings", res(find("deri", "dA"), np.uint32).reshape(-1, 4))
+    put("eye_left", res(find("kapak paket", "gyL"), np.uint32).reshape(-1, 4))
+    put("eye_right", res(find("kapak paket", "gyR"), np.uint32).reshape(-1, 4))
+    for number, name in enumerate(("eye_left_frame", "eye_right_frame")):
+        put(name, res(find("gozHazir", "gzEk", number, 48), np.uint32).reshape(-1, 4))
+    put("head_pose", res(find("deri", "durus"), np.uint32).reshape(-1, 4))
+    for name, var, c in (("eye_mesh_positions", "agP", 3), ("eye_mesh_normals", "agN", 3), ("eye_mesh_params", "agE", 4)):
+        put(name, res(find("kapak ag", var), np.float32).reshape(-1, c))
+    put("eye_mesh_indices", data(CAP.files(350736)[0], np.uint32).reshape(-1, 3), "delta")
+
+
+def person():
+    """struct PersonSettings of portrait_package.hpp."""
+    u = next(CAP.data(k, np.uint32) for i, v in sorted(CAP.uses.items()) if ("harita", "u") in v and CAP.size(i) == 96 for _, k in CAP.uploads[i])
+    code = next(q[2]["code"] for q in CAP.objects.values() if q[1] == "module" and q[2].get("label") == "harita")
+    fold = float(re.search(r"const KATM = ([\d.]+);", code)[1])
+    look = json.loads(Path(sys.argv[sys.argv.index("--new-person") + 1]).read_text(encoding="utf-8"))  # {"ear_glow", "neckline" (32 heights)}
+    own = np.array([0, fold, look["ear_glow"], 1, *look["neckline"]], np.float32)
+    put("person_settings", np.concatenate([[u[2], 0, 0, 0], u[4:12], u[16:24], own.view(np.uint32)]).astype(np.uint32).reshape(-1, 4))
 
 
 mesh()
 textures()
 tables()
+if "--new-person" in sys.argv:
+    person()
 package.write(OUT)
