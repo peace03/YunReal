@@ -26,7 +26,7 @@ YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지)에서 일을 시�
 
 ## 앞단: 새 게임이면 브리프부터
 
-장면도 브리프도 없이 "이런 게임을 만들고 싶다"로 시작하면 도메인 스킬보다 `yunreal-game-brief`를 먼저 쓴다: 질문 1라운드 → `game-brief.md` 1페이지 → `scripts/brief_to_slice.py`가 엔진 MCP로 그레이박스 수직 슬라이스를 만들고 품질 게이트·개선 루프로 점수를 낸다. 슬라이스가 생긴 뒤의 일(장면 편집·룩·성능·오디오…)은 아래 표로 고른다. 선택 모델(TTS 등)은 `yunreal setup --packs <id>`(`packs/packs.json`)로 받는다.
+장면도 브리프도 없이 "이런 게임을 만들고 싶다"로 시작하면 도메인 스킬보다 `yunreal-game-brief`를 먼저 쓴다: 질문 1라운드 → `game-brief.md` 1페이지 → `scripts/brief_to_slice.py`가 엔진 MCP로 그레이박스 수직 슬라이스를 만들고 품질 게이트·개선 루프로 점수를 낸다. 슬라이스가 생긴 뒤의 일(장면 편집·룩·성능·오디오…)은 아래 표로 고른다. 재미 장치(콤보·위험과 보상·긴장 조절 등)의 선정과 수치는 `game-fun-mechanics` 스킬을 따른다. 선택 모델(TTS 등)은 `yunreal setup --packs <id>`(`packs/packs.json`)로 받는다.
 
 ## 공통 규칙(모든 도메인)
 

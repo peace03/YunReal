@@ -19,7 +19,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SRC = os.path.join(REPO, ".claude", "skills")
 DST = os.path.join(REPO, ".agents", "skills")
 PREFIX = "yunreal-"
-SHARED = ("story-narrative-spec", "ui-layout-spec")
+SHARED = ("game-fun-mechanics", "story-narrative-spec", "ui-layout-spec")
 
 
 def mirrored(name):

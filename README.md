@@ -151,5 +151,6 @@ YunReal/
 - [05. AI 브릿지, MCP 및 백그라운드 입력](docs/architecture/05-ai-bridge-and-mcp.md)
 - [06. Orca 오케스트레이션 DAG](docs/architecture/06-orchestration-dag.md)
 - [07. AI VFX 레시피 v0와 헤드리스 리뷰 시트](docs/architecture/07-ai-vfx-review.md)
+- [게임플레이 로드맵 — 재미 메커닉 3계층](docs/GAMEPLAY_ROADMAP.md)
 - [외부 앱 백그라운드 제어 조사](docs/research/background-input-external-apps.md)
 - [웹 자료 열람 도구 조사](docs/research/web-reading-tools.md)

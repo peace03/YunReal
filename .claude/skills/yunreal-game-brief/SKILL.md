@@ -27,6 +27,7 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
    - 사용자가 주지 않은 값은 채우되 끝에 `*(guessed)*`, "알아서 해"에 대한 답은 `*(provisional)*`를 붙인다. 표시 없는 값 = 사용자가 말한 값.
    - 한 화면을 넘기지 않는다. 두 문단이 필요하면 브리프가 아니라 설계 문서다.
    - `## Build hints`의 `- key: value` 줄은 빌더가 읽는다: `archetype`(interior/exterior), `zones`(2~4), `objectives`(door, valve, collect, drawer, terminal 중 쉼표 목록, 구역 순서대로 반복), `mood`(자유 문장: night·fog·rain·sunset·dark·warm·neon…), `palette`(위 단어), `seed`(정수). 비우면 본문 낱말에서 추정하고 보고서 `guessed`에 남긴다.
+   - **재미 메커닉(필수)**: 작성 직후 `game-fun-mechanics` 스킬을 읽고 `python -P scripts/game_fun.py --brief <brief.md>`를 실행한다. 브리프의 `## Fun mechanics`(핵심 3~5개·적용 위치)와 `## Forbidden checklist`, 옆의 `fun_tuning.json`(초기 수치)이 채워진다. 추정 장르가 틀리면 Build hints에 `- genre:` 또는 `- mechanics:`를 적고 `--force`로 다시 만든다. 이 두 절은 1페이지 제한에서 제외한다.
 3. **빌드 + 판정 + 루프**(릴리스 플레이어 필요, `yunreal-perf` 함정 참고):
    `. .\scripts\vulkan_env.ps1; python -P scripts/brief_to_slice.py --brief <brief.md> --out <슬라이스 폴더> [--seed-defect]`
    - `--out`은 저장소 안 폴더, 또는 `yunreal.project.json`이 있는 외부 게임 프로젝트 안 폴더다. 프로젝트 세션에서는 이 명령을 엔진 루트에서 실행하고 `--out <프로젝트 폴더>/slices/<이름>`처럼 절대 경로를 준다. 그 밖의 폴더는 거부한다.
@@ -48,11 +49,13 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
 ## 범위와 한계
 
 - 첫 슬라이스는 **그레이박스**다: 기본 도형 + 팔레트 재질 + 조명·하늘·날씨·안개 + 1인칭 이동·잡기(`samples/upsilon/scripts/fp_interact.ts` 복사본) + 상호작용 물체(`Interactable` door·valve·drawer·cable_plug·prop). 사실적 에셋은 `yunreal-asset-mesh`, 지형은 `yunreal-world`, 룩은 `yunreal-render-look`으로 이어 간다.
+- 선정한 재미 메커닉은 슬라이스에 자동 구현되지 않는다. 다음 단계 게임 스크립트가 `fun_tuning.json`을 따라 구현한다.
 - 승패 규칙·UI·적 AI는 만들지 않는다(브리프의 `Goal & fail state`는 다음 단계 스크립트의 수용 기준으로 남긴다).
 - 에이전트 수십 개·스튜디오 역할 체계는 쓰지 않는다. 이 스킬 하나 + 스크립트 두 개(`scripts/slice_plan.py`, `scripts/brief_to_slice.py`)가 전부다.
 
 ## 연계
 
+- 재미 메커닉 선정·수치·금지 게이트: `game-fun-mechanics`.
 - 스토리·퀘스트·NPC 대사·분기·컷신: `story-narrative-spec`(비트 시트 선작성 + 검수 게이트 4개).
 - 무료 에셋 가져오기(game-assets MCP, CC0 기본): `yunreal-asset-mesh`.
 - 슬라이스 이후 작업: `yunreal-expert`(도메인 라우터). 점수·보정 규칙 세부: `yunreal-quality-loop`. 장면 편집: `yunreal-scene`. 예산·프레임: `yunreal-perf`.

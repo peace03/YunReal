@@ -1,0 +1,363 @@
+{
+ "schema_version": 1,
+ "genres": {
+  "narrative": {
+   "label": "탐색·스릴러·내러티브",
+   "core": [
+    "tools_open_world",
+    "systems_collide",
+    "tension_release",
+    "telegraphed_danger"
+   ],
+   "words": [
+    "explor",
+    "mystery",
+    "thriller",
+    "horror",
+    "narrative",
+    "story",
+    "investigat",
+    "detective",
+    "puzzle",
+    "escape",
+    "탐색",
+    "탐험",
+    "스릴러",
+    "내러티브",
+    "이야기",
+    "추리",
+    "수사",
+    "공포",
+    "퍼즐",
+    "탈출"
+   ]
+  },
+  "action": {
+   "label": "액션·전투",
+   "core": [
+    "telegraphed_danger",
+    "perfect_timing",
+    "combo_meter",
+    "hard_counters",
+    "one_resource"
+   ],
+   "words": [
+    "action",
+    "combat",
+    "fight",
+    "battle",
+    "shooter",
+    "boss",
+    "brawl",
+    "액션",
+    "전투",
+    "격투",
+    "슈팅",
+    "보스",
+    "싸우",
+    "검술"
+   ]
+  },
+  "roguelite": {
+   "label": "로그라이트·서바이벌",
+   "core": [
+    "pick_one_of_three",
+    "synergy",
+    "press_your_luck",
+    "closing_space",
+    "instant_retry"
+   ],
+   "words": [
+    "rogue",
+    "surviv",
+    "wave",
+    "battle royale",
+    "roguelike",
+    "로그라이",
+    "로그라이크",
+    "서바이벌",
+    "생존",
+    "웨이브",
+    "배틀로얄"
+   ]
+  },
+  "racing": {
+   "label": "레이싱·플랫포머",
+   "core": [
+    "race_ghost",
+    "hidden_shortcut",
+    "risk_reward",
+    "so_close",
+    "instant_retry"
+   ],
+   "words": [
+    "racing",
+    "race",
+    "platformer",
+    "parkour",
+    "time attack",
+    "speedrun",
+    "drift",
+    "레이싱",
+    "경주",
+    "플랫포머",
+    "점프",
+    "파쿠르",
+    "타임어택",
+    "질주"
+   ]
+  }
+ },
+ "mechanics": {
+  "risk_reward": {
+   "no": 1,
+   "name": "Risk and Reward",
+   "where": "갈림길: 안전 경로와 3배 위험 경로를 입구에서 노출",
+   "forbid": "선택 전에 위험이나 보상을 숨기지 않는다",
+   "engine": "script",
+   "params": {
+    "safe_reward_mult": 1.0,
+    "risk_reward_mult": 3.0,
+    "preview_s": 2.0
+   }
+  },
+  "press_your_luck": {
+   "no": 2,
+   "name": "Press Your Luck",
+   "where": "목표 달성 직후의 계속/뱅킹 선택",
+   "forbid": "자동 뱅킹을 하지 않고 실패 확률을 속이지 않는다",
+   "engine": "script",
+   "params": {
+    "pot_mult_per_step": 1.6,
+    "fail_chance_start": 0.1,
+    "fail_chance_per_step": 0.1
+   }
+  },
+  "combo_meter": {
+   "no": 3,
+   "name": "Combo Meter",
+   "where": "전투의 타격 판정 지점",
+   "forbid": "한 기술 반복만으로 콤보가 유지되지 않는다",
+   "engine": "script",
+   "params": {
+    "timer_s": 2.0,
+    "mult_per_hit": 0.1,
+    "mult_max": 3.0,
+    "pitch_per_hit": 0.05,
+    "pitch_max": 1.5,
+    "no_gain_repeat_window": 2
+   }
+  },
+  "perfect_timing": {
+   "no": 4,
+   "name": "Perfect Timing",
+   "where": "방어·회피·타격 입력 판정",
+   "forbid": "타이밍 단서를 숨기지 않고 일반 판정을 유지한다",
+   "engine": "tier3",
+   "params": {
+    "perfect_window_ms": 100,
+    "normal_window_ms": 300,
+    "reward_mult": 3.0,
+    "flash_ms": 80
+   }
+  },
+  "pick_one_of_three": {
+   "no": 5,
+   "name": "Pick One of Three",
+   "where": "구역을 끝낼 때의 일시정지 선택",
+   "forbid": "언제나 1순위인 선택지를 두지 않는다",
+   "engine": "script",
+   "params": {
+    "choices": 3,
+    "interval_s": 90,
+    "time_scale_while_picking": 0.0
+   }
+  },
+  "synergy": {
+   "no": 6,
+   "name": "Synergy",
+   "where": "아이템·능력 획득과 적용 시점",
+   "forbid": "덧셈뿐인 조합이나 상한 없는 곱연산을 두지 않는다",
+   "engine": "tier3",
+   "params": {
+    "tags_per_item_max": 2,
+    "pair_mult": 1.5,
+    "total_mult_max": 4.0
+   }
+  },
+  "hard_counters": {
+   "no": 7,
+   "name": "Hard Counters",
+   "where": "적 스폰 구성",
+   "forbid": "색만 다른 적을 두지 않고 한 수단으로 모두 해결되지 않는다",
+   "engine": "script",
+   "params": {
+    "types": 3,
+    "strong_mult": 2.0,
+    "weak_mult": 0.5,
+    "min_types_per_wave": 2
+   }
+  },
+  "one_resource": {
+   "no": 8,
+   "name": "One Resource, Two Uses",
+   "where": "회복과 특수공격 입력",
+   "forbid": "시간 경과 자동 회복을 넣지 않는다",
+   "engine": "script",
+   "params": {
+    "max": 100,
+    "heal_cost": 40,
+    "heal_hp": 30,
+    "special_cost": 60,
+    "gain_per_hit": 8,
+    "regen_per_s": 0
+   }
+  },
+  "telegraphed_danger": {
+   "no": 9,
+   "name": "Telegraphed Danger",
+   "where": "적·함정의 모든 공격",
+   "forbid": "같은 예고로 다른 공격을 하지 않는다",
+   "engine": "tier3",
+   "params": {
+    "windup_s": 0.6,
+    "strike_s": 0.1,
+    "recover_s": 0.8
+   }
+  },
+  "power_spike": {
+   "no": 10,
+   "name": "Power Spike",
+   "where": "압박 구간 직후",
+   "forbid": "남발하지 않고 종료 3초 전에 경고한다",
+   "engine": "script",
+   "params": {
+    "duration_s": 10,
+    "end_warning_s": 3,
+    "min_interval_s": 90,
+    "pressure_before_s": 30
+   }
+  },
+  "comeback": {
+   "no": 11,
+   "name": "Comeback",
+   "where": "점수·순위 격차가 벌어진 시점",
+   "forbid": "승리를 보장하거나 선두를 억지로 너프하지 않는다",
+   "engine": "script",
+   "params": {
+    "max_reward_mult": 2.0
+   }
+  },
+  "closing_space": {
+   "no": 12,
+   "name": "Closing Space",
+   "where": "라운드 진행에 따른 안전 구역",
+   "forbid": "예고 없이 줄이거나 도달 불가능한 구역을 만들지 않는다",
+   "engine": "script",
+   "params": {
+    "stages": 5,
+    "radius_scale": 0.75,
+    "warning_s": 30,
+    "outside_damage_per_s": 5
+   }
+  },
+  "so_close": {
+   "no": 13,
+   "name": "So Close",
+   "where": "실패 화면",
+   "forbid": "실제보다 가깝게 보이는 가짜 아슬아슬을 만들지 않는다",
+   "engine": "tier3",
+   "params": {
+    "show_percent": true,
+    "best_marker": true,
+    "retry_enable_s": 0.3
+   }
+  },
+  "instant_retry": {
+   "no": 14,
+   "name": "Instant Retry",
+   "where": "실패 직후",
+   "forbid": "씬 리로드를 하지 않고 긴 사망 연출을 강제하지 않는다",
+   "engine": "tier3",
+   "params": {
+    "max_restart_s": 1.0,
+    "death_anim_max_s": 0.5,
+    "skippable": true
+   }
+  },
+  "surprise_reward": {
+   "no": 15,
+   "name": "Surprise Reward",
+   "where": "보상 상자·구역 완료",
+   "forbid": "현금·유료 재화와 연결하지 않고 확률을 숨기지 않는다",
+   "engine": "script",
+   "params": {
+    "jackpot_chance": 0.05,
+    "pity": 30,
+    "reveal_s": 2.0
+   }
+  },
+  "race_ghost": {
+   "no": 16,
+   "name": "Race Your Ghost",
+   "where": "코스 반복 주행",
+   "forbid": "고스트에 충돌을 주지 않고 규칙이 다른 기록과 비교하지 않는다",
+   "engine": "tier3",
+   "params": {
+    "record_hz": 20,
+    "opacity": 0.4
+   }
+  },
+  "hidden_shortcut": {
+   "no": 17,
+   "name": "Hidden Shortcut",
+   "where": "주 동선 옆의 우회로",
+   "forbid": "시각 단서 없는 지름길이나 조작 없는 이득을 두지 않는다",
+   "engine": "script",
+   "params": {
+    "time_saving_min": 0.1,
+    "time_saving_max": 0.15
+   }
+  },
+  "tension_release": {
+   "no": 18,
+   "name": "Tension and Release",
+   "where": "긴장 피크 사이",
+   "forbid": "5분 이상 상시 전투를 만들지 않는다",
+   "engine": "tier3",
+   "params": {
+    "rest_min_s": 20,
+    "rest_s": 25,
+    "rest_max_s": 30
+   }
+  },
+  "tools_open_world": {
+   "no": 19,
+   "name": "Tools That Open the World",
+   "where": "첫 구역의 못 가는 곳과 이후의 도구 획득",
+   "forbid": "도구를 1회용 열쇠로 만들지 않는다",
+   "engine": "script",
+   "params": {
+    "uses_per_tool_min": 3,
+    "show_lock_before_tool": true
+   }
+  },
+  "systems_collide": {
+   "no": 20,
+   "name": "Systems That Collide",
+   "where": "장면 전체의 태그 엔티티",
+   "forbid": "장소 전용 스크립트 반응이나 창의적 해법 차단을 하지 않는다",
+   "engine": "tier3",
+   "params": {
+    "elements": [
+     "fire",
+     "water",
+     "wind",
+     "electric",
+     "sound"
+    ],
+    "min_reactions": 6
+   }
+  }
+ }
+}

@@ -40,6 +40,7 @@ def _load(name):
 
 
 sp = _load("slice_plan")
+fun = _load("game_fun")
 qg = _load("quality_gate")
 rf = _load("refine_loop")
 REPO = qg.REPO
@@ -176,6 +177,8 @@ def brief_to_slice(brief_path, out_dir, exe, seed_defect=False, max_iter=3, gpu_
     rep.update({k: plan[k] for k in ("name", "title", "archetype", "hints", "guessed", "mood", "palette", "zones", "objectives")})
     rep["entity_count"] = len(plan["entities"])
     os.makedirs(out_dir, exist_ok=True)
+    cfg = fun.apply(brief_path, out_dir)  # fun mechanics -> brief sections + <out>/fun_tuning.json
+    rep["fun"] = {"genre": cfg["genre"], "mechanics": [m["id"] for m in cfg["mechanics"]]}
     t = time.perf_counter()
     scene_rel, build_errs = build_scene(plan, out_dir, exe, log_dir)
     timings["build_s"] = round(time.perf_counter() - t, 3)
@@ -244,6 +247,7 @@ def self_test():
     assert ext["mood"]["weather"] == "fog" and "archetype" in ext["guessed"]
     d = seeded_defect(p1)
     assert d[-1]["value"]["parent"] == "SeedStack"
+    fun.self_test()
     print("brief_to_slice self-test OK")
     return 0
 

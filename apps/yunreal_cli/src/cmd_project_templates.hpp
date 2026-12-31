@@ -281,6 +281,15 @@ yunreal_player --project <이 폴더> --headless --frames 5
 이 폴더에서 AI 에이전트를 열면 `.mcp.json`의 `yunreal` 서버(엔진 `scripts/yunreal_mcp.bat`)가 연결됩니다.
 엔진 스킬의 `scripts/...` 경로는 엔진 루트 기준입니다(`@ENGINE@/scripts/...`).
 
+## 게임 재미 메커닉
+
+새 게임 기획은 `yunreal-game-brief` 스킬로 `game-brief.md`를 쓴 뒤 아래 명령을 실행합니다(`game-fun-mechanics` 스킬).
+장르별 핵심 메커닉 3~5개, 금지 체크리스트, 초기 수치 `fun_tuning.json`이 만들어집니다.
+
+```powershell
+python -P @ENGINE@/scripts/game_fun.py --brief <이 폴더>/game-brief.md
+```
+
 ## 스토리
 
 시나리오·퀘스트·NPC 대사·분기·컷신은 `story-narrative-spec` 스킬을 따릅니다.

@@ -27,6 +27,12 @@
 ## Goal & fail state
 - [목표와 끝나는 조건]
 
+## Fun mechanics
+<!-- 비워 둔다. `python -P scripts/game_fun.py --brief <이 파일>`이 장르별 핵심 메커닉 3~5개와 적용 위치를 채운다. -->
+
+## Forbidden checklist
+<!-- 위 명령이 선정 메커닉의 금지 항목을 채운다. 완료 전에 하나씩 확인한다. -->
+
 ## Slice scope
 - [ ] 구역 1: …
 - [ ] 구역 2: …
@@ -35,7 +41,8 @@
 - [사용자가 원하지 않는 것]
 
 ## Build hints
-<!-- brief_to_slice.py가 읽는 키. 비우면 본문에서 추정한다. -->
+<!-- brief_to_slice.py가 읽는 키. 비우면 본문에서 추정한다.
+     선택 키: genre(narrative|action|roguelite|racing), mechanics(game-fun-mechanics의 ID 3~5개). -->
 - archetype: interior
 - zones: 3
 - objectives: collect, door

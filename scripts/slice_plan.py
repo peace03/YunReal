@@ -75,7 +75,10 @@ def parse_brief(text):
 
 
 def _words(brief):
-    return " ".join([brief["title"], *brief["fields"].values(), *brief["sections"].values()]).lower()
+    # the generated fun-mechanics sections (game_fun.py) must not steer archetype / palette / mood
+    skip = ("fun mechanics", "forbidden checklist")
+    return " ".join([brief["title"], *brief["fields"].values(),
+                     *(v for k, v in brief["sections"].items() if k not in skip)]).lower()
 
 
 def _slug(title):

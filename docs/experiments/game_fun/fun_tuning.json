@@ -1,0 +1,86 @@
+{
+ "schema_version": 1,
+ "genre": "action",
+ "genre_guessed": true,
+ "fixed_dt_hz": 60,
+ "mechanics": [
+  {
+   "id": "telegraphed_danger",
+   "no": 9,
+   "name": "Telegraphed Danger",
+   "zone": 1,
+   "where": "적·함정의 모든 공격",
+   "engine": "engine module not implemented (tier 3)",
+   "forbid": "같은 예고로 다른 공격을 하지 않는다",
+   "params": {
+    "windup_s": 0.6,
+    "strike_s": 0.1,
+    "recover_s": 0.8
+   }
+  },
+  {
+   "id": "perfect_timing",
+   "no": 4,
+   "name": "Perfect Timing",
+   "zone": 2,
+   "where": "방어·회피·타격 입력 판정",
+   "engine": "engine module not implemented (tier 3)",
+   "forbid": "타이밍 단서를 숨기지 않고 일반 판정을 유지한다",
+   "params": {
+    "perfect_window_ms": 100,
+    "normal_window_ms": 300,
+    "reward_mult": 3.0,
+    "flash_ms": 80
+   }
+  },
+  {
+   "id": "combo_meter",
+   "no": 3,
+   "name": "Combo Meter",
+   "zone": 1,
+   "where": "전투의 타격 판정 지점",
+   "engine": "implement in game script",
+   "forbid": "한 기술 반복만으로 콤보가 유지되지 않는다",
+   "params": {
+    "timer_s": 2.0,
+    "mult_per_hit": 0.1,
+    "mult_max": 3.0,
+    "pitch_per_hit": 0.05,
+    "pitch_max": 1.5,
+    "no_gain_repeat_window": 2
+   }
+  },
+  {
+   "id": "hard_counters",
+   "no": 7,
+   "name": "Hard Counters",
+   "zone": 2,
+   "where": "적 스폰 구성",
+   "engine": "implement in game script",
+   "forbid": "색만 다른 적을 두지 않고 한 수단으로 모두 해결되지 않는다",
+   "params": {
+    "types": 3,
+    "strong_mult": 2.0,
+    "weak_mult": 0.5,
+    "min_types_per_wave": 2
+   }
+  },
+  {
+   "id": "one_resource",
+   "no": 8,
+   "name": "One Resource, Two Uses",
+   "zone": 1,
+   "where": "회복과 특수공격 입력",
+   "engine": "implement in game script",
+   "forbid": "시간 경과 자동 회복을 넣지 않는다",
+   "params": {
+    "max": 100,
+    "heal_cost": 40,
+    "heal_hp": 30,
+    "special_cost": 60,
+    "gain_per_hit": 8,
+    "regen_per_s": 0
+   }
+  }
+ ]
+}
