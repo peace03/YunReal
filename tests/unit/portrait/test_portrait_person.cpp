@@ -115,3 +115,27 @@ TEST_CASE("Portrait persons read the topology from their pool and reject another
     CHECK_FALSE(stranger->attach(*pool).has_value());
     CHECK_FALSE(PortraitPackage::parse(renamed(person_bytes, "compact", "someday"), PackageKind::Person).has_value());
 }
+
+TEST_CASE("Portrait person on the GNM topology", "[portrait]") {
+    const auto pool = PortraitPackage::parse(file_bytes("gnm_pool.yhpool"), PackageKind::Pool);
+    const auto nobody_pool = PortraitPackage::parse(file_bytes("human_pool.yhpool"), PackageKind::Pool);
+    auto person = PortraitPackage::parse(file_bytes("virtual29_gnm.yhuman"), PackageKind::Person);
+    REQUIRE((pool.has_value() && nobody_pool.has_value() && person.has_value()));
+    auto stranger = PortraitPackage::parse(file_bytes("virtual29_gnm.yhuman"), PackageKind::Person);
+    CHECK_FALSE(stranger->attach(*nobody_pool).has_value());
+
+    REQUIRE(person->attach(*pool).has_value());
+    const auto mesh = build_portrait_mesh(*person);
+    REQUIRE(mesh.has_value());
+    CHECK(mesh->skin_triangles == 12'410 * 16 * 2); // two subdivision steps, not three
+    const auto settings = read_person_settings(*person);
+    REQUIRE(settings.has_value());
+    CHECK(settings->portrait_marks == 0.0f);
+    // No table of the 58-year-old is left in the file.
+    const auto constants = person->read("skin_constants");
+    REQUIRE(constants.has_value());
+    CHECK(std::ranges::all_of(constants->as<u8>(), [](u8 v) { return v == 0; }));
+    const auto hair = load_hair(*person, mesh->skin_triangles);
+    REQUIRE(hair.has_value());
+    CHECK(hair->strand_count > 20'000);
+}

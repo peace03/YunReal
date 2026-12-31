@@ -131,15 +131,19 @@ def packed(P, tiles):
 LID_EDGE = (159, 145, 386, 374, 33, 263, 133, 362, 158, 385, 153, 380, 161, 388, 163, 390)
 
 
-def calm_lids(C, place, marks):
+def calm_lids(C, G, place, marks):
     """Colour of the skin round the eyes without its finest part. It was read from the portraits over another head: a fold or a lash
-    that was a millimetre off left red and brown patches on the lids."""
+    that was a millimetre off left red and brown patches on the lids. The generator adds layer 4 to a grid with steps of 4 mm, so the
+    sum has to become smooth: smoothing the layer alone leaves the patches of the grid that it used to cancel."""
+    at = (np.arange(N) + 0.5) / N * G.shape[1] - 0.5
+    coarse = [ndimage.map_coordinates(G[0, ..., c], np.meshgrid(at, at, indexing="ij"), order=3, mode="nearest", prefilter=False) for c in (0, 1)]
     far = np.sqrt(np.min([((place - marks[i]) ** 2).sum(-1) for i in LID_EDGE], 0))
     near = np.clip((17 - far) / 6, 0, 1)
     skin = (C[1, ..., 1] < 0.03).astype(float)  # not the lining behind the lids
     for layer, c in ((1, 0), (1, 1), (4, 0), (4, 1)):
-        soft = ndimage.gaussian_filter(C[layer, ..., c] * skin, 9) / np.maximum(ndimage.gaussian_filter(skin, 9), 1e-3)
-        C[layer, ..., c] += near * skin * (soft - C[layer, ..., c])
+        whole = C[layer, ..., c] + (coarse[c] if layer == 4 else 0)
+        soft = ndimage.gaussian_filter(whole * skin, 9) / np.maximum(ndimage.gaussian_filter(skin, 9), 1e-3)
+        C[layer, ..., c] += near * skin * (soft - whole)
     print("skin round the eyes smoothed: %.1f %% of the square" % (100 * (near * skin > 0.5).mean()))
 
 
@@ -191,7 +195,7 @@ def main(model, landmarks, uv, refined, source, out, out_pool):
     C = s["skin_colour_fields"].view(np.float16).astype(float)
     C[2, ..., 1], C[2, ..., 2], C[2, ..., 3] = 0, 0.6, 0.7  # freckles, blotches, domes: the same everywhere
     C[4, ..., 2] = 0  # weight of the coarse lumps and brown marks the generator keeps for ears: they are skin like the rest
-    calm_lids(C, own.place, marks)
+    calm_lids(C, G, own.place, marks)
     C[3, ..., :3] = own.place  # where the noise is taken
     iris, relief = calm_iris(s["iris_colour"], s["iris_height"])
     np.savez(out, iris_colour=iris, iris_height=relief, skin_fields=half(P1), param_layers=layers, learned_grids=half(G), skin_colour_fields=half(C),
