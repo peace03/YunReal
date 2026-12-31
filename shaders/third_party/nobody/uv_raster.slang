@@ -6,7 +6,8 @@
 
 [[vk::binding(0, 0)]] StructuredBuffer<Corner> corners;
 [[vk::binding(1, 0)]] StructuredBuffer<float2> uvs;
-[[vk::binding(2, 0)]] StructuredBuffer<float4> zone_values;
+[[vk::binding(2, 0)]] StructuredBuffer<uint4> zone_values; // eight 16-bit steps between the two ends of the range
+[[vk::binding(3, 0)]] ConstantBuffer<Array<float4, 4>> zone_range;
 struct Ara {
     float4 y : SV_Position;
     float4 a : TEXCOORD0;
@@ -23,7 +24,10 @@ Ara vs(uint i : SV_VulkanVertexID) {
 }
 [shader("vertex")]
 Ara zone_vs(uint i : SV_VulkanVertexID) {
-    return Ara(yeri(i), zone_values[2u * i], zone_values[2u * i + 1u]);
+    const uint4 z = zone_values[i];
+    const float4 a = float4(z.x & 65535u, z.x >> 16, z.y & 65535u, z.y >> 16) / 65535.0;
+    const float4 b = float4(z.z & 65535u, z.z >> 16, z.w & 65535u, z.w >> 16) / 65535.0;
+    return Ara(yeri(i), zone_range[0] + (zone_range[2] - zone_range[0]) * a, zone_range[1] + (zone_range[3] - zone_range[1]) * b);
 }
 struct Cik {
     float4 a : SV_Target0;

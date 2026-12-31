@@ -8,15 +8,16 @@
 [[vk::binding(1, 0)]] RWStructuredBuffer<BvhNode> bvh_nodes;
 [[vk::binding(2, 0)]] RWStructuredBuffer<float4> bvh_triangles;
 [[vk::binding(3, 0)]] ConstantBuffer<uint4> refit_range;
+[[vk::binding(4, 0)]] StructuredBuffer<uint> bvh_corner_ids; // a person's tree order; the corners themselves are work memory of the pool
 [shader("compute")]
 [numthreads(64, 1, 1)]
 void bvh_leaves(uint3 id : SV_DispatchThreadID) {
     let i = id.x + id.y * 65535u * 64u;
-    if (i >= arrayLength(bvh_triangles)) {
+    if (i >= arrayLength(bvh_corner_ids)) {
         return;
     }
-    let v = bvh_triangles[i].w;
-    bvh_triangles[i] = float4(corners[asuint(v)].p, v);
+    let v = bvh_corner_ids[i];
+    bvh_triangles[i] = float4(corners[v].p, asfloat(v));
 }
 Array<float3, 2> cocuk(uint r, uint n) {
     var a = float3(1e9);

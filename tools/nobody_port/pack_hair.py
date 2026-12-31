@@ -1,4 +1,4 @@
-"""Builds the hair package of a portrait (adam58_hair.yrnb) from GPU buffers recorded in a headless run of the MIT web demo.
+"""Builds the hair package of a portrait (.yrnb, input of yhuman.py) from GPU buffers recorded in a headless run of the MIT web demo.
 
 usage: python pack_hair.py <capture folder> <out file>      (needs numpy, zstandard)
 

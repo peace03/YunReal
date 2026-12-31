@@ -21,3 +21,23 @@ void copy_roots(uint3 g : SV_DispatchThreadID) {
         root_normals[3u * i + a] = k.n[a];
     }
 }
+// Written for YunReal: the point tables hair.slang indexes follow from the strand rows, so persons share one buffer for them.
+[[vk::binding(8, 0)]] StructuredBuffer<uint> strands; // 12 words per strand: word 7 has the point count, word 8 the first point
+[[vk::binding(9, 0)]] RWStructuredBuffer<uint> point_strand_rw;
+[[vk::binding(10, 0)]] RWStructuredBuffer<uint> segments_rw;
+[shader("compute")]
+[numthreads(64, 1, 1)]
+void list_points(uint3 g : SV_DispatchThreadID) {
+    const uint i = g.x;
+    if (i >= hair_counts.x) {
+        return;
+    }
+    const uint count = (strands[12 * i + 7] >> 8) & 255;
+    const uint first = strands[12 * i + 8] & 0x1fffff;
+    for (uint j = 0; j < count; j++) {
+        point_strand_rw[first + j] = i | (j << 20) | (count << 26);
+        if (j + 1 < count) {
+            segments_rw[first - i + j] = first + j; // every earlier strand has one segment less than points
+        }
+    }
+}

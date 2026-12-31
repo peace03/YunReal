@@ -6,6 +6,8 @@
 
 #include <filesystem>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace yr::render {
 
@@ -26,38 +28,71 @@ struct PortraitView {
     f32 rim_level = 1.0f;
 };
 
-struct PortraitRendererDesc {
-    std::filesystem::path package;    ///< assets/third_party/nobody/adam58.yrnb
+struct PortraitPoolDesc {
+    std::filesystem::path package;    ///< assets/third_party/nobody/human_pool.yhpool
     std::filesystem::path shader_dir; ///< shaders/third_party/nobody
-    /// Experiment E2: assets/third_party/nobody/adam58_hair.yrnb adds hair, beard, brows, lashes and face fuzz, drawn by
-    /// compute shaders without triangles. Empty (the default) = the bald head of E1, with no extra memory or passes.
-    std::filesystem::path hair_package;
     u32 width = 1920;
     u32 height = 1080;
 };
 
-/// Experiment E1 (off by default): close-up portrait renderer ported from "Nobody" (EddizEge/nobody, MIT).
-/// Nothing in the engine creates it; a caller does, and only then are its package, shaders and GPU memory
-/// loaded. It draws one fixed head: spectral two-layer skin colour, 0.5-4 mm scattering and light through
-/// the ears, 3D skin cells, refracted eyes, three LTC soft boxes with a shadow atlas and one skin-to-skin
-/// bounce.
+/// Bytes of GPU memory under one name.
+struct PortraitMemory {
+    std::string name;
+    u64 bytes = 0;
+};
+
+/// What all portrait persons share: programs, base topology, spectral and light tables, 3D skin cells, the picture's targets
+/// and work buffers. Persons keep it alive. Work buffers grow to the largest person.
+class PortraitPool {
+public:
+    /// Loads the pool file and grows the shared skin cells on the GPU (blocks).
+    [[nodiscard]] static Result<std::shared_ptr<PortraitPool>> create(rhi::IRhiDevice& device, const PortraitPoolDesc& desc);
+    virtual ~PortraitPool() = default;
+
+    /// Tone-mapped RGBA8 picture of the last record() of any person.
+    [[nodiscard]] virtual rhi::TextureHandle output() const noexcept = 0;
+    [[nodiscard]] virtual u64 memory_bytes() const noexcept = 0;
+    /// Largest first.
+    [[nodiscard]] virtual std::vector<PortraitMemory> memory() const = 0;
+};
+
+enum class PortraitMaps : u8 {
+    AsPackaged,
+    Compact, ///< block-compressed skin and eye maps, skin cells of the pool
+    Exact,   ///< full maps; the person's own cells when the file has them
+};
+
+struct PortraitRendererDesc {
+    std::filesystem::path person; ///< a .yhuman file of the pool's topology
+    /// Hair, beard, brows, lashes and face fuzz, drawn by compute shaders without triangles. Off = the bald head of E1,
+    /// with no extra memory or passes.
+    bool hair = false;
+    PortraitMaps maps = PortraitMaps::AsPackaged;
+};
+
+/// Experimental (off by default): close-up portrait renderer ported from "Nobody" (EddizEge/nobody, MIT).
+/// Nothing in the engine creates it; a caller does, and only then are its files, shaders and GPU memory loaded.
+/// One object is one person: spectral two-layer skin colour, 0.5-4 mm scattering and light through the ears, 3D skin
+/// cells, refracted eyes, three LTC soft boxes with a shadow atlas and one skin-to-skin bounce.
 class PortraitRenderer {
 public:
-    /// Loads the package and generates the skin maps on the GPU (several submissions, blocks).
-    [[nodiscard]] static Result<std::unique_ptr<PortraitRenderer>> create(rhi::IRhiDevice& device,
-                                                                          const PortraitRendererDesc& desc);
+    /// Loads the person and generates the skin maps on the GPU (several submissions, blocks).
+    [[nodiscard]] static Result<std::unique_ptr<PortraitRenderer>> create(std::shared_ptr<PortraitPool> pool, const PortraitRendererDesc& desc);
     virtual ~PortraitRenderer() = default;
 
-    /// Records one frame into an open command list (outside any render pass). History builds up over frames.
+    /// Records one frame into an open command list (outside any render pass). History builds up over frames; when another
+    /// person of the pool recorded the last frame, this one starts with a camera cut (its light maps keep their history).
     [[nodiscard]] virtual Result<void> record(rhi::IRhiCommandList& cmd, const PortraitView& view) = 0;
     /// Drops all temporal history (camera cut).
     virtual void reset_history() = 0;
-    /// Head pose the package was measured in.
+    /// Head pose the person was measured in.
     [[nodiscard]] virtual Mat4 rest_pose() const = 0;
-    /// Tone-mapped RGBA8 result of the last record().
+    /// The pool's picture.
     [[nodiscard]] virtual rhi::TextureHandle output() const noexcept = 0;
-    /// GPU memory of the renderer's own buffers and textures.
+    /// GPU memory of this person alone.
     [[nodiscard]] virtual u64 memory_bytes() const noexcept = 0;
+    /// Largest first.
+    [[nodiscard]] virtual std::vector<PortraitMemory> memory() const = 0;
 };
 
 } // namespace yr::render

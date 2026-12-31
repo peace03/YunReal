@@ -13,14 +13,6 @@ using rhi::Format;
 
 constexpr f32 kTexelMm = 0.1953125f; // 400 mm / 2048
 
-/// Uniform `u` of cell_generator.slang.
-struct CellConstants {
-    u32 size = kSkinMapSize;
-    f32 cell_mm = kTexelMm;
-    u32 seed = 0;
-    u32 unused = 0;
-    u32 phase_x = 0, phase_y = 0, attempt = 0, order = 0;
-};
 /// Uniform `u` of map_generator.slang.
 struct MapConstants {
     u32 size = kSkinMapSize;
@@ -55,13 +47,13 @@ struct MapPass {
 
 class SkinBaker {
 public:
-    SkinBaker(PortraitGpu& gpu, const PortraitPackage& package) : gpu_(gpu), package_(package) {}
+    SkinBaker(PortraitGpu& gpu, const PortraitPackage& package, const SkinCells& cells)
+        : gpu_(gpu), package_(package), cells_(cells), scratch_(gpu) {}
 
     SkinMaps bake() {
         if (auto p = read_person_settings(package_)) person_ = *p;
         else gpu_.fail(p.error());
         create();
-        cells();
         creases();
         moment();
         relief();
@@ -69,54 +61,24 @@ public:
         eyelids_and_pores();
         colours();
         gpu_.table.clear();
-        for (const auto b : scratch_buffers_) gpu_.release(b);
-        for (const auto t : scratch_textures_) gpu_.release(t);
         return maps_;
     }
 
 private:
-    PackageArray read(std::string_view name) {
-        auto a = package_.read(name);
-        if (a) return std::move(*a);
-        gpu_.fail(a.error());
-        return {.type = "u8", .shape = {1, 1, 1, 1}, .bytes = std::vector<u8>(16)};
+    void table_buffer(std::string_view shader_name, std::string_view entry) {
+        gpu_.table[std::string(shader_name)] = scratch_.keep(gpu_.buffer(entry, read_entry(gpu_, package_, entry).bytes));
     }
-    rhi::BufferHandle table_buffer(std::string_view shader_name, std::string_view entry) {
-        const auto b = gpu_.buffer(entry, read(entry).bytes);
-        scratch_buffers_.push_back(b);
-        gpu_.table[std::string(shader_name)] = b;
-        return b;
-    }
-    rhi::TextureHandle table_texture(std::string_view shader_name, std::string_view entry) {
-        const PackageArray a = read(entry);
-        const auto t = gpu_.texture({.width = a.shape[2], .height = a.shape[1], .format = Format::RGBA16_FLOAT,
-                                     .debug_name = "portrait_" + std::string(entry), .array_size = a.shape[0]});
-        const usize layer_bytes = a.bytes.size() / a.shape[0];
-        for (u32 l = 0; l < a.shape[0]; ++l) gpu_.upload(t, std::span(a.bytes).subspan(l * layer_bytes, layer_bytes), l);
-        scratch_textures_.push_back(t);
-        gpu_.table[std::string(shader_name)] = t;
-        return t;
-    }
-    rhi::BufferHandle scratch_buffer(std::string_view name, u64 bytes) {
-        const auto b = gpu_.buffer(name, bytes, BufferUse::Storage);
-        scratch_buffers_.push_back(b);
-        return b;
+    void table_texture(std::string_view shader_name, std::string_view entry) {
+        gpu_.table[std::string(shader_name)] = scratch_.keep(entry_texture(gpu_, package_, entry, Format::RGBA16_FLOAT));
     }
     Target scratch_target(Format format) {
-        const auto t = gpu_.texture({.width = kSkinMapSize, .height = kSkinMapSize, .format = format, .render_target = true,
-                                     .debug_name = "portrait_bake"});
-        scratch_textures_.push_back(t);
-        return {t, format};
-    }
-    template <typename T>
-    rhi::BufferHandle constants(const T& value) {
-        const auto b = gpu_.uniform("bake_constants", value);
-        scratch_buffers_.push_back(b);
-        return b;
+        return {scratch_.keep(gpu_.texture({.width = kSkinMapSize, .height = kSkinMapSize, .format = format, .render_target = true,
+                                            .debug_name = "portrait_bake"})), format};
     }
     rhi::BufferHandle map_constants(const std::array<f32, 4>& window = {}) {
-        return constants(MapConstants{.seed = person_.seed, .shape = person_.shape, .window = window, .strength = person_.strength,
-                                      .person = {person_.jaw_fold, 0.0f, 0.0f, 0.0f}});
+        const MapConstants c{.seed = person_.seed, .shape = person_.shape, .window = window, .strength = person_.strength,
+                             .person = {person_.jaw_fold, 0.0f, 0.0f, 0.0f}};
+        return scratch_.keep(gpu_.uniform("bake_constants", c));
     }
     Target height(u32 layer, u32 mip = 0) const { return {maps_.height, Format::R16_FLOAT, mip, layer}; }
     Target colour(u32 layer, u32 mip = 0) const { return {maps_.colour, Format::RGBA8_UNORM, mip, layer}; }
@@ -151,8 +113,8 @@ private:
     }
     void instance_table(std::string_view shader_name, std::string_view entry) {
         table_buffer(shader_name, entry);
-        const auto it = std::ranges::find(package_.entries(), entry, &PackageEntry::name);
-        instance_counts_[std::string(shader_name)] = it == package_.entries().end() ? 0u : it->shape[0];
+        const PackageEntry* e = package_.find(entry);
+        instance_counts_[std::string(shader_name)] = e == nullptr ? 0u : e->shape[0];
     }
 
     void create() {
@@ -160,13 +122,6 @@ private:
                                      .render_target = true, .debug_name = "portrait_skin_height", .array_size = 8});
         maps_.colour = gpu_.texture({.width = kSkinMapSize, .height = kSkinMapSize, .mip_levels = kSkinMapMips, .format = Format::RGBA8_UNORM,
                                      .render_target = true, .debug_name = "portrait_skin_colour", .array_size = 3});
-        std::vector<u8> nodes;
-        for (const char* part : {"follicles", "cell_tiles", "dome_table"}) {
-            const auto bytes = read(part).bytes;
-            nodes.insert(nodes.end(), bytes.begin(), bytes.end());
-        }
-        maps_.nodes = gpu_.buffer("skin_nodes", nodes);
-        maps_.cells = gpu_.buffer("skin_cells", 39'911'424, BufferUse::Storage);
         table_texture("P", "skin_fields");
         table_texture("B", "skin_colour_fields");
         table_texture("learned_grid", "learned_grids");
@@ -178,42 +133,11 @@ private:
         table_buffer("spot_strokes", "spot_strokes");
         table_buffer("ear_map_data", "ear_map");
         const auto linear = gpu_.sampler({.max_anisotropy = 8.0f, .debug_name = "portrait_bake"});
-        const auto grid = scratch_buffer("follicle_grid", 4'194'304);
         for (const auto& [name, r] : std::initializer_list<std::pair<const char*, Resource>>{
-                 {"linear_sampler", linear}, {"node_table", maps_.nodes}, {"cell_records", maps_.cells}, {"follicle_grid", grid},
+                 {"linear_sampler", linear}, {"node_table", cells_.nodes}, {"cell_records", cells_.records}, {"follicle_grid", cells_.pore_list},
                  {"height_layers", maps_.height}, {"height_layer4", {maps_.height, 0, 4}}, {"u", map_constants()}}) {
             gpu_.table[name] = r;
         }
-    }
-
-    void cells() {
-        const auto neighbours = scratch_buffer("cell_neighbours", 33'554'432);
-        const auto counters = scratch_buffer("cell_counters", 64);
-        // Dart throwing in 16 interleaved phases, 8 attempts; every dispatch sees the earlier ones.
-        for (u32 attempt = 0; attempt < 8; ++attempt) {
-            std::vector<rhi::BufferHandle> uniforms;
-            for (u32 f = 0; f < 16; ++f) {
-                const u32 s = (f * 5 + attempt * 3) % 16;
-                uniforms.push_back(constants(CellConstants{.seed = person_.seed, .phase_x = s % 4, .phase_y = s / 4, .attempt = attempt}));
-            }
-            gpu_.run([&](rhi::IRhiCommandList& cmd) {
-                for (const auto u : uniforms) gpu_.dispatch(cmd, {"cell_generator", "node_scatter"}, {{"u", u}}, 64, 64);
-            });
-        }
-        const ResourceTable resources{{"u", constants(CellConstants{.seed = person_.seed})}, {"K", neighbours}, {"S", counters}};
-        for (const char* entry : {"node_select", "pore_list", "cell_neighbours", "cell_build"}) {
-            gpu_.run([&](rhi::IRhiCommandList& cmd) { gpu_.dispatch(cmd, {"cell_generator", entry}, resources, kSkinMapSize / 8, kSkinMapSize / 8); });
-        }
-        const auto readback = gpu_.buffer("cell_counters_readback", 64, BufferUse::Readback);
-        scratch_buffers_.push_back(readback);
-        gpu_.run([&](rhi::IRhiCommandList& cmd) { cmd.copy_buffer(counters, readback, 64); });
-        std::array<u32, 16> values{};
-        if (gpu_.ok()) {
-            auto r = gpu_.device().read_buffer(readback, {reinterpret_cast<u8*>(values.data()), sizeof(values)});
-            if (!r) gpu_.fail(r.error());
-        }
-        pores_ = std::min(values[2], kSkinMapSize * kSkinMapSize / 4);
-        if (gpu_.ok() && pores_ == 0) gpu_.fail({.code = ErrorCode::RhiError, .message = "Portrait bake: no pores were generated."});
     }
 
     /// Wrinkle network, four overlapping quarters at half the texel size.
@@ -233,7 +157,7 @@ private:
 
     /// Slope variance of the wrinkles, for pixels too coarse to see them.
     void moment() {
-        const PackageArray p = read("param_layers");
+        const PackageArray p = read_entry(gpu_, package_, "param_layers");
         const usize bytes = p.bytes.size() / 2;
         for (u32 l = 0; l < 2; ++l) gpu_.upload(maps_.colour, std::span(p.bytes).subspan(l * bytes, bytes), l + 1);
         const auto u = map_constants({0.0f, 0.0f, 0.0f, 1024.0f});
@@ -284,7 +208,7 @@ private:
             mips(cmd, height(7));
             mips(cmd, height(4));
             draw(cmd, {.vertex = {"map_generator", "pore_quad_vs"}, .fragment = "pore_fs", .target = height(5), .clear = true,
-                       .blend = BlendEquation::Add, .resources = parameters, .vertices = 6, .instances = pores_});
+                       .blend = BlendEquation::Add, .resources = parameters, .vertices = 6, .instances = cells_.pores});
         });
         gpu_.run([&](rhi::IRhiCommandList& cmd) {
             draw(cmd, {.fragment = "microline_fs", .target = height(5), .blend = BlendEquation::Add, .resources = parameters});
@@ -313,18 +237,17 @@ private:
 
     PortraitGpu& gpu_;
     const PortraitPackage& package_;
+    const SkinCells& cells_;
+    BakeScratch scratch_;
     SkinMaps maps_;
     PersonSettings person_;
-    u32 pores_ = 0;
     std::map<std::string, u32> instance_counts_;
-    std::vector<rhi::BufferHandle> scratch_buffers_;
-    std::vector<rhi::TextureHandle> scratch_textures_;
 };
 
 } // namespace
 
-Result<SkinMaps> bake_skin_maps(PortraitGpu& gpu, const PortraitPackage& package) {
-    const SkinMaps maps = SkinBaker(gpu, package).bake();
+Result<SkinMaps> bake_skin_maps(PortraitGpu& gpu, const PortraitPackage& package, const SkinCells& cells) {
+    const SkinMaps maps = SkinBaker(gpu, package, cells).bake();
     if (auto r = gpu.status(); !r) return std::unexpected(r.error());
     return maps;
 }

@@ -25,7 +25,7 @@ void PortraitRendererImpl::reset_history() {
 }
 
 Resource PortraitRendererImpl::seam(u32 size) const {
-    return seams_[size == kLightMap ? 0 : size == kScatterMap ? 1 : 2];
+    return pool_->seams[size == kLightMap ? 0 : size == kScatterMap ? 1 : 2];
 }
 
 void PortraitRendererImpl::uv_dispatch(rhi::IRhiCommandList& cmd, const ShaderPath& shader, u32 size, ResourceTable overrides) {
@@ -35,6 +35,12 @@ void PortraitRendererImpl::uv_dispatch(rhi::IRhiCommandList& cmd, const ShaderPa
 
 Result<void> PortraitRendererImpl::record(rhi::IRhiCommandList& cmd, const PortraitView& view) {
     if (auto r = gpu_.status(); !r) return r;
+    if (!pool_->claim(this)) { // the work buffers and the picture's history hold somebody else
+        const u32 light_history = clock_.uv_age;
+        reset_history();
+        clock_.uv_age = light_history;
+        geometry_ready_ = zones_drawn_ = points_listed_ = false;
+    }
     const bool cut = clock_.frame == 0;
     const bool moved = !geometry_ready_ || view.head_pose != last_view_.head_pose;
     const bool camera_still = !cut && view.eye == last_view_.eye && view.forward == last_view_.forward && view.tan_half_fov == last_view_.tan_half_fov;
@@ -42,9 +48,9 @@ Result<void> PortraitRendererImpl::record(rhi::IRhiCommandList& cmd, const Portr
     clock_.camera_age = camera_still ? clock_.camera_age + 1 : 0;
     clock_.light_age = lights_still ? clock_.light_age + 1 : 0;
 
-    const f32 weight = eyelid_patch_weight(view, eye_centres_, desc_.width, desc_.height);
+    const f32 weight = eyelid_patch_weight(view, eye_centres_, pool_->desc.width, pool_->desc.height);
     patch_.blend = {weight, weight > 0.0f ? 1.0f : 0.0f, 0.0f, 0.0f};
-    update_scene_constants(scene_data_, view, clock_, desc_.width, desc_.height);
+    update_scene_constants(scene_data_, view, clock_, pool_->desc.width, pool_->desc.height);
     gpu_.upload(scene_constants_, scene_data_);
     gpu_.upload(patch_params_, patch_);
     gpu_.upload(head_matrix_, view.head_pose);
@@ -104,15 +110,16 @@ void PortraitRendererImpl::update_geometry(rhi::IRhiCommandList& cmd, bool moved
         cmd.begin_render_pass({.color_targets = {a, b}, .clear_colors = {kClear, kClear}, .clear_depth = false, .width = kLightMap,
                                .height = kLightMap, .debug_name = "uv_raster." + std::string(entry)});
         if (gpu_.bind(cmd, {"uv_raster", entry}, "fs", {.colours = {format_a, Format::RGBA16_FLOAT}})) {
-            cmd.set_index_buffer(triangles_);
+            cmd.set_index_buffer(pool_->triangles);
             cmd.draw_indexed({.index_count = skin_triangles_ * 3});
         }
         cmd.end_render_pass();
     };
-    uv_raster("vs", position_map_, normal_map_, Format::RGBA32_FLOAT);
-    if (first) uv_raster("zone_vs", gpu_.table["zone_map"].texture, gpu_.table["zone_map_b"].texture, Format::RGBA16_FLOAT);
+    uv_raster("vs", pool_->position_map, pool_->normal_map, Format::RGBA32_FLOAT);
+    if (!zones_drawn_) uv_raster("zone_vs", pool_->gpu.table["zone_map"].texture, pool_->gpu.table["zone_map_b"].texture, Format::RGBA16_FLOAT);
+    zones_drawn_ = true;
     refit_tree(cmd);
-    if (first) uv_dispatch(cmd, {"uv_bridge", "cs"}, kScatterMap, {{"output_tex", gpu_.table["bridge_map"]}});
+    if (first) uv_dispatch(cmd, {"uv_bridge", "cs"}, kScatterMap, {{"output_tex", pool_->bridge}});
 }
 
 void PortraitRendererImpl::refit_tree(rhi::IRhiCommandList& cmd) {
@@ -123,10 +130,10 @@ void PortraitRendererImpl::refit_tree(rhi::IRhiCommandList& cmd) {
 }
 
 void PortraitRendererImpl::shadow_atlas(rhi::IRhiCommandList& cmd) {
-    cmd.begin_render_pass({.depth_target = atlas_, .depth_clear_value = 1.0f, .width = 4 * kShadowTile, .height = 5 * kShadowTile,
+    cmd.begin_render_pass({.depth_target = pool_->atlas, .depth_clear_value = 1.0f, .width = 4 * kShadowTile, .height = 5 * kShadowTile,
                            .debug_name = "shadow_atlas"});
     if (gpu_.bind(cmd, {"shadow_atlas", "vs"}, "empty_fs", {.depth = Format::D16_UNORM, .depth_compare = rhi::CompareOp::Less})) {
-        cmd.set_index_buffer(proxy_);
+        cmd.set_index_buffer(pool_->proxy);
         for (u32 i = 0; i < 32; ++i) {
             const AtlasTile tile = shadow_atlas_tile(i);
             cmd.set_viewport_rect(tile.x, tile.y, tile.size, tile.size);
@@ -146,48 +153,49 @@ void PortraitRendererImpl::blur(rhi::IRhiCommandList& cmd, u32 sigma, Resource i
     uv_dispatch(cmd, shader("1"), output_size, {{"input_tex", scratch}, {"output_tex", output}});
 }
 
+void PortraitRendererImpl::copy_layer(rhi::IRhiCommandList& cmd, Resource from, Resource to, u32 size) {
+    gpu_.dispatch(cmd, {"map_transfer", "copy_layer"}, {{"input_tex", from}, {"output_tex", to}}, size / 8, size / 8);
+}
+
 void PortraitRendererImpl::light_maps(rhi::IRhiCommandList& cmd) {
-    const u32 read = clock_.uv_age & 1u;
-    const u32 write = 1u - read;
-    const Resource visibility_now{light_layers_, 0, write * 3}, transmit_now{light_layers_, 0, write * 3 + 1};
-    const Resource transmit_old{light_layers_, 0, read * 3 + 1};
+    // The pool's spare takes this frame's maps and becomes the person's; last frame's become the spare.
+    gpu_.trade(light_layers_, pool_->gpu, pool_->spare_light);
+    const auto now = [&](u32 layer) { return Resource{light_layers_, 0, layer}; };
+    const auto old = [&](u32 layer) { return Resource{pool_->spare_light, 0, layer}; };
     uv_dispatch(cmd, {"ear_visibility", "cs"}, kLightMap,
-                {{"visibility_history", {light_layers_, 0, read * 3}}, {"transmit_history", transmit_old},
-                 {"output_visibility", visibility_now}, {"output_transmit", transmit_now}});
-    gpu_.table["light_visibility_map"] = visibility_now;
-    gpu_.table["transmitted_map"] = transmit_now;
-    gpu_.table["uv_light_layers"] = {light_layers_, 0, write * 2, 3};
-    gpu_.table["uv_layer_index"] = uv_layers_[write];
+                {{"visibility_history", old(0)}, {"transmit_history", old(1)}, {"output_visibility", now(0)}, {"output_transmit", now(1)}});
+    gpu_.table["light_visibility_map"] = now(0);
+    gpu_.table["transmitted_map"] = now(1);
+    gpu_.table["uv_light_layers"] = {light_layers_, 0, 0, kLightLayers};
 
     // Once history is long enough, the bounce and the scattering take turns (every other frame each).
     const bool alternate = scene_data_.still_frames != std::floor(scene_data_.still_frames);
-    const bool bounce_turn = !alternate || read == 1u;
+    const bool bounce_turn = !alternate || (clock_.uv_age & 1u) != 0;
     if (bounce_turn) {
-        const u32 q = bounce_index_++ & 1u;
+        gpu_.trade(bounce_, pool_->gpu, pool_->spare_bounce);
         uv_dispatch(cmd, {"bounce_trace", "cs"}, kScatterMap, {});
-        uv_dispatch(cmd, {"bounce_gather", "cs"}, kScatterMap, {{"bounce_history", bounce_[q]}, {"output_bounce", bounce_[1 - q]}});
-        gpu_.table["bounce_map"] = bounce_[1 - q];
+        uv_dispatch(cmd, {"bounce_gather", "cs"}, kScatterMap, {{"bounce_history", pool_->spare_bounce}, {"output_bounce", bounce_}});
     }
+    gpu_.table["bounce_map"] = bounce_;
     ++clock_.uv_age;
-    if (alternate && bounce_turn) return;
+    if (alternate && bounce_turn) return copy_layer(cmd, old(2), now(2), kLightMap);
 
-    const rhi::TextureHandle idle_bounce = bounce_[bounce_index_ & 1u ? 0 : 1];
-    const Resource half_mm{light_layers_, 0, 2};
+    const rhi::TextureHandle idle_bounce = pool_->spare_bounce;
     const auto scatter = [&](u32 layer) { return Resource{scatter_, 0, layer}; };
     gpu_.table["scatter_1mm_map"] = scatter(0);
-    uv_dispatch(cmd, {"uv_shading", "cs"}, kLightMap, {{"output_tex", irradiance_}, {"uv_task", uv_tasks_[0]}});
-    blur(cmd, 0, irradiance_, transmit_old, half_mm, kLightMap, kLightMap);
-    blur(cmd, 1, half_mm, idle_bounce, scatter(0), kScatterMap, kScatterMap);
+    uv_dispatch(cmd, {"uv_shading", "cs"}, kLightMap, {{"output_tex", pool_->irradiance}, {"uv_task", uv_tasks_[0]}});
+    blur(cmd, 0, pool_->irradiance, old(1), now(2), kLightMap, kLightMap);
+    blur(cmd, 1, now(2), idle_bounce, scatter(0), kScatterMap, kScatterMap);
     blur(cmd, 2, scatter(0), idle_bounce, scatter(1), kScatterMap, kScatterMap);
-    blur(cmd, 3, scatter(1), blur_scratch_, scatter(2), kScatterMap / 2, kScatterMap);
+    blur(cmd, 3, scatter(1), pool_->blur_scratch, scatter(2), kScatterMap / 2, kScatterMap);
     uv_dispatch(cmd, {"uv_shading", "cs"}, kScatterMap, {{"output_tex", outgoing_}, {"uv_task", uv_tasks_[1]}});
 }
 
 /// Triangle number and depth of the skin; the eye balls hide it and write their own depth only with `eye_depth`.
 void PortraitRendererImpl::visibility_ids(rhi::IRhiCommandList& cmd, rhi::BufferHandle scene, bool eye_depth, std::string_view name) {
     const ResourceTable constants{{"S", scene}};
-    cmd.begin_render_pass({.color_targets = {visibility_}, .clear_colors = {kClear}, .depth_target = depth_, .depth_clear_value = 0.0f,
-                           .width = desc_.width, .height = desc_.height, .debug_name = std::string(name)});
+    cmd.begin_render_pass({.color_targets = {pool_->visibility}, .clear_colors = {kClear}, .depth_target = pool_->depth, .depth_clear_value = 0.0f,
+                           .width = pool_->desc.width, .height = pool_->desc.height, .debug_name = std::string(name)});
     RasterState state{.colours = {Format::R32_UINT}, .depth = Format::D32_FLOAT};
     if (gpu_.bind(cmd, {"visibility", "triangle_id_vs"}, "triangle_id_fs", state, constants)) {
         cmd.draw({.vertex_count = skin_triangles_ * 3});
@@ -201,9 +209,9 @@ void PortraitRendererImpl::visibility_ids(rhi::IRhiCommandList& cmd, rhi::Buffer
 }
 
 void PortraitRendererImpl::visibility(rhi::IRhiCommandList& cmd) {
-    const u32 w = desc_.width, h = desc_.height;
+    const u32 w = pool_->desc.width, h = pool_->desc.height;
     visibility_ids(cmd, scene_constants_, false, "visibility");
-    cmd.begin_render_pass({.color_targets = {scene_, motion_}, .clear_colors = {kClear, kClear}, .clear_depth = false, .width = w, .height = h,
+    cmd.begin_render_pass({.color_targets = {pool_->scene, pool_->motion}, .clear_colors = {kClear, kClear}, .clear_depth = false, .width = w, .height = h,
                            .debug_name = "skin"});
     if (gpu_.bind(cmd, {"skin", "fullscreen_vs"}, "skin_fs", {.colours = {Format::RGBA16_FLOAT, Format::RG16_FLOAT}})) cmd.draw({.vertex_count = 3});
     cmd.end_render_pass();
@@ -213,8 +221,8 @@ void PortraitRendererImpl::eyes(rhi::IRhiCommandList& cmd) {
     for (const Eye& eye : eyes_) {
         gpu_.dispatch(cmd, {"eye_prepare", "cs"}, {{"eye_frame", eye.frame}, {"eye_data_rw", eye.data}, {"eye_previous", eye.previous}}, 1);
     }
-    cmd.begin_render_pass({.color_targets = {scene_, motion_}, .clear_colors = {kLoad, kLoad}, .depth_target = depth_, .clear_depth = false,
-                           .width = desc_.width, .height = desc_.height, .debug_name = "eyes"});
+    cmd.begin_render_pass({.color_targets = {pool_->scene, pool_->motion}, .clear_colors = {kLoad, kLoad}, .depth_target = pool_->depth, .clear_depth = false,
+                           .width = pool_->desc.width, .height = pool_->desc.height, .debug_name = "eyes"});
     const RasterState ball{.colours = {Format::RGBA16_FLOAT, Format::RG16_FLOAT}, .depth = Format::D32_FLOAT};
     RasterState film = ball;
     film.blend = true;
@@ -227,7 +235,7 @@ void PortraitRendererImpl::eyes(rhi::IRhiCommandList& cmd) {
         film.depth_write = depth_write;
         if (!gpu_.bind(cmd, {"eye", vs}, fs, film, {{"eye_data", eye.data}, {"lash_occlusion_tex", eye.lash}})) return;
         cmd.set_vertex_buffer(0, eye_vertices_);
-        cmd.set_index_buffer(eye_indices_);
+        cmd.set_index_buffer(pool_->eye_indices);
         cmd.draw_indexed({.index_count = count, .first_index = eye.first_index + first});
     };
     for (const Eye& eye : eyes_) {
@@ -242,24 +250,24 @@ void PortraitRendererImpl::eyes(rhi::IRhiCommandList& cmd) {
 }
 
 void PortraitRendererImpl::post(rhi::IRhiCommandList& cmd) {
-    const u32 w = desc_.width, h = desc_.height;
-    const auto old_history = history_[clock_.frame & 1u];
-    auto sharp = history_[1u - (clock_.frame & 1u)];
-    gpu_.dispatch(cmd, {"temporal_aa", "cs"}, {{"scene_tex", scene_}, {"history_tex", old_history}, {"output_tex", sharp}}, groups(w, 8), groups(h, 8));
+    const u32 w = pool_->desc.width, h = pool_->desc.height;
+    const auto old_history = pool_->history[clock_.frame & 1u];
+    auto sharp = pool_->history[1u - (clock_.frame & 1u)];
+    gpu_.dispatch(cmd, {"temporal_aa", "cs"}, {{"scene_tex", pool_->scene}, {"history_tex", old_history}, {"output_tex", sharp}}, groups(w, 8), groups(h, 8));
     if (has_hair()) sharp = hair(cmd, sharp);
-    gpu_.dispatch(cmd, {"focus_tiles", "focus_gather"}, {{"scene_tex", sharp}, {"tile_tex", focus_tiles_[1]}, {"output_tex", focus_tiles_[0]}},
+    gpu_.dispatch(cmd, {"focus_tiles", "focus_gather"}, {{"scene_tex", sharp}, {"tile_tex", pool_->focus_tiles[1]}, {"output_tex", pool_->focus_tiles[0]}},
                   groups(w, 128), groups(h, 128));
-    gpu_.dispatch(cmd, {"focus_tiles", "spread"}, {{"scene_tex", sharp}, {"tile_tex", focus_tiles_[0]}, {"output_tex", focus_tiles_[1]}},
+    gpu_.dispatch(cmd, {"focus_tiles", "spread"}, {{"scene_tex", sharp}, {"tile_tex", pool_->focus_tiles[0]}, {"output_tex", pool_->focus_tiles[1]}},
                   groups(w, 128), groups(h, 128));
-    gpu_.dispatch(cmd, {"depth_of_field", "cs"}, {{"scene_tex", sharp}, {"focus_tiles_tex", focus_tiles_[1]}, {"output_tex", focused_}},
+    gpu_.dispatch(cmd, {"depth_of_field", "cs"}, {{"scene_tex", sharp}, {"focus_tiles_tex", pool_->focus_tiles[1]}, {"output_tex", pool_->focused}},
                   groups(w, 8), groups(h, 8));
     const auto level = [&](std::string_view entry, u32 i, rhi::TextureHandle input, rhi::TextureHandle upper, rhi::TextureHandle output) {
         gpu_.dispatch(cmd, {"bloom", entry}, {{"input_tex", input}, {"upper_tex", upper}, {"output_tex", output}}, groups(w >> (i + 1), 8),
                       groups(h >> (i + 1), 8));
     };
-    for (u32 i = 0; i < kBloomLevels; ++i) level("bloom_down", i, i == 0 ? focused_ : bloom_down_[i - 1], focused_, bloom_down_[i]);
-    for (u32 i = kBloomLevels; i-- > 0;) level("bloom_up", i, i + 1 == kBloomLevels ? bloom_down_[i] : bloom_up_[i + 1], bloom_down_[i], bloom_up_[i]);
-    gpu_.dispatch(cmd, {"camera_film", "cs"}, {{"scene_tex", focused_}, {"bloom_tex", bloom_up_[0]}, {"output_tex", result_}}, groups(w, 8), groups(h, 8));
+    for (u32 i = 0; i < kBloomLevels; ++i) level("bloom_down", i, i == 0 ? pool_->focused : pool_->bloom_down[i - 1], pool_->focused, pool_->bloom_down[i]);
+    for (u32 i = kBloomLevels; i-- > 0;) level("bloom_up", i, i + 1 == kBloomLevels ? pool_->bloom_down[i] : pool_->bloom_up[i + 1], pool_->bloom_down[i], pool_->bloom_up[i]);
+    gpu_.dispatch(cmd, {"camera_film", "cs"}, {{"scene_tex", pool_->focused}, {"bloom_tex", pool_->bloom_up[0]}, {"output_tex", pool_->result}}, groups(w, 8), groups(h, 8));
 }
 
 } // namespace yr::render::portrait

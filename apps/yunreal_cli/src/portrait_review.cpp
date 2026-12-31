@@ -45,6 +45,14 @@ struct PortraitViewReport {
     std::map<std::string, f64> pass_ms; ///< p50 per frame
 };
 
+struct PortraitPersonReport {
+    std::string file;
+    f64 create_ms = 0.0;
+    f64 own_mib = 0.0;         ///< buffers and textures of this person
+    f64 added_vram_mib = 0.0;  ///< growth of the process, pool growth included; with several persons after each drew a frame
+    std::map<std::string, f64> memory; ///< MiB by name, from 0.05 up
+};
+
 struct PortraitReviewReport {
     std::string adapter;
     u32 width = 0, height = 0;
@@ -53,10 +61,13 @@ struct PortraitReviewReport {
     bool hair = false;
     bool validation_layer = false;
     u32 validation_errors = 0;
-    f64 create_ms = 0.0;
-    f64 renderer_mib = 0.0;
-    f64 vram_mib = 0.0;      ///< whole process, device-local heaps
-    f64 vram_idle_mib = 0.0; ///< same before the renderer was created
+    f64 pool_ms = 0.0;       ///< creating the pool
+    f64 vram_idle_mib = 0.0; ///< whole process, device-local heaps, before the pool was created
+    f64 vram_pool_mib = 0.0; ///< same with the pool alone; it grows with the first person
+    f64 vram_mib = 0.0;      ///< same at the end
+    f64 pool_mib = 0.0;      ///< the pool's own buffers and textures at the end
+    std::map<std::string, f64> pool_memory; ///< MiB by name, from 0.05 up
+    std::vector<PortraitPersonReport> persons;
     std::vector<PortraitViewReport> views;
 };
 
@@ -87,9 +98,11 @@ using Clock = std::chrono::steady_clock;
 }
 
 struct Options {
-    std::filesystem::path package = "assets/third_party/nobody/adam58.yrnb";
+    std::filesystem::path pool = "assets/third_party/nobody/human_pool.yhpool";
     std::filesystem::path shaders = "shaders/third_party/nobody";
-    std::filesystem::path hair; ///< empty: bald head
+    std::vector<std::filesystem::path> persons; ///< the views show the first; the others are loaded and drawn once
+    bool hair = false;
+    render::PortraitMaps maps = render::PortraitMaps::AsPackaged;
     std::filesystem::path views, out;
     std::string only;
     u32 width = 1920, height = 1080;
@@ -103,6 +116,20 @@ struct Options {
 [[nodiscard]] Mat4 idle_pose(const Mat4& rest, u32 frame) {
     const f32 t = static_cast<f32>(frame) / 60.0f;
     return glm::rotate(Mat4(1.0f), glm::radians(0.6f * std::sin(1.7f * t)), Vec3(0.0f, 1.0f, 0.0f)) * rest;
+}
+
+/// One frame with the default camera, so that everything a person allocates lazily exists.
+[[nodiscard]] Result<void> draw_once(rhi::IRhiDevice& device, render::PortraitRenderer& portrait) {
+    render::PortraitView view;
+    view.head_pose = portrait.rest_pose();
+    auto cmd = device.create_command_list();
+    if (!cmd) return std::unexpected(cmd.error());
+    (*cmd)->begin();
+    if (auto r = portrait.record(**cmd, view); !r) return r;
+    (*cmd)->end();
+    if (auto r = device.submit(**cmd); !r) return r;
+    device.wait_idle();
+    return {};
 }
 
 [[nodiscard]] Result<PortraitViewReport> review(rhi::IRhiDevice& device, render::PortraitRenderer& portrait, const PortraitViewFile& file,
@@ -197,21 +224,47 @@ struct Options {
     const auto vram = [&] { return static_cast<f64>(dev.resource_stats().vram_usage_bytes) / (1024.0 * 1024.0); };
     PortraitReviewReport report{.adapter = dev.capabilities().adapter_name, .width = opts.width, .height = opts.height,
                                 .settle_frames = opts.settle, .measured_frames = opts.measure, .head_moves = opts.head_moves,
-                                .hair = !opts.hair.empty(),
+                                .hair = opts.hair,
                                 .validation_layer = dev.validation_layer_active(), .vram_idle_mib = vram()};
     {
+        constexpr f64 kMib = 1024.0 * 1024.0;
+        const auto by_name = [&](const std::vector<render::PortraitMemory>& items) {
+            std::map<std::string, f64> out;
+            for (const auto& item : items) {
+                if (static_cast<f64>(item.bytes) >= 0.05 * kMib) out[item.name] = static_cast<f64>(item.bytes) / kMib;
+            }
+            return out;
+        };
         const auto start = Clock::now();
-        auto portrait = render::PortraitRenderer::create(
-            dev, {.package = opts.package, .shader_dir = opts.shaders, .hair_package = opts.hair, .width = opts.width, .height = opts.height});
-        if (!portrait) return std::unexpected(portrait.error());
-        report.create_ms = ms_since(start);
+        auto pool = render::PortraitPool::create(dev, {.package = opts.pool, .shader_dir = opts.shaders, .width = opts.width, .height = opts.height});
+        if (!pool) return std::unexpected(pool.error());
+        report.pool_ms = ms_since(start);
+        dev.wait_idle();
+        report.vram_pool_mib = vram();
+        std::vector<std::unique_ptr<render::PortraitRenderer>> persons;
+        for (const auto& file : opts.persons) {
+            const f64 before = vram();
+            const auto person_start = Clock::now();
+            auto person = render::PortraitRenderer::create(*pool, {.person = file, .hair = opts.hair, .maps = opts.maps});
+            if (!person) return std::unexpected(person.error());
+            PortraitPersonReport r{.file = utf8_text(file.filename()), .create_ms = ms_since(person_start)};
+            if (opts.persons.size() > 1) { // alone, the first view stays the first frame
+                if (auto drawn = draw_once(dev, **person); !drawn) return std::unexpected(drawn.error());
+            }
+            r.own_mib = static_cast<f64>((*person)->memory_bytes()) / kMib;
+            r.added_vram_mib = vram() - before;
+            r.memory = by_name((*person)->memory());
+            report.persons.push_back(std::move(r));
+            persons.push_back(std::move(*person));
+        }
         for (const auto& view : views) {
             if (!opts.only.empty() && view.name != opts.only) continue;
-            auto r = review(dev, **portrait, view, opts);
+            auto r = review(dev, *persons.front(), view, opts);
             if (!r) return std::unexpected(r.error());
             report.views.push_back(std::move(*r));
         }
-        report.renderer_mib = static_cast<f64>((*portrait)->memory_bytes()) / (1024.0 * 1024.0);
+        report.pool_mib = static_cast<f64>((*pool)->memory_bytes()) / kMib;
+        report.pool_memory = by_name((*pool)->memory());
         report.vram_mib = vram();
     }
     dev.wait_idle();
@@ -224,9 +277,10 @@ struct Options {
 int handle_portrait_review(std::span<std::string_view> args) {
     Options opts;
     const auto usage = [] {
-        std::cerr << "Usage: yunreal_cli portrait-review --views <views.json> --out <dir> [--package <file.yrnb>] [--shaders <dir>]\n"
+        std::cerr << "Usage: yunreal_cli portrait-review --views <views.json> --out <dir> [--person <file.yhuman>]... [--pool <file.yhpool>]\n"
                      "       [--only <view>] [--width 1920] [--height 1080] [--settle 96] [--measure <frames>] [--move-head] [--hair]\n"
-                     "       [--hair-package <file.yrnb>] [--no-validation]\n";
+                     "       [--maps packaged|compact|exact] [--shaders <dir>] [--no-validation]\n"
+                     "The views show the first person; further ones are loaded and drawn once, to measure their memory.\n";
         return 1;
     };
     for (usize i = 0; i < args.size(); ++i) {
@@ -235,7 +289,7 @@ int handle_portrait_review(std::span<std::string_view> args) {
             continue;
         }
         if (args[i] == "--hair") {
-            opts.hair = "assets/third_party/nobody/adam58_hair.yrnb";
+            opts.hair = true;
             continue;
         }
         if (args[i] == "--no-validation") {
@@ -251,8 +305,11 @@ int handle_portrait_review(std::span<std::string_view> args) {
         bool ok = true;
         if (key == "--views") opts.views = utf8_path(value);
         else if (key == "--out") opts.out = utf8_path(value);
-        else if (key == "--package") opts.package = utf8_path(value);
-        else if (key == "--hair-package") opts.hair = utf8_path(value);
+        else if (key == "--person") opts.persons.push_back(utf8_path(value));
+        else if (key == "--pool") opts.pool = utf8_path(value);
+        else if (key == "--maps" && value == "packaged") opts.maps = render::PortraitMaps::AsPackaged;
+        else if (key == "--maps" && value == "compact") opts.maps = render::PortraitMaps::Compact;
+        else if (key == "--maps" && value == "exact") opts.maps = render::PortraitMaps::Exact;
         else if (key == "--shaders") opts.shaders = utf8_path(value);
         else if (key == "--only") opts.only = std::string(value);
         else if (key == "--width") ok = number(opts.width) && opts.width >= 64 && opts.width <= 4096;
@@ -263,6 +320,7 @@ int handle_portrait_review(std::span<std::string_view> args) {
         if (!ok) return usage();
     }
     if (opts.views.empty() || opts.out.empty()) return usage();
+    if (opts.persons.empty()) opts.persons.emplace_back("assets/third_party/nobody/adam58.yhuman");
     std::error_code ec;
     std::filesystem::create_directories(opts.out, ec);
     auto report = run(opts);

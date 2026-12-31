@@ -6,7 +6,11 @@ usage: python port_shaders.py <wgsl folder> <out folder>         skin, eyes, lig
 One-time tool. Hand edits made after the port, which a new run would drop: learned_sheen_fs (map_generator), empty_fs
 (shadow_atlas), the uint type of visibility_tex (skin) and wgsl_compat.slang. Experiment E3 added the last rows of SkinParams
 (nobody_common) and U.person (map_generator, in place of the constant KATM), the early returns on skin_params.person.x in
-skin and uv_shading, the factor person.y in kulakSizma, and shirt_over_skin (skin).
+skin and uv_shading, the factor person.y in kulakSizma, and shirt_over_skin (skin). Stage 1 of the human compiler replaced the
+folded age weights float4(0, 0, 1, 0) by AGE_WEIGHTS and added what stands behind YR_PERSON (nobody_common, skin,
+eye); it also moved the reads of the person's maps to skin_maps.slang (YR_COMPACT, YR_POOL_CELLS; skin, uv_shading, corner_split,
+eye), split the eyelid patch from the shared mesh (triangle_corner, corner_uv: skin, visibility), packed previous_corners, the
+zone values (uv_raster) and the ray tree's corner numbers (bvh_refit), and gave hair_prepare the entry list_points.
 """
 import re
 import sys

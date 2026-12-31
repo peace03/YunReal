@@ -9,10 +9,22 @@
 [[vk::binding(2, 0)]] SamplerState eye_clamp_sampler;
 [[vk::binding(3, 0)]] Texture2DArray<float4> iris_colour_tex;
 [[vk::binding(4, 0)]] Texture2DArray<float4> iris_height_tex;
+#ifdef YR_COMPACT
+[[vk::binding(5, 0)]] Texture2D<float4> sclera_vein_tex; // both eyes in one BC5 texture
+#else
 [[vk::binding(5, 0)]] Texture2DArray<float4> sclera_vein_tex;
+#endif
 [[vk::binding(6, 0)]] Texture3D<float4> iris_caustic_tex;
 [[vk::binding(7, 0)]] Texture2D<float4> lash_occlusion_tex;
 [[vk::binding(8, 0)]] Texture2DArray<float4> sclera_detail_tex;
+#ifdef YR_PERSON
+[[vk::binding(0, 3)]] ConstantBuffer<SkinParams> skin_params;
+// Not in the original: `colour` drawn towards the lid skin of this person. x: brightness, y: redness that stays.
+float3 person_flesh(float3 colour, float2 amount) {
+    let level = dot(colour, float3(0.2126, 0.7152, 0.0722)) / 0.315;
+    return amount.x * lerp_w(float3(0.44, 0.285, 0.225) * level, colour, amount.y);
+}
+#endif
 static const float2 GZ_YERI = float2(-0.55, 0.13);
 static const float GZ_YATIK = 0.24;
 static const float GZ_ONE = 0.6;
@@ -788,8 +800,14 @@ float4 sclera_colour(float3 p, float fp) {
     let yay = GZ_R * acos(clamp(p.z / length(p), -1.0, 1.0));
     let y = normalize(p.xy + float2(1e-5)) * yay;
     let k = clamp(fp / 36.0, 1e-5, 0.1);
-    let s = float4(textureSampleGrad(sclera_vein_tex, eye_clamp_sampler, y / 36.0 + 0.5, to_int(eye_data[0].a.w), float2(k,
-        0.0), float2(0.0, k)).r, textureSampleGrad(sclera_detail_tex, eye_clamp_sampler, y / 36.0 + 0.5,
+#ifdef YR_COMPACT
+    let veins = sclera_vein_tex.SampleGrad(eye_clamp_sampler, y / 36.0 + 0.5, float2(k, 0.0), float2(0.0, k));
+    let vein = pick(veins.g, veins.r, to_int(eye_data[0].a.w) == 0);
+#else
+    let vein = textureSampleGrad(sclera_vein_tex, eye_clamp_sampler, y / 36.0 + 0.5, to_int(eye_data[0].a.w), float2(k, 0.0),
+        float2(0.0, k)).r;
+#endif
+    let s = float4(vein, textureSampleGrad(sclera_detail_tex, eye_clamp_sampler, y / 36.0 + 0.5,
         to_int(eye_data[0].a.w), float2(k, 0.0), float2(0.0, k)).rgb);
     let kose = smooth_w(7.5, 14.5, length(float2(y.x, y.y * 0.8))) * lerp_w(1.0, 0.72, smooth_w(-2.0, 4.0, y.x *
         eye_data[0].c.y));
@@ -1382,6 +1400,9 @@ EyeLayerOutput caruncle_fs(EyeVarying v) {
     }
     A *= exp(-float3(0.10, 0.75, 0.70) * (smooth_w(0.88, 0.99, dm) + 0.7 * smooth_w(0.90, 0.99, dm2)) * (1.0 - 0.75 * yum_) *
         pick(0.7, 0.45, dis));
+#ifdef YR_PERSON
+    A = person_flesh(A, skin_params.eye.xy);
+#endif
     let pa = v.p * 1.04 + pick(float3(-1.6 * sign(v.p.x), 0.0, 0.8), float3(-0.5 * sign(v.p.x), 0.0, 0.2), dis);
     var E = float3(0.0);
     let ao = eye_occlusion(v.p) * 0.9;
@@ -1715,6 +1736,9 @@ EyeLayerOutput lid_margin_fs(EyeVarying v) {
         let j = pick(0u, 24u, eye_data[0].c.y > 0.0) + pick(0u, 12u, v.ek.y < 0.5) + to_uint(q);
         A *= lerp_w(float3(1.0), lerp_w(RF90[j], RF90[j + 1u], frac(q)), W.w * (1.0 - kpl));
     }
+#ifdef YR_PERSON
+    A = person_flesh(A, skin_params.eye.wz);
+#endif
     let pa = v.p * 1.02 + float3(0.0, pick(1.2, -1.2, v.ek.y > 0.5), 0.6);
     let kk = v.ek.y * (1.0 - kos);
     A *= lerp_w(float3(1.0), float3(0.88, 0.88, 0.88), kk * smooth_w(0.95, 1.4, v.ek.x) * (1.0 - kpl));

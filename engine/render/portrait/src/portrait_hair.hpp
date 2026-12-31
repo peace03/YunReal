@@ -19,7 +19,7 @@ struct HairData {
     u32 first_lash = 0;
     u32 lash_count = 0;
 };
-/// Decodes adam58_hair.yrnb and rebuilds the point tables the shaders index. Rows that point outside the head fail.
+/// Decodes the hair of a person and rebuilds the point tables the shaders index. Rows that point outside the head fail.
 [[nodiscard]] Result<HairData> load_hair(const PortraitPackage& package, u32 skin_triangles);
 
 /// struct HairFrame in hair.slang: camera, counts, ambient light, area lights as points, head pose.

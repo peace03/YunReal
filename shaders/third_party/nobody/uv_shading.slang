@@ -123,12 +123,12 @@ DomePlace dome_place(float2 uv) {
         let q = o + KBS * ((i & 1u) + (i >> 1u) * to_uint(KBG));
         let m = lerp_w(1.0 - f, f, d);
         let e = 2.0 * d - 1.0;
-        let X = float3(asfloat(skin_nodes[q]), asfloat(skin_nodes[q + 1u]), asfloat(skin_nodes[q + 2u]));
+        let X = float3(asfloat(dome_word(q)), asfloat(dome_word(q + 1u)), asfloat(dome_word(q + 2u)));
         Y.X += m.x * m.y * X;
         Y.Ju += k * e.x * m.y * X;
         Y.Jv += k * e.y * m.x * X;
-        Y.a += m.x * m.y * unpack4x8unorm(skin_nodes[q + 3u]);
-        Y.b += m.x * m.y * unpack4x8unorm(skin_nodes[q + 4u]);
+        Y.a += m.x * m.y * unpack4x8unorm(dome_word(q + 3u));
+        Y.b += m.x * m.y * unpack4x8unorm(dome_word(q + 4u));
     }
     Y.a *= float4(0.12, 1.0, 3.0, 1.0);
     Y.b.y *= 0.5;
@@ -139,7 +139,7 @@ static Cg90 cgY0 = {};
 static Cg90 cgY1 = {};
 float3 kbR(DomePlace Y) {
     let C = kbBas() + KBS * (to_uint(KBG * KBG) - 1u);
-    let R = Y.X - float3(asfloat(skin_nodes[C]), asfloat(skin_nodes[C + 1u]), asfloat(skin_nodes[C + 2u]));
+    let R = Y.X - float3(asfloat(dome_word(C)), asfloat(dome_word(C + 1u)), asfloat(dome_word(C + 2u)));
     return R;
 }
 struct DomeCell {
@@ -246,7 +246,7 @@ DomePattern dome_pattern(DomePlace Y, int kim) {
     return DomePattern(Y.X, Y.Ju, Y.Jv);
 }
 float3 kbCift() {
-    let g = float4(0.0, 0.0, 1.0, 0.0);
+    let g = AGE_WEIGHTS;
     if (g.x + g.y <= 0.0) {
         return float3(2.0, 3.0, kbKendi());
     }
@@ -277,21 +277,21 @@ Dome dome_relief(float2 uv, float2 dv, float fp, float pay0, float cev, float di
     let t = skin_params.seed;
     let R = kbR(Y);
     let bur = kbBurunPay(R);
-    let guc = guc0 * (1.0 - float4(0.0, 0.0, 1.0, 0.0).x * max(KBAZ * smooth_w(42.0, 58.0, R.y), KBAB * bur));
-    let seam_map = max(max(pay0, bur * dis), (1.0 - float4(0.0, 0.0, 1.0, 0.0).z) * KBGA * ham * (1.0 - smooth_w(24.0, 32.0,
+    let guc = guc0 * (1.0 - AGE_WEIGHTS.x * max(KBAZ * smooth_w(42.0, 58.0, R.y), KBAB * bur));
+    let seam_map = max(max(pay0, bur * dis), (1.0 - AGE_WEIGHTS.z) * KBGA * ham * (1.0 - smooth_w(24.0, 32.0,
         R.y)));
     if (seam_map < 0.004 && cev < 0.01) {
         return o;
     }
     o.ac = ac;
-    let ag = float4(0.0, 0.0, 1.0, 0.0);
+    let ag = AGE_WEIGHTS;
     let yG = dot(ag, KBYG);
     let yR = dot(ag, KBYR);
     let yL = dot(ag, KBYL);
     let r = length(R);
     let aln = dot(ag, KBAL) * smooth_w(42.0, 58.0, R.y);
-    let hw = Y.b.x * smooth_w(1.4, 2.8, r) * (1.0 - smooth_w(9.0 + 7.0 * float4(0.0, 0.0, 1.0, 0.0).w, 15.0 + 12.0 *
-        float4(0.0, 0.0, 1.0, 0.0).w, r));
+    let hw = Y.b.x * smooth_w(1.4, 2.8, r) * (1.0 - smooth_w(9.0 + 7.0 * AGE_WEIGHTS.w, 15.0 + 12.0 *
+        AGE_WEIGHTS.w, r));
     let D = dome_pattern(Y, kim);
     let N = normalize(cross(D.Ju, D.Jv));
     var e = normalize(D.Ju * dv.x + D.Jv * dv.y);
@@ -365,7 +365,7 @@ Dome kubbeBak(float2 uv, float3 Ai, float fp, float3 gerinim) {
     var seam_map = dPk(7, uv).z * (1.0 - 0.88 * lerp_w(c3.y, c3.x, KBKO)) * kbDis(uv);
     let dis = KBKO * (1.0 - c3.x);
     var yp = float4(0.0);
-    let yb = max(yp.x, yp.y) * (1.0 - float4(0.0, 0.0, 1.0, 0.0).z);
+    let yb = max(yp.x, yp.y) * (1.0 - AGE_WEIGHTS.z);
     let yok = max(seam_map, dis) < 0.004 && c3.x < 0.01;
     var o = Dome(float2(0.0), 0.0, 0.0);
     if (yok && yb < 1e-4) {
@@ -380,7 +380,7 @@ Dome kubbeBak(float2 uv, float3 Ai, float fp, float3 gerinim) {
                 continue;
             }
             kbKat(o, dome_relief(uv, olc(Ai, yn), fp, seam_map, c3.x, dis, clamp(1.0 - 0.7 * (gerinim.x + gerinim.y), 0.5,
-                1.4 - 0.35 * float4(0.0, 0.0, 1.0, 0.0).x), dPk(7, uv).z, to_int(pick(ky.x, ky.y, n == 1))), w);
+                1.4 - 0.35 * AGE_WEIGHTS.x), dPk(7, uv).z, to_int(pick(ky.x, ky.y, n == 1))), w);
         }
     }
     return o;
@@ -408,19 +408,19 @@ float yzUzak(float fp) {
 }
 static float yzK = 1.0;
 float2 kiOku(float2 p) {
-    let b = float2(textureDimensions(skin_colour_layers).xy);
+    let b = float2(2048.0);
     let t = clamp(float2(p.x - KIU.x, KIU.w - p.y) * 4.0, float2(0.5), float2(KIN - 0.5));
     var o = float2(0.0);
     if (b.x < 4.0 * KIN + 32.0) {
         return o;
     }
     for (var i = 0u; i < 4u; i++) {
-        let w = float4(0.0, 0.0, 1.0, 0.0)[i];
+        let w = AGE_WEIGHTS[i];
         if (w <= 0.0) {
             continue;
         }
-        o += w * (textureSampleLevel(skin_colour_layers, skin_sampler, (floor(0.5 * b) + 16.0 + float2(float(i & 1u),
-            float(i >> 1u)) * KIN + t) / b, 2, 0.0).xy - 0.50196);
+        o += w * (skin_face_offset(float2(float(i & 1u),
+            float(i >> 1u)) * KIN + t).xy - 0.50196);
     }
     return o * 2.00787 * float2(12.0, 8.0);
 }
@@ -435,25 +435,25 @@ SkinSample kiDeri(SkinSample d, float2 uv) {
     let z = kiPay(p) * kiOku(p);
     let zb = min(z.x, 5.0);
     var o = d;
-    o.melanin *= exp(-dot(float4(0.0, 0.0, 1.0, 0.0), KIB) * zb);
-    o.blood *= exp(dot(float4(0.0, 0.0, 1.0, 0.0), KIK) * z.y);
+    o.melanin *= exp(-dot(AGE_WEIGHTS, KIB) * zb);
+    o.blood *= exp(dot(AGE_WEIGHTS, KIK) * z.y);
     return o;
 }
 SkinSample dyDeri(SkinSample d, float2 uv, float fp, float fpu, float dud) {
     if (skin_params.person.x == 0.0) {
         return d;
     }
-    let k = float4(0.0, 0.0, 1.0, 0.0).y + DY58 * float4(0.0, 0.0, 1.0, 0.0).z;
+    let k = AGE_WEIGHTS.y + DY58 * AGE_WEIGHTS.z;
     let q = kiYer(uv);
-    if (q.x < pick(250.0, 200.0, float4(0.0, 0.0, 1.0, 0.0).y > 0.0) || q.x > 326.0 || q.y < 150.0 || q.y > 276.0) {
+    if (q.x < pick(250.0, 200.0, AGE_WEIGHTS.y > 0.0) || q.x > 326.0 || q.y < 150.0 || q.y > 276.0) {
         return d;
     }
-    let u0 = (250.0 * float4(0.0, 0.0, 1.0, 0.0).y + 264.0 * float4(0.0, 0.0, 1.0, 0.0).z) / (float4(0.0, 0.0, 1.0, 0.0).y +
-        float4(0.0, 0.0, 1.0, 0.0).z);
-    let dis = k * smooth_w(u0, u0 + 22.0 + 20.0 * float4(0.0, 0.0, 1.0, 0.0).y, q.x) * smooth_w(326.0, 316.0, q.x) *
+    let u0 = (250.0 * AGE_WEIGHTS.y + 264.0 * AGE_WEIGHTS.z) / (AGE_WEIGHTS.y +
+        AGE_WEIGHTS.z);
+    let dis = k * smooth_w(u0, u0 + 22.0 + 20.0 * AGE_WEIGHTS.y, q.x) * smooth_w(326.0, 316.0, q.x) *
         smooth_w(150.0, 166.0, q.y) * smooth_w(276.0, 262.0, q.y) * lerp_w(1.0, lerp_w(0.4, 1.0, smooth_w(178.0, 208.0, q.y)),
-        float4(0.0, 0.0, 1.0, 0.0).y);
-    let alt = DYSAK * float4(0.0, 0.0, 1.0, 0.0).y * smooth_w(150.0, 158.0, q.y) * smooth_w(218.0, 205.0, q.y) *
+        AGE_WEIGHTS.y);
+    let alt = DYSAK * AGE_WEIGHTS.y * smooth_w(150.0, 158.0, q.y) * smooth_w(218.0, 205.0, q.y) *
         max(smooth_w(230.0, 242.0, q.x), smooth_w(196.0, 188.0, q.y)) * smooth_w(326.0, 316.0, q.x) * dud;
     let w = max(dis, alt) * lerp_w(0.35, 1.0, smooth_w(0.10, 0.24, fp)) * smooth_w(1.1, 0.6, fp) * smooth_w(3.0, 1.6, fpu);
     if (w < 0.004) {
@@ -490,8 +490,8 @@ SkinSample koDeri(SkinSample d, float2 uv, float fp) {
     if (skin_params.person.x == 0.0) {
         return d;
     }
-    let k58 = float4(0.0, 0.0, 1.0, 0.0).z;
-    let k90 = float4(0.0, 0.0, 1.0, 0.0).w;
+    let k58 = AGE_WEIGHTS.z;
+    let k90 = AGE_WEIGHTS.w;
     let p = kiYer(uv);
     if (!koVar(p)) {
         return d;
@@ -531,11 +531,7 @@ struct SkinSample {
     float stubble;
 };
 [[vk::binding(0, 1)]] ConstantBuffer<SkinParams> skin_params;
-[[vk::binding(1, 1)]] SamplerState skin_sampler;
-[[vk::binding(2, 1)]] Texture2DArray<float4> skin_height_layers;
-[[vk::binding(3, 1)]] Texture2DArray<float4> skin_colour_layers;
-[[vk::binding(4, 1)]] StructuredBuffer<uint> skin_nodes;
-[[vk::binding(5, 1)]] StructuredBuffer<uint4> skin_cells;
+#include "skin_maps.slang"
 uint skin_node(int2 h) {
     let n = to_int(skin_params.cell_count);
     if (any(h < int2(0)) || any(h >= int2(n))) {
@@ -556,16 +552,16 @@ int skin_cell(int2 h) {
     return s * k * k + h.y % k * k + h.x % k;
 }
 float3 dEgim(float2 uv, int k, float2 gx, float2 gy, float2 t, float e) {
-    let a = textureSampleGrad(skin_height_layers, skin_sampler, uv + float2(t.x, 0.0), k, gx, gy).x;
-    let b = textureSampleGrad(skin_height_layers, skin_sampler, uv - float2(t.x, 0.0), k, gx, gy).x;
-    let c = textureSampleGrad(skin_height_layers, skin_sampler, uv + float2(0.0, t.y), k, gx, gy).x;
-    let f = textureSampleGrad(skin_height_layers, skin_sampler, uv - float2(0.0, t.y), k, gx, gy).x;
+    let a = skin_height_grad(uv + float2(t.x, 0.0), k, gx, gy);
+    let b = skin_height_grad(uv - float2(t.x, 0.0), k, gx, gy);
+    let c = skin_height_grad(uv + float2(0.0, t.y), k, gx, gy);
+    let f = skin_height_grad(uv - float2(0.0, t.y), k, gx, gy);
     return float3(0.25 * (a + b + c + f), float2(a - b, c - f) / (2.0 * e));
 }
 float4 dPk(int k, float2 uv) {
-    let n = 0.25 * float(textureDimensions(skin_colour_layers).x);
-    return textureSampleLevel(skin_colour_layers, skin_sampler, (float2(float(k % 4), float(k / 4)) + clamp(uv, float2(0.5 /
-        n), float2(1.0 - 0.5 / n))) * 0.25, 1, 0.0);
+    let n = 0.25 * 2048.0;
+    return skin_param((float2(float(k % 4), float(k / 4)) + clamp(uv, float2(0.5 /
+        n), float2(1.0 - 0.5 / n))) * 0.25);
 }
 Yz90 kazAyagi(Yz90 y0, float2 uv, float fp) {
     if (skin_params.person.x == 0.0) {
@@ -581,7 +577,7 @@ Yz90 kazAyagi(Yz90 y0, float2 uv, float fp) {
     var q = 0.0;
     var hh = 0.0;
     for (var y = 0u; y < 2u; y++) {
-        let w = pick(float4(0.0, 0.0, 1.0, 0.0).z, float4(0.0, 0.0, 1.0, 0.0).w, y == 1u);
+        let w = pick(AGE_WEIGHTS.z, AGE_WEIGHTS.w, y == 1u);
         if (w < 0.004) {
             continue;
         }
@@ -653,11 +649,11 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
     gzT = gozTam();
     var kb_ = Dome(float2(0.0), 0.0, 0.0);
     var fp9 = fp;
-    if (skin_params.mm > 200.0 && fp9 < pick(0.25, 0.21, float4(0.0, 0.0, 1.0, 0.0).x + float4(0.0, 0.0, 1.0, 0.0).y +
-        float4(0.0, 0.0, 1.0, 0.0).w <= 0.0) && uzakta < 1.0 && !gzT) {
+    if (skin_params.mm > 200.0 && fp9 < pick(0.25, 0.21, AGE_WEIGHTS.x + AGE_WEIGHTS.y +
+        AGE_WEIGHTS.w <= 0.0) && uzakta < 1.0 && !gzT) {
         kb_ = kubbeBak(uv, Ai, fp9, gerinim);
     }
-    var yk_ = AgeLayer(float4(0.0, 0.0, 1.0, 0.0), 0.0, 0.0, 1.0);
+    var yk_ = AgeLayer(AGE_WEIGHTS, 0.0, 0.0, 1.0);
     if (!gzT) {
         kb_.colour += kbCilYakin();
     }
@@ -671,21 +667,21 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
     P5.z = lerp_w(P5.z, 1.0, ykH);
     let P6 = dPk(6, uv) * float4(4.0, 2.0, 4.0, 1.0) * float4(skin_params.den.xyz, 1.0);
     let P7 = dPk(7, uv) * float4(8.0 * skin_params.den.x, 2.0 * skin_params.den.y, 1.0, 1.0);
-    let nl = to_int(textureNumLayers(skin_height_layers));
+    let nl = 8;
     let cev = nl >= 8;
     let c3 = cevreUc(uv);
     let cpy = c3.x;
-    let cds = pick(cpy, c3.y, cev) * dot(float4(0.0, 0.0, 1.0, 0.0), CVSUS);
+    let cds = pick(cpy, c3.y, cev) * dot(AGE_WEIGHTS, CVSUS);
     var kx = fpx * KES;
     var ky = fpy * KES;
     var fk = 0.5 * fp;
-    var T3 = textureSampleGrad(skin_colour_layers, skin_sampler, uv, 0, kx, ky);
+    var T3 = skin_colour_grad(uv, kx, ky);
     if (cev && c3.z > 0.01) {
         let g = 0.9 / skin_params.mm;
-        T3 = lerp_w(T3, textureSampleGrad(skin_colour_layers, skin_sampler, uv, 0, g * Ai.xy, g * Ai.yz), 0.9 * c3.z);
+        T3 = lerp_w(T3, skin_colour_grad(uv, g * Ai.xy, g * Ai.yz), 0.9 * c3.z);
     }
     let kwG = pick(0.0, abs(kpPay), cev);
-    let genK = pick(0.0, float4(0.0, 0.0, 1.0, 0.0).x + float4(0.0, 0.0, 1.0, 0.0).y, kpPay > 0.0);
+    let genK = pick(0.0, AGE_WEIGHTS.x + AGE_WEIGHTS.y, kpPay > 0.0);
     let kw = kwG * (1.0 - smooth_w(0.0, 0.3, genK) * smooth_w(5.6 + 4.0 * kpKap, 7.8 + 4.8 * kpKap, kpYer.y));
     kpUst = 0.0;
     kpInik = 0.0;
@@ -694,8 +690,8 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
     var yOks = 0.0;
     var yMim = 0.0;
     var kisB = float2(1.0);
-    let T2 = momentAc(textureSampleGrad(skin_colour_layers, skin_sampler,
-        momentUv(uv, 0.5 * float(textureDimensions(skin_colour_layers).x)), 1, 0.5 * fpx, 0.5 * fpy));
+    let T2 = momentAc(skin_moment(momentUv(uv, 0.5 * 2048.0),
+        0.5 * fpx, 0.5 * fpy));
     let nk = pick(1, 4, skin_params.t1 < 0.75 * skin_params.t3);
     let yn = yonu(P0.xy);
     let uz = 1.0 + (P0.w - 1.0) * skin_params.y1.w;
@@ -708,18 +704,18 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
     var kizil = 0.0;
     if (kb_.kis > 0.004) {
         let g = 2.2 / skin_params.mm;
-        T3 = lerp_w(T3, textureSampleGrad(skin_colour_layers, skin_sampler, uv, 0, g * Ai.xy, g * Ai.yz) * float4(kisB, 1.0,
-            1.0), 0.7 * kb_.kis * (1.0 - float4(0.0, 0.0, 1.0, 0.0).x * yk_.boya));
+        T3 = lerp_w(T3, skin_colour_grad(uv, g * Ai.xy, g * Ai.yz) * float4(kisB, 1.0,
+            1.0), 0.7 * kb_.kis * (1.0 - AGE_WEIGHTS.x * yk_.boya));
     }
     let em = 0.5 * (gerinim.x + gerinim.y);
     let ger = clamp(em / 0.25, 0.0, 1.0);
-    let cz = clamp(1.0 - 4.0 * em, 0.3, 1.8 - 0.75 * float4(0.0, 0.0, 1.0, 0.0).x);
+    let cz = clamp(1.0 - 4.0 * em, 0.3, 1.8 - 0.75 * AGE_WEIGHTS.x);
     let gF = clamp(gerinim, float3(-0.35), float3(0.5)) * (1.3 + clamp(-7.0 * em, 0.0, 0.8)) + float3(1.0, 1.0, 0.0);
     let dudakta = 1.0 - min(1.0, P1.z / 80.0);
     let yK = lerp_w(skin_params.y1.x, 0.42 + 0.33 * skin_params.y1.x, dudakta);
     let dik = float2(-yn.y, yn.x);
     let D1 = max(P2.w, 1e-3);
-    let g = lerp_w(yKir, 1.0 - 0.3 * float4(0.0, 0.0, 1.0, 0.0).x, dudakta) * max(0.0, clamp(crease_depth(P2.x, P2.y * yK,
+    let g = lerp_w(yKir, 1.0 - 0.3 * AGE_WEIGHTS.x, dudakta) * max(0.0, clamp(crease_depth(P2.x, P2.y * yK,
         P2.z, nEn(gerinim, dik)) / D1, 0.0, 1.6) - lerp_w(olcPay * (1.0 - P5.w), 1.0, ykH) * clamp(crease_depth(P2.x, P2.y *
         yK, P2.z, 0.0) / D1, 0.0, 1.6)) + yMim * (1.0 + 1.2 * smooth_w(0.55, 0.85, abs(dik.x))) * (1.0 - dudakta) * max(0.0,
         clamp(crease_depth(P2.x, P2.y * yK, P2.z, nEn(gerinim, dik)) / D1, 0.0, 1.6) - clamp(crease_depth(P2.x, P2.y * yK,
@@ -776,8 +772,8 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
         let en = olc(Ai, k2.yz);
         let ez = nEn(gerinim, en / max(length(en), 1e-6));
         let tep = 1.8 + 1.4 * olcPay;
-        k2 = float3(k2.x * lerp_w(clamp(1.0 - tep * em, 0.6, 1.5 - 0.45 * float4(0.0, 0.0, 1.0, 0.0).x), 1.0, kw), k2.yz *
-            lerp_w(clamp(1.0 - tep * ez, 0.6, 1.5 - 0.45 * float4(0.0, 0.0, 1.0, 0.0).x), 1.0, kw));
+        k2 = float3(k2.x * lerp_w(clamp(1.0 - tep * em, 0.6, 1.5 - 0.45 * AGE_WEIGHTS.x), 1.0, kw), k2.yz *
+            lerp_w(clamp(1.0 - tep * ez, 0.6, 1.5 - 0.45 * AGE_WEIGHTS.x), 1.0, kw));
     }
     if (l > 0.0 && !gzT) {
         let kg = gy * dEgim(uv, nk + 1, kx, ky, float2(e2 / skin_params.mm), e2);
@@ -801,7 +797,7 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
         q2 = qq[1];
     }
     var yz = Yz90(float2(0.0));
-    if (float4(0.0, 0.0, 1.0, 0.0).z + float4(0.0, 0.0, 1.0, 0.0).w > 0.0 && fp < 1.0 && !gzT) {
+    if (AGE_WEIGHTS.z + AGE_WEIGHTS.w > 0.0 && fp < 1.0 && !gzT) {
         let a0 = yz;
         yz = kazAyagi(yz, uv, fp);
         kb_.colour += yz.colour - a0.colour;
@@ -835,7 +831,7 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
                 var G0 = float3(e1 * sk.x * sk.x + e2 * sk.y * sk.y, e1 * sk.y * sk.y + e2 * sk.x * sk.x, (e1 - e2) * sk.x *
                     sk.y);
                 G0 = float3(olcKov(gF, G0));
-                let w = cbn * (1.0 - l) * duz * P7.w * cdy * max(kbGozPay(), GOZTAB * float4(0.0, 0.0, 1.0, 0.0).w * yakinP);
+                let w = cbn * (1.0 - l) * duz * P7.w * cdy * max(kbGozPay(), GOZTAB * AGE_WEIGHTS.w * yakinP);
                 var t = float3(0.0);
                 var dip = 0.0;
                 let xk = x + 0.35 * s * float2(q1.x, q2.x);
@@ -860,19 +856,18 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
     sakal *= P3.w * duz * skin_params.y2.z;
     SkinSample o = {};
     let kpg = pick(0.0, kw * smooth_w(0.5, 1.7, kpYer.y) * (1.0 - kpUst), kpPay > 0.0);
-    let kpk = (1.0 - float4(0.0, 0.0, 1.0, 0.0).z) * kpKap;
+    let kpk = (1.0 - AGE_WEIGHTS.z) * kpKap;
     let yk = 2.0 * T3.w - 1.0;
     let leke = max(0.0, yk - skin_params.y2.w) * 1.3;
     let damar = max(0.0, -yk) * 2.5 * skin_params.y3.x;
     o.melanin = exp(kb_.colour.x) * T3.x * T3.x * skin_params.y3.y * (1.0 + leke) * (1.0 + 0.8 * tikac * (1.0 - 0.7 *
-        float4(0.0, 0.0, 1.0, 0.0).w)) * (1.0 - 0.32 * min(1.0, dolu));
+        AGE_WEIGHTS.w)) * (1.0 - 0.32 * min(1.0, dolu));
     o.blood = exp(kb_.colour.y) * T3.y * T3.y * skin_params.y3.z * (1.0 + kizil + damar) * (1.0 - 0.38 * min(1.0, dolu));
-    o.melanin *= ckr.x * exp(dot(float4(0.0, 0.0, 1.0, 0.0), KPMEL) * kpg * (1.0 - 0.85 * kpInik) * (1.0 - dot(float4(0.0, 0.0,
-        1.0, 0.0), float4(0.45, 0.90, 1.5, 1.35)) * kpk) + kpM);
-    o.blood *= ckr.y * exp(CVKIV.w * lerp_w(1.0, 0.25, float4(0.0, 0.0, 1.0, 0.0).x + float4(0.0, 0.0, 1.0, 0.0).y) * ckv.x +
-        kpK + dot(float4(0.0, 0.0, 1.0, 0.0), KPKAN) * kpg * (1.0 - (1.2 - 0.9 * float4(0.0, 0.0, 1.0, 0.0).x) * kpk));
+    o.melanin *= ckr.x * exp(dot(AGE_WEIGHTS, KPMEL) * kpg * (1.0 - 0.85 * kpInik) * (1.0 - dot(AGE_WEIGHTS, float4(0.45, 0.90, 1.5, 1.35)) * kpk) + kpM);
+    o.blood *= ckr.y * exp(CVKIV.w * lerp_w(1.0, 0.25, AGE_WEIGHTS.x + AGE_WEIGHTS.y) * ckv.x +
+        kpK + dot(AGE_WEIGHTS, KPKAN) * kpg * (1.0 - (1.2 - 0.9 * AGE_WEIGHTS.x) * kpk));
     o.oxygen = clamp(pick(P1.w * skin_params.y3.w, yOks, 0.0 > 0.5) * (1.0 - 0.12 * altMor) * (1.0 - CVFI.z * pick(1.0, 0.4,
-        ci == 1u) * cw * (float4(0.0, 0.0, 1.0, 0.0).z + 0.3 * float4(0.0, 0.0, 1.0, 0.0).w)), 0.0, 1.0);
+        ci == 1u) * cw * (AGE_WEIGHTS.z + 0.3 * AGE_WEIGHTS.w)), 0.0, 1.0);
     o.stubble = sakal;
     return cocukTen(dyCocuk(dyDeri(koDeri(kiDeri(o, uv), uv, fp), uv, fp, fpu, 1.0 - dudakta)));
 }

@@ -23,8 +23,8 @@ PortraitGpu::~PortraitGpu() {
         if (p.graphics.is_valid()) device_.destroy_pipeline(p.graphics);
     }
     for (const auto& [key, s] : stages_) device_.destroy_shader(s.shader);
-    for (const auto& [b, bytes] : buffers_) device_.destroy_buffer(b);
-    for (const auto& [t, bytes] : textures_) device_.destroy_texture(t);
+    for (const auto& b : buffers_) device_.destroy_buffer(b.handle);
+    for (const auto& t : textures_) device_.destroy_texture(t.handle);
     for (const auto s : samplers_) device_.destroy_sampler(s);
 }
 
@@ -39,9 +39,14 @@ void PortraitGpu::fail(Error error) {
 
 u64 PortraitGpu::memory_bytes() const noexcept {
     u64 sum = 0;
-    for (const auto& [b, bytes] : buffers_) sum += bytes;
-    for (const auto& [t, bytes] : textures_) sum += bytes;
+    for (const auto& b : buffers_) sum += b.bytes;
+    for (const auto& t : textures_) sum += t.bytes;
     return sum;
+}
+
+void PortraitGpu::list_memory(std::map<std::string, u64>& bytes_by_name) const {
+    for (const auto& b : buffers_) bytes_by_name[b.name] += b.bytes;
+    for (const auto& t : textures_) bytes_by_name[t.name] += t.bytes;
 }
 
 rhi::BufferHandle PortraitGpu::buffer(std::string_view name, u64 bytes, BufferUse use, std::span<const u8> data) {
@@ -54,7 +59,7 @@ rhi::BufferHandle PortraitGpu::buffer(std::string_view name, u64 bytes, BufferUs
         fail(b.error());
         return {};
     }
-    buffers_.emplace_back(*b, bytes);
+    buffers_.push_back({*b, bytes, std::string(name)});
     if (!data.empty()) {
         check(device_.upload_buffer(*b, data));
     } else if (use == BufferUse::Storage) {
@@ -70,7 +75,9 @@ rhi::TextureHandle PortraitGpu::texture(const rhi::TextureDesc& desc) {
         fail(t.error());
         return {};
     }
-    textures_.emplace_back(*t, device_.texture_memory_bytes(*t));
+    constexpr std::string_view kPrefix = "portrait_";
+    const std::string_view name = desc.debug_name;
+    textures_.push_back({*t, device_.texture_memory_bytes(*t), std::string(name.starts_with(kPrefix) ? name.substr(kPrefix.size()) : name)});
     return *t;
 }
 
@@ -85,11 +92,19 @@ void PortraitGpu::clear(const rhi::TextureDesc& desc, rhi::TextureHandle target)
 }
 
 void PortraitGpu::release(rhi::TextureHandle handle) {
-    if (std::erase_if(textures_, [&](const auto& t) { return t.first == handle; }) != 0) device_.destroy_texture(handle);
+    if (std::erase_if(textures_, [&](const auto& t) { return t.handle == handle; }) != 0) device_.destroy_texture(handle);
+}
+
+void PortraitGpu::trade(rhi::TextureHandle& mine, PortraitGpu& other, rhi::TextureHandle& theirs) {
+    const auto a = std::ranges::find(textures_, mine, &Allocation<rhi::TextureHandle>::handle);
+    const auto b = std::ranges::find(other.textures_, theirs, &Allocation<rhi::TextureHandle>::handle);
+    if (a == textures_.end() || b == other.textures_.end()) return;
+    std::swap(a->handle, b->handle);
+    std::swap(mine, theirs);
 }
 
 void PortraitGpu::release(rhi::BufferHandle handle) {
-    if (std::erase_if(buffers_, [&](const auto& b) { return b.first == handle; }) != 0) device_.destroy_buffer(handle);
+    if (std::erase_if(buffers_, [&](const auto& b) { return b.handle == handle; }) != 0) device_.destroy_buffer(handle);
 }
 
 rhi::SamplerHandle PortraitGpu::sampler(const rhi::SamplerDesc& desc) {
@@ -145,7 +160,18 @@ rhi::ResourceBindingDesc layout_item(const SpirvBinding& b) {
 
 } // namespace
 
+ShaderPath PortraitGpu::variant(ShaderPath shader) const {
+    const auto [first, last] = defines_.equal_range(shader.module);
+    for (auto it = first; it != last; ++it) shader.defines.push_back(it->second);
+    return shader;
+}
+
 const PortraitGpu::Program* PortraitGpu::compute_program(const ShaderPath& path) {
+    if (pool_ != nullptr) {
+        const Program* p = pool_->compute_program(path);
+        if (p == nullptr) check(pool_->status());
+        return p;
+    }
     const Stage* s = stage(path, rhi::ShaderStage::Compute);
     if (s == nullptr) return nullptr;
     std::string key = "c" + std::to_string(reinterpret_cast<std::uintptr_t>(s));
@@ -163,12 +189,18 @@ const PortraitGpu::Program* PortraitGpu::compute_program(const ShaderPath& path)
 }
 
 const PortraitGpu::Program* PortraitGpu::graphics_program(const ShaderPath& vertex, std::string_view fragment_entry, const RasterState& state) {
+    if (pool_ != nullptr) {
+        const Program* p = pool_->graphics_program(vertex, fragment_entry, state);
+        if (p == nullptr) check(pool_->status());
+        return p;
+    }
     // One raster state per shader pair, first colour format and depth write is enough here.
     std::string key = "g" + std::string(vertex.module) + ":" + std::string(vertex.entry) + "+" + std::string(fragment_entry) + ":" +
                       std::to_string(state.colours.empty() ? 0 : static_cast<int>(state.colours[0])) + (state.depth_write ? "w" : "");
+    for (const std::string& d : vertex.defines) key += ";" + d;
     if (const auto it = programs_.find(key); it != programs_.end()) return &it->second;
     const Stage* vs = stage(vertex, rhi::ShaderStage::Vertex);
-    const Stage* fs = fragment_entry.empty() ? nullptr : stage({vertex.module, fragment_entry}, rhi::ShaderStage::Fragment);
+    const Stage* fs = fragment_entry.empty() ? nullptr : stage({vertex.module, fragment_entry, vertex.defines}, rhi::ShaderStage::Fragment);
     if (vs == nullptr || (fs == nullptr && !fragment_entry.empty())) return nullptr;
     Program p{.bindings = vs->bindings};
     if (fs != nullptr) {
@@ -197,7 +229,9 @@ void PortraitGpu::bind_resources(rhi::IRhiCommandList& cmd, const Program& progr
         auto it = overrides.find(b.name);
         if (it == overrides.end()) {
             it = table.find(b.name);
-            if (it == table.end()) {
+            const bool shared = it == table.end() && pool_ != nullptr;
+            if (shared) it = pool_->table.find(b.name);
+            if (it == (shared ? pool_->table : table).end()) {
                 return fail({.code = ErrorCode::InvalidArgument, .message = "Portrait pass misses a resource", .detail = std::string(what) + ": " + b.name});
             }
         }
@@ -233,7 +267,7 @@ void PortraitGpu::bind_resources(rhi::IRhiCommandList& cmd, const Program& progr
 
 std::string PortraitGpu::bind_compute(rhi::IRhiCommandList& cmd, const ShaderPath& shader, const ResourceTable& overrides) {
     if (!ok()) return {};
-    const Program* p = compute_program(shader);
+    const Program* p = compute_program(variant(shader));
     if (p == nullptr) return {};
     cmd.set_compute_pipeline(p->compute);
     bind_resources(cmd, *p, overrides, shader.module);
@@ -252,7 +286,7 @@ void PortraitGpu::dispatch_indirect(rhi::IRhiCommandList& cmd, const ShaderPath&
 bool PortraitGpu::bind(rhi::IRhiCommandList& cmd, const ShaderPath& vertex, std::string_view fragment_entry, const RasterState& state,
                        const ResourceTable& overrides) {
     if (!ok()) return false;
-    const Program* p = graphics_program(vertex, fragment_entry, state);
+    const Program* p = graphics_program(variant(vertex), fragment_entry, state);
     if (p == nullptr) return false;
     cmd.set_pipeline(p->graphics);
     bind_resources(cmd, *p, overrides, vertex.entry);

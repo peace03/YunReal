@@ -17,7 +17,7 @@ constexpr u32 kSkinTriangles = 329'984;
 
 const PortraitPackage& package() {
     static const PortraitPackage p = [] {
-        auto r = PortraitPackage::load(YR_REPO_ROOT "/assets/third_party/nobody/adam58_hair.yrnb");
+        auto r = PortraitPackage::load(YR_REPO_ROOT "/assets/third_party/nobody/adam58.yhuman", PackageKind::Person);
         if (!r) throw std::runtime_error(describe(r.error()));
         return std::move(*r);
     }();

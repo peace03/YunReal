@@ -51,9 +51,11 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
     rhi::IRhiDevice& dev = **device;
     const auto before = dev.resource_stats();
     {
-        auto portrait = render::PortraitRenderer::create(dev, {.package = YR_REPO_ROOT "/assets/third_party/nobody/adam58.yrnb",
-                                                               .shader_dir = YR_REPO_ROOT "/shaders/third_party/nobody",
-                                                               .width = kWidth, .height = kHeight});
+        const std::string people = YR_REPO_ROOT "/assets/third_party/nobody/";
+        auto pool = render::PortraitPool::create(dev, {.package = people + "human_pool.yhpool", .shader_dir = YR_REPO_ROOT "/shaders/third_party/nobody",
+                                                       .width = kWidth, .height = kHeight});
+        if (!pool) FAIL(describe(pool.error()));
+        auto portrait = render::PortraitRenderer::create(*pool, {.person = people + "adam58.yhuman"});
         if (!portrait) FAIL(describe(portrait.error()));
         const auto a = render_frames(dev, **portrait, 12);
         REQUIRE(a.has_value());
@@ -70,11 +72,8 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
         for (usize i = 0; i < a->size(); ++i) worst = std::max(worst, std::abs(i32{(*a)[i]} - i32{(*b)[i]}));
         CHECK(worst <= 24); // the eye reflections and the grain keep small counters across the reset
 
-        // With the hair package grey strands cover the red skin of the temple; the backdrop stays.
-        auto haired = render::PortraitRenderer::create(dev, {.package = YR_REPO_ROOT "/assets/third_party/nobody/adam58.yrnb",
-                                                             .shader_dir = YR_REPO_ROOT "/shaders/third_party/nobody",
-                                                             .hair_package = YR_REPO_ROOT "/assets/third_party/nobody/adam58_hair.yrnb",
-                                                             .width = kWidth, .height = kHeight});
+        // With hair, grey strands cover the red skin of the temple; the backdrop stays.
+        auto haired = render::PortraitRenderer::create(*pool, {.person = people + "adam58.yhuman", .hair = true});
         if (!haired) FAIL(describe(haired.error()));
         CHECK((*haired)->memory_bytes() > (*portrait)->memory_bytes());
         const auto c = render_frames(dev, **haired, 12);
@@ -94,18 +93,25 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
         CHECK(covered < bald - 6.0);
         CHECK(std::abs(redness(*a, 4, 4, 40, 40) - redness(*c, 4, 4, 40, 40)) < 0.5);
 
-        // Experiment E3: another person in the same renderer, with a black shirt instead of bare shoulders.
-        auto other = render::PortraitRenderer::create(dev, {.package = YR_REPO_ROOT "/assets/third_party/nobody/virtual29.yrnb",
-                                                            .shader_dir = YR_REPO_ROOT "/shaders/third_party/nobody",
-                                                            .hair_package = YR_REPO_ROOT "/assets/third_party/nobody/virtual29_hair.yrnb",
-                                                            .width = kWidth, .height = kHeight});
+        // Another person of the same pool, with a black shirt instead of bare shoulders and compact maps.
+        const u64 pool_before = (*pool)->memory_bytes();
+        auto other = render::PortraitRenderer::create(*pool, {.person = people + "virtual29.yhuman", .hair = true});
         if (!other) FAIL(describe(other.error()));
+        CHECK((*other)->memory_bytes() + (*pool)->memory_bytes() - pool_before < u64{125} << 20);
+        CHECK((*other)->memory_bytes() * 2 < (*haired)->memory_bytes());
         const auto d = render_frames(dev, **other, 12);
         REQUIRE(d.has_value());
         CHECK(redness(*d, 138, 80, 148, 90) > 20.0);
         usize changed = 0;
         for (usize i = 0; i < d->size(); ++i) changed += std::abs(i32{(*c)[i]} - i32{(*d)[i]}) > 24;
         CHECK(changed > d->size() / 20);
+
+        // The first person's picture survives a visit of the other to the shared work buffers.
+        const auto again = render_frames(dev, **haired, 12);
+        REQUIRE(again.has_value());
+        usize moved = 0;
+        for (usize i = 0; i < c->size(); ++i) moved += std::abs(i32{(*c)[i]} - i32{(*again)[i]}) > 24;
+        CHECK(moved < c->size() / 1000);
     }
     dev.wait_idle();
     const auto after = dev.resource_stats();
@@ -118,5 +124,6 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
 TEST_CASE("Portrait creation reports a missing package", "[portrait][gpu]") {
     auto device = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true, .enable_validation = false});
     if (!device) SKIP("Headless Vulkan unavailable: " << device.error().message);
-    CHECK_FALSE(render::PortraitRenderer::create(**device, {.package = "missing.yrnb", .shader_dir = "missing"}).has_value());
+    CHECK_FALSE(render::PortraitPool::create(**device, {.package = "missing.yhpool", .shader_dir = "missing"}).has_value());
+    CHECK_FALSE(render::PortraitRenderer::create(nullptr, {.person = "missing.yhuman"}).has_value());
 }

@@ -5,16 +5,26 @@
 #include "nobody_common.slang"
 
 [[vk::binding(0, 0)]] ConstantBuffer<Array<float4, 9>> skin_params;
+#ifdef YR_COMPACT
+[[vk::binding(1, 0)]] Texture2D<float4> skin_block_tex;
+#else
 [[vk::binding(1, 0)]] Texture2DArray<float4> skin_colour_layers;
+#endif
 [[vk::binding(2, 0)]] SamplerState skin_sampler;
 float3 sapma(float2 uv, float3 n, float3 tu, float3 tv) {
     let p = (uv - float2(0.1, 0.2)) / float2(0.8, 0.7);
     if (skin_params[7].x + skin_params[7].y < 0.004 || any(p < float2(0.0)) || any(p > float2(1.0))) {
         return n;
     }
+    // Block of 96 x 96 texels in the lower left quarter of layer 1 (portrait_compact.cpp moves it).
+    let texel = clamp(p * 96.0, float2(0.5), float2(96.0 - 0.5));
+#ifdef YR_COMPACT
+    let c = skin_block_tex.SampleLevel(skin_sampler, (float2(496.0, 0.0) + texel) / float2(592.0, 488.0), 0.0).xy;
+#else
     let en = float(textureDimensions(skin_colour_layers).x);
-    let k = round(textureSampleLevel(skin_colour_layers, skin_sampler, (float2(0.25, 0.5) * en + float2(64.0, 128.0) +
-        clamp(p * 96.0, float2(0.5), float2(96.0 - 0.5))) / en, 1, 0.0).xy * 25500.0) / 100.0;
+    let c = textureSampleLevel(skin_colour_layers, skin_sampler, (float2(0.25, 0.5) * en + float2(64.0, 128.0) + texel) / en, 1, 0.0).xy;
+#endif
+    let k = round(c * 25500.0) / 100.0;
     let e = (k - 128.0) * 0.0016740;
     let a = tu - n * dot(n, tu);
     let b = tv - n * dot(n, tv);
@@ -26,7 +36,10 @@ float3 sapma(float2 uv, float3 n, float3 tu, float3 tv) {
 [[vk::binding(6, 0)]] StructuredBuffer<uint> welded_id;
 [[vk::binding(7, 0)]] StructuredBuffer<uint> adjacency;
 [[vk::binding(8, 0)]] RWStructuredBuffer<Corner> corners_rw;
-[[vk::binding(9, 0)]] StructuredBuffer<float4> previous_corners;
+[[vk::binding(9, 0)]] StructuredBuffer<float> previous_corners;
+float3 previous_corner(uint i) {
+    return float3(previous_corners[3u * i], previous_corners[3u * i + 1u], previous_corners[3u * i + 2u]);
+}
 [[vk::binding(10, 0)]] RWStructuredBuffer<Atomic<uint>> motion_amount_rw;
 [shader("compute")]
 [numthreads(64, 1, 1)]
@@ -58,7 +71,7 @@ void cs(uint3 id : SV_DispatchThreadID) {
         }
     }
     if ((i & 7u) == 0u) {
-        motion_amount_rw[0].max(to_uint(min(1e6 * length(placed_positions[i].xyz - previous_corners[i].xyz), 1e6)));
+        motion_amount_rw[0].max(to_uint(min(1e6 * length(placed_positions[i].xyz - previous_corner(i)), 1e6)));
     }
     let w = max(su, 1e-12);
     corners_rw[i] = Corner(placed_positions[i].xyz, float(welded_id[i] >> 22u) / 1023.0, sapma(uvs[i], normalize(n +

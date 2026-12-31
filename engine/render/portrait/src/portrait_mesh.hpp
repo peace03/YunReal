@@ -51,11 +51,13 @@ struct PortraitMesh {
     u32 eye_triangles = 0;
     u32 patch_triangles = 0;
     std::vector<f32> positions;     ///< xyz per vertex (rest pose, metres)
-    std::vector<f32> uvs;           ///< uv per vertex, then per patch vertex; -1 on the eye balls
+    std::vector<f32> uvs;           ///< uv per vertex; -1 on the eye balls
     std::vector<u32> welded;        ///< first vertex at the same place (UV seams have copies)
-    std::vector<u32> triangles;     ///< skin, eye balls, patch
+    std::vector<u32> triangles;     ///< skin, eye balls
+    std::vector<u32> patch_corner_ids; ///< triangles of the patch
     std::vector<u32> proxy;         ///< coarser triangle list for shadows and rays (skin, eye balls)
-    std::vector<f32> zones;         ///< 8 floats per vertex: melanin, blood, oxygen, translucency, 4 oil values
+    std::vector<u16> zones;         ///< 8 steps of `zone_range` per vertex: melanin, blood, oxygen, translucency, 4 oil values
+    std::array<f32, 16> zone_range{}; ///< lowest, then highest value of the eight
     std::vector<u32> rest_normals;  ///< octahedral snorm16 pair, welded id
     std::vector<u32> adjacency;     ///< per welded vertex: offset table, then triangle numbers
     std::vector<f32> neck_fade;     ///< 0 at the open neck edge, 1 at 48 mm
@@ -76,7 +78,7 @@ struct PortraitMesh {
 /// GPU refits it level by level (bvh_refit.slang).
 struct PortraitBvh {
     std::vector<f32> nodes;     ///< 16 floats per node: 2 x (min.xyz, child or first; max.xyz, leaf count)
-    std::vector<f32> triangles; ///< 12 floats per triangle: 3 x (xyz, vertex number bits)
+    std::vector<u32> corners; ///< 3 vertex numbers per triangle, in the order of the leaves
     std::vector<u32> levels;    ///< first node of every level, then the node count
 };
 [[nodiscard]] PortraitBvh build_portrait_bvh(const std::vector<f32>& positions, const std::vector<u32>& triangles);

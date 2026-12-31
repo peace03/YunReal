@@ -56,6 +56,7 @@ inline constexpr u64 kMaxDdsPayloadBytes = 256ull * 1024ull * 1024ull;
 /// Offline encoder: full mip chain of `base`. BC5 keeps the red/green of renormalized normals;
 /// BC7 uses mode 6 only (one subset, RGBA) with sRGB-correct mips for BC7Srgb.
 /// ponytail: mode 6 is fast and decent, not the best quality; use an external encoder for final art.
-[[nodiscard]] BcImage compress_bc(const ImageRgba8& base, BcFormat format, bool mips = true);
+/// `unit_normals` = false stores red and green of BC5 as they are (two data channels, no normal).
+[[nodiscard]] BcImage compress_bc(const ImageRgba8& base, BcFormat format, bool mips = true, bool unit_normals = true);
 
 } // namespace yr::asset

@@ -12,11 +12,17 @@ using namespace yr::render::portrait;
 
 namespace {
 
+PortraitPackage open(const char* name, PackageKind kind) {
+    auto r = PortraitPackage::load(std::string(YR_REPO_ROOT "/assets/third_party/nobody/") + name, kind);
+    if (!r) throw std::runtime_error(describe(r.error()));
+    return std::move(*r);
+}
 const PortraitPackage& package() {
+    static const PortraitPackage pool = open("human_pool.yhpool", PackageKind::Pool);
     static const PortraitPackage p = [] {
-        auto r = PortraitPackage::load(YR_REPO_ROOT "/assets/third_party/nobody/adam58.yrnb");
-        if (!r) throw std::runtime_error(describe(r.error()));
-        return std::move(*r);
+        auto r = open("adam58.yhuman", PackageKind::Person);
+        if (auto attached = r.attach(pool); !attached) throw std::runtime_error(describe(attached.error()));
+        return r;
     }();
     return p;
 }
@@ -70,7 +76,7 @@ TEST_CASE("Portrait package decodes every entry", "[portrait]") {
         CHECK(a->bytes.size() == n);
     }
     CHECK_FALSE(package().read("missing").has_value());
-    CHECK_FALSE(PortraitPackage::parse({1, 2, 3, 4}).has_value());
+    CHECK_FALSE(PortraitPackage::parse({1, 2, 3, 4}, PackageKind::Person).has_value());
 }
 
 TEST_CASE("Portrait mesh has the size and layout its tables expect", "[portrait]") {
@@ -80,8 +86,10 @@ TEST_CASE("Portrait mesh has the size and layout its tables expect", "[portrait]
     CHECK(m.skin_triangles == 329'984);
     CHECK(m.patch_vertices == 167'426);
     CHECK(m.patch_triangles == 333'390);
-    CHECK(m.triangles.size() == (usize{m.skin_triangles} + m.eye_triangles + m.patch_triangles) * 3);
-    CHECK(*std::ranges::max_element(m.triangles) < m.vertices + m.patch_vertices);
+    CHECK(m.triangles.size() == (usize{m.skin_triangles} + m.eye_triangles) * 3);
+    CHECK(*std::ranges::max_element(m.triangles) < m.vertices);
+    CHECK(m.patch_corner_ids.size() == usize{m.patch_triangles} * 3);
+    CHECK(*std::ranges::max_element(m.patch_corner_ids) < m.vertices + m.patch_vertices);
     CHECK(m.positions.size() == usize{m.vertices} * 3);
     CHECK(m.zones.size() == usize{m.vertices} * 8);
     CHECK(std::ranges::all_of(m.welded, [&](u32 w) { return w < m.vertices && m.welded[w] == w; }));
@@ -107,7 +115,7 @@ TEST_CASE("Portrait ray tree covers every triangle once", "[portrait]") {
     const PortraitMesh& m = mesh();
     const PortraitBvh tree = build_portrait_bvh(m.positions, m.proxy);
     const usize triangles = m.proxy.size() / 3;
-    REQUIRE(tree.triangles.size() == triangles * 12);
+    REQUIRE(tree.corners.size() == triangles * 3);
     REQUIRE(tree.levels.size() > 2);
     CHECK(tree.levels.front() == 0);
     CHECK(tree.nodes.size() == usize{tree.levels.back()} * 16);

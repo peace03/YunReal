@@ -1,4 +1,4 @@
-// Experiment E3: packages of other people than the 58-year-old the renderer was ported with.
+// Identity files (.yhuman) and the pool file all persons share.
 #include <catch2/catch_test_macros.hpp>
 
 #include "portrait_hair.hpp"
@@ -22,7 +22,7 @@ std::vector<u8> file_bytes(const std::string& name) {
     return {std::istreambuf_iterator<char>(in), {}};
 }
 
-/// Same package with one entry under another name.
+/// Same file with one string of its JSON header replaced.
 std::vector<u8> renamed(const std::vector<u8>& bytes, const std::string& from, const std::string& to) {
     u32 size = 0;
     std::memcpy(&size, bytes.data() + 8, 4);
@@ -40,8 +40,8 @@ std::vector<u8> renamed(const std::vector<u8>& bytes, const std::string& from, c
 } // namespace
 
 TEST_CASE("Portrait package without person settings means the 58-year-old", "[portrait]") {
-    const auto bytes = file_bytes("adam58.yrnb");
-    const auto package = PortraitPackage::parse(bytes);
+    const auto bytes = file_bytes("adam58.yhuman");
+    const auto package = PortraitPackage::parse(bytes, PackageKind::Person);
     REQUIRE(package.has_value());
     const auto person = read_person_settings(*package);
     REQUIRE(person.has_value());
@@ -51,15 +51,18 @@ TEST_CASE("Portrait package without person settings means the 58-year-old", "[po
     CHECK(person->ear_glow == 1.0f);
     CHECK(person->shirt == 0.0f);
 
-    const auto wrong = PortraitPackage::parse(renamed(bytes, "head_pose", "person_settings"));
+    const auto wrong = PortraitPackage::parse(renamed(bytes, "head_pose", "person_settings"), PackageKind::Person);
     REQUIRE(wrong.has_value());
     CHECK_FALSE(read_person_settings(*wrong).has_value()); // 16 words
 }
 
-TEST_CASE("Portrait package of a new person carries that person's numbers", "[portrait]") {
-    const auto package = PortraitPackage::parse(file_bytes("virtual29.yrnb"));
-    const auto old = PortraitPackage::parse(file_bytes("adam58.yrnb"));
+TEST_CASE("Portrait identity file of a new person carries that person's numbers", "[portrait]") {
+    const auto package = PortraitPackage::parse(file_bytes("virtual29.yhuman"), PackageKind::Person);
+    const auto old = PortraitPackage::parse(file_bytes("adam58.yhuman"), PackageKind::Person);
     REQUIRE((package.has_value() && old.has_value()));
+    CHECK(package->header().person.name == "virtual29");
+    CHECK(package->header().person.age == 29.0f);
+    CHECK(package->header().maps == "compact");
     const auto person = read_person_settings(*package);
     REQUIRE(person.has_value());
     CHECK(person->seed != PersonSettings{}.seed);
@@ -70,15 +73,45 @@ TEST_CASE("Portrait package of a new person carries that person's numbers", "[po
     // Everything the renderer reads has the layout of the first person, so no shader or table size changes.
     for (const PackageEntry& e : old->entries()) {
         INFO(e.name);
-        const auto same = std::ranges::find(package->entries(), e.name, &PackageEntry::name);
-        REQUIRE(same != package->entries().end());
+        CHECK_FALSE(e.section.empty());
+        if (e.name == "follicles" || e.name == "cell_tiles") { // the skin cells of a compact person are the pool's
+            CHECK_FALSE(package->has(e.name));
+            continue;
+        }
+        const PackageEntry* same = package->find(e.name);
+        REQUIRE(same != nullptr);
         CHECK(same->type == e.type);
-        if (e.name.starts_with("cage") || e.name.starts_with("skin_") || e.name.starts_with("iris")) CHECK(same->shape == e.shape);
+        CHECK(same->section == e.section);
+        if (e.name == "control_offset" || e.name.starts_with("skin_") || e.name.starts_with("iris")) CHECK(same->shape == e.shape);
     }
-    const auto hair_package = PortraitPackage::parse(file_bytes("virtual29_hair.yrnb"));
-    REQUIRE(hair_package.has_value());
-    const auto hair = load_hair(*hair_package, 329'984);
+    const auto hair = load_hair(*package, 329'984);
     REQUIRE(hair.has_value());
     CHECK(hair->strand_count > 20'000);
     CHECK(hair->lash_count > 100);
+}
+
+TEST_CASE("Portrait persons read the topology from their pool and reject another", "[portrait]") {
+    const auto pool_bytes = file_bytes("human_pool.yhpool"), person_bytes = file_bytes("virtual29.yhuman");
+    const auto pool = PortraitPackage::parse(pool_bytes, PackageKind::Pool);
+    auto person = PortraitPackage::parse(person_bytes, PackageKind::Person);
+    REQUIRE((pool.has_value() && person.has_value()));
+    CHECK_FALSE(PortraitPackage::parse(pool_bytes, PackageKind::Person).has_value());
+    CHECK_FALSE(PortraitPackage::parse(person_bytes, PackageKind::Pool).has_value());
+
+    CHECK_FALSE(build_portrait_mesh(*person).has_value()); // no base cage without the pool
+    CHECK_FALSE(person->has("cage_quads"));
+    REQUIRE(person->attach(*pool).has_value());
+    const auto mesh = build_portrait_mesh(*person);
+    REQUIRE(mesh.has_value());
+    CHECK(mesh->skin_triangles == 329'984);
+    // The pool holds nothing of a person: no entry of an identity file but the tile list exact persons bring themselves.
+    for (const PackageEntry& e : pool->entries()) {
+        INFO(e.name);
+        CHECK_FALSE(person->has(e.name));
+    }
+
+    auto stranger = PortraitPackage::parse(renamed(person_bytes, pool->header().pool, "0000000000000000"), PackageKind::Person);
+    REQUIRE(stranger.has_value());
+    CHECK_FALSE(stranger->attach(*pool).has_value());
+    CHECK_FALSE(PortraitPackage::parse(renamed(person_bytes, "compact", "someday"), PackageKind::Person).has_value());
 }

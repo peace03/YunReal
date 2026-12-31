@@ -5,11 +5,14 @@
 #include "nobody_common.slang"
 
 [[vk::binding(0, 0)]] StructuredBuffer<Corner> corners;
-[[vk::binding(1, 0)]] RWStructuredBuffer<float4> previous_corners_rw;
+[[vk::binding(1, 0)]] RWStructuredBuffer<float> previous_corners_rw; // three numbers per corner
 [shader("compute")]
 [numthreads(64, 1, 1)]
 void cs(uint3 id : SV_DispatchThreadID) {
-    if (id.x < arrayLength(previous_corners_rw)) {
-        previous_corners_rw[id.x] = float4(corners[id.x].p, 0.0);
+    if (3u * id.x < arrayLength(previous_corners_rw)) {
+        let p = corners[id.x].p;
+        for (var i = 0u; i < 3u; i++) {
+            previous_corners_rw[3u * id.x + i] = p[i];
+        }
     }
 }

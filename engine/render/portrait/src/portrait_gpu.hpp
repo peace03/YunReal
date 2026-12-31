@@ -58,6 +58,8 @@ enum class BufferUse : u8 { Storage, Uniform, Index, Vertex, Indirect, Readback 
 class PortraitGpu {
 public:
     PortraitGpu(rhi::IRhiDevice& device, std::filesystem::path shader_dir);
+    /// GPU objects of one person: programs come from `pool`, and so does every resource this one has no name for.
+    explicit PortraitGpu(PortraitGpu& pool) : device_(pool.device_), pool_(&pool) {}
     ~PortraitGpu();
     PortraitGpu(const PortraitGpu&) = delete;
     PortraitGpu& operator=(const PortraitGpu&) = delete;
@@ -69,6 +71,11 @@ public:
         if (!r) fail(r.error());
     }
     [[nodiscard]] u64 memory_bytes() const noexcept;
+    /// Adds the bytes of every living buffer and texture under its name.
+    void list_memory(std::map<std::string, u64>& bytes_by_name) const;
+
+    /// Every shader of `module` this object asks for from now on is compiled with `name` defined.
+    void define(std::string_view module, std::string_view name) { defines_.emplace(module, name); }
 
     /// Storage buffers start zeroed when `data` is empty.
     rhi::BufferHandle buffer(std::string_view name, u64 bytes, BufferUse use, std::span<const u8> data = {});
@@ -86,8 +93,15 @@ public:
     }
     rhi::TextureHandle texture(const rhi::TextureDesc& desc);
     void upload(rhi::TextureHandle target, std::span<const u8> data, u32 layer = 0);
+    /// Copies out of a BufferUse::Readback buffer whose submission has finished.
+    void read(rhi::BufferHandle source, std::span<u8> out) {
+        if (!ok()) return;
+        if (const auto r = device_.read_buffer(source, out); !r) fail(r.error());
+    }
     void clear(const rhi::TextureDesc& desc, rhi::TextureHandle target);
     void release(rhi::TextureHandle handle);
+    /// `mine` and `theirs` (same size, owned by `other`) change places, owners included.
+    void trade(rhi::TextureHandle& mine, PortraitGpu& other, rhi::TextureHandle& theirs);
     void release(rhi::BufferHandle handle);
     rhi::SamplerHandle sampler(const rhi::SamplerDesc& desc);
 
@@ -129,11 +143,19 @@ private:
         rhi::PipelineHandle graphics{};
         std::vector<NamedBinding> bindings;
     };
+    template <typename Handle>
+    struct Allocation {
+        Handle handle{};
+        u64 bytes = 0;
+        std::string name;
+    };
     template <typename T>
     static std::span<const u8> as_bytes(const std::vector<T>& v) {
         return {reinterpret_cast<const u8*>(v.data()), v.size() * sizeof(T)};
     }
     const Stage* stage(const ShaderPath& path, rhi::ShaderStage kind);
+    /// `shader` with the defines of its module.
+    [[nodiscard]] ShaderPath variant(ShaderPath shader) const;
     const Program* compute_program(const ShaderPath& path);
     const Program* graphics_program(const ShaderPath& vertex, std::string_view fragment_entry, const RasterState& state);
     /// Name of the pass, empty when it cannot run.
@@ -141,13 +163,15 @@ private:
     void bind_resources(rhi::IRhiCommandList& cmd, const Program& program, const ResourceTable& overrides, std::string_view what);
 
     rhi::IRhiDevice& device_;
+    PortraitGpu* pool_ = nullptr;
     std::filesystem::path shader_dir_;
     std::unique_ptr<asset::IShaderCompiler> compiler_;
+    std::multimap<std::string, std::string, std::less<>> defines_;
     std::unique_ptr<Error> error_;
     std::map<std::string, Stage> stages_;
     std::map<std::string, Program> programs_;
-    std::vector<std::pair<rhi::BufferHandle, u64>> buffers_;
-    std::vector<std::pair<rhi::TextureHandle, u64>> textures_;
+    std::vector<Allocation<rhi::BufferHandle>> buffers_;
+    std::vector<Allocation<rhi::TextureHandle>> textures_;
     std::vector<rhi::SamplerHandle> samplers_;
 };
 

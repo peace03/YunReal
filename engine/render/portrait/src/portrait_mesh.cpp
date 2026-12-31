@@ -114,9 +114,10 @@ std::vector<f32> neck_fade(const PortraitMesh& m) {
 
 } // namespace
 
+/// The base cage is the pool's; a person moves its points and adds a displacement to the subdivided surface.
 Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
     std::unordered_map<std::string, PackageArray> d;
-    for (const char* name : {"cage_quads", "cage_uv_quads", "cage_positions", "cage_uvs", "cage_creases", "quad_diagonals",
+    for (const char* name : {"cage_quads", "cage_uv_quads", "base_cage", "control_offset", "cage_uvs", "cage_creases", "quad_diagonals",
                              "displacement", "displacement_scale", "skin_zone_range", "skin_zones", "proxy_triangles",
                              "eye_ball_positions", "eye_ball_triangles", "lid_patch_vertices", "lid_patch_coarse",
                              "lid_patch_nodes", "lid_patch_covers", "lid_patch_triangles"}) {
@@ -129,8 +130,11 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
     CreaseMap creases;
     const auto crease = d.at("cage_creases").as<u16>();
     for (usize i = 0; i + 2 < crease.size(); i += 3) creases[edge_key(crease[i], crease[i + 1])] = crease[i + 2] / 100.0;
-    const auto cage = d.at("cage_positions").as<f32>();
-    const Surface shape = subdivide(rows("cage_positions"), to_quads(d.at("cage_quads").as<u16>()), std::move(creases),
+    auto cage = d.at("base_cage").as<f32>();
+    const auto offset = d.at("control_offset").as<f32>();
+    if (offset.size() != cage.size()) return make_error(ErrorCode::ParseError, "Portrait package: control offsets do not match the base cage.");
+    for (usize i = 0; i < cage.size(); ++i) cage[i] += offset[i];
+    const Surface shape = subdivide(rows("base_cage"), to_quads(d.at("cage_quads").as<u16>()), std::move(creases),
                                     {cage.begin(), cage.end()}, 3);
     std::vector<f64> cage_uv;
     for (const u16 v : d.at("cage_uvs").as<u16>()) cage_uv.push_back(v / 65535.0);
@@ -160,16 +164,18 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
     const auto displacement = d.at("displacement").as<i16>();
     const f64 scale = d.at("displacement_scale").as<f32>()[0];
     const auto range = d.at("skin_zone_range").as<f32>();
+    if (range.size() != m.zone_range.size()) return make_error(ErrorCode::ParseError, "Portrait package: skin zone range.");
+    std::ranges::copy(range, m.zone_range.begin());
     const auto zones = d.at("skin_zones").as<u16>();
     m.positions.resize(usize{m.vertices} * 3);
     m.zones.resize(usize{m.vertices} * 8);
-    m.uvs.assign(usize{m.vertices + m.patch_vertices} * 2, -1.0f);
+    m.uvs.assign(usize{m.vertices} * 2, -1.0f);
     for (usize i = 0; i < m.skin_vertices; ++i) {
         const usize w = place[i];
         for (usize k = 0; k < 3; ++k) {
             m.positions[i * 3 + k] = static_cast<f32>(shape.values[w * 3 + k] + displacement[w * 3 + k] * scale);
         }
-        for (usize k = 0; k < 8; ++k) m.zones[i * 8 + k] = range[k] + (range[8 + k] - range[k]) * (static_cast<f32>(zones[w * 8 + k]) / 65535.0f);
+        for (usize k = 0; k < 8; ++k) m.zones[i * 8 + k] = zones[w * 8 + k];
         for (usize k = 0; k < 2; ++k) m.uvs[i * 2 + k] = static_cast<f32>(chart.values[i * 2 + k]);
     }
     const auto balls = d.at("eye_ball_positions").as<f32>();
@@ -179,7 +185,7 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
     }
 
     const auto& diagonals = d.at("quad_diagonals").bytes;
-    m.triangles.reserve(usize{m.skin_triangles + m.eye_triangles + m.patch_triangles} * 3);
+    m.triangles.reserve(usize{m.skin_triangles + m.eye_triangles} * 3);
     for (usize f = 0; f < chart.quads.size(); ++f) {
         const auto [a, b, c, e] = chart.quads[f];
         if (bit_set(diagonals, f)) m.triangles.insert(m.triangles.end(), {a, b, c, a, c, e});
@@ -190,7 +196,7 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
         m.triangles.push_back(m.skin_vertices + v);
         m.proxy.push_back(m.skin_vertices + v);
     }
-    for (const u32 v : d.at("lid_patch_triangles").as<u32>()) m.triangles.push_back(m.vertices + v);
+    for (const u32 v : d.at("lid_patch_triangles").as<u32>()) m.patch_corner_ids.push_back(m.vertices + v);
 
     m.patch_corners = d.at("lid_patch_vertices").as<u32>();
     m.patch_coarse_corners = d.at("lid_patch_coarse").as<u32>();
@@ -201,13 +207,8 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
         if (bit_set(covers, i)) m.patch_cover_bits[i >> 5] |= 1u << (i & 31u);
     }
     for (usize i = 0; i < m.patch_vertices; ++i) {
-        const u32 t = 3 * m.patch_corners[i * 4];
-        if (t + 2 >= m.skin_triangles * 3) return make_error(ErrorCode::ParseError, "Portrait package: eyelid patch triangle out of range.");
-        const f64 b1 = (m.patch_corners[i * 4 + 1] & 65535u) / 65535.0;
-        const f64 b2 = (m.patch_corners[i * 4 + 1] >> 16) / 65535.0;
-        for (usize k = 0; k < 2; ++k) {
-            const auto uv = [&](u32 j) { return f64{m.uvs[usize{m.triangles[t + j]} * 2 + k]}; };
-            m.uvs[(m.vertices + i) * 2 + k] = static_cast<f32>((1.0 - b1 - b2) * uv(0) + b1 * uv(1) + b2 * uv(2));
+        if (m.patch_corners[i * 4] >= m.skin_triangles) {
+            return make_error(ErrorCode::ParseError, "Portrait package: eyelid patch triangle out of range.");
         }
     }
     if (std::ranges::any_of(m.proxy, [&](u32 v) { return v >= m.vertices; })) {

@@ -150,7 +150,7 @@ void renormalize(ImageRgba8& image) noexcept {
 
 } // namespace
 
-BcImage compress_bc(const ImageRgba8& base, BcFormat format, bool mips) {
+BcImage compress_bc(const ImageRgba8& base, BcFormat format, bool mips, bool unit_normals) {
     BcImage out{.format = format, .width = base.width, .height = base.height, .mips = {}};
     if (base.width == 0 || base.height == 0 ||
         base.pixels.size() < static_cast<usize>(base.width) * base.height * 4u) {
@@ -158,7 +158,7 @@ BcImage compress_bc(const ImageRgba8& base, BcFormat format, bool mips) {
     }
     auto chain = mips ? generate_mip_chain(base, format == BcFormat::BC7Srgb) : std::vector<ImageRgba8>{base};
     for (ImageRgba8& level : chain) {
-        if (format == BcFormat::BC5Unorm) renormalize(level);
+        if (format == BcFormat::BC5Unorm && unit_normals) renormalize(level);
         const u32 bw = (level.width + 3u) / 4u;
         const u32 bh = (level.height + 3u) / 4u;
         std::vector<u8> blocks(static_cast<usize>(bw) * bh * 16u);

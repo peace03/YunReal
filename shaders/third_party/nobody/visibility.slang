@@ -46,17 +46,17 @@ VisVarying triangle_id_vs(uint i : SV_VulkanVertexID) {
     if (patch_params.e.y > 0.5 && t < patch_params.s.w && ((patch_cover_bits[t >> 5u] >>(t & 31u)) & 1u) == 1u) {
         return VisVarying(float4(2.0, 2.0, 0.5, 1.0), 0u);
     }
-    if (patch_params.e.y > 0.5 && (corners[triangles[i]]._c > 3.5 || corners[triangles[i]]._b < -15.0)) {
+    if (patch_params.e.y > 0.5 && (corners[triangle_corner(i)]._c > 3.5 || corners[triangle_corner(i)]._b < -15.0)) {
         let o = 3u * t;
-        let A = corners[triangles[o]];
-        let B = corners[triangles[o + 1u]];
-        let C = corners[triangles[o + 2u]];
+        let A = corners[triangle_corner(o)];
+        let B = corners[triangle_corner(o + 1u)];
+        let C = corners[triangle_corner(o + 2u)];
         if ((min(A._c, min(B._c, C._c)) > 3.5 || max(A._b, max(B._b, C._b)) < -15.0) && dot(cross(B.p - A.p, C.p - A.p),
             S.eye - A.p) < 0.0 && dot(A.n + B.n + C.n, S.eye - A.p) < 0.0) {
             return VisVarying(float4(2.0, 2.0, 0.5, 1.0), 0u);
         }
     }
-    return VisVarying(S.vp * float4(corners[triangles[i]].p, 1.0), i / 3u + 1u);
+    return VisVarying(S.vp * float4(corners[triangle_corner(i)].p, 1.0), i / 3u + 1u);
 }
 [shader("fragment")]
 uint triangle_id_fs(VisVarying v) : SV_Target0 {
@@ -64,6 +64,11 @@ uint triangle_id_fs(VisVarying v) : SV_Target0 {
 }
 [[vk::binding(5, 0)]] StructuredBuffer<Corner> corners;
 [[vk::binding(6, 0)]] StructuredBuffer<uint> triangles;
+[[vk::binding(7, 0)]] StructuredBuffer<uint> patch_triangles;
+uint triangle_corner(uint i) {
+    let n = arrayLength(triangles);
+    return i < n ? triangles[i] : patch_triangles[i - n];
+}
 [shader("vertex")]
 float4 eye_depth_vs(uint i : SV_VulkanVertexID) : SV_Position {
     let k = corners[triangles[i]];

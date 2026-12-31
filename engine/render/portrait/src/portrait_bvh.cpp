@@ -132,12 +132,9 @@ PortraitBvh build_portrait_bvh(const std::vector<f32>& positions, const std::vec
         level = std::move(children);
         out.levels.push_back(nodes);
     }
-    out.triangles.reserve(usize{count} * 12);
+    out.corners.reserve(usize{count} * 3);
     for (const u32 t : s.order) {
-        for (usize j = 0; j < 3; ++j) {
-            const u32 v = triangles[t * 3 + j];
-            out.triangles.insert(out.triangles.end(), {positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2], std::bit_cast<f32>(v)});
-        }
+        for (usize j = 0; j < 3; ++j) out.corners.push_back(triangles[t * 3 + j]);
     }
     return out;
 }

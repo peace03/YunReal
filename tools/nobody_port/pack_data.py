@@ -1,10 +1,10 @@
 """Builds a portrait package (.yrnb) from GPU inputs recorded in a headless run of the MIT web demo.
 
 usage: python pack_data.py <capture folder> <original src folder> <out file> [--new-person <look.json>]      (needs numpy, zstandard)
-The capture holds the exact buffers and textures the page uploads for one person: its default one (adam58.yrnb) or, with the
+The capture holds the exact buffers and textures the page uploads for one person: its default one or, with the
 tables of tools/portrait_extract, a new one. No portrait, photo or image file is read here. --new-person also writes the
 settings of the skin map generator, which the engine otherwise takes from the 58-year-old, and leaves out what the shaders
-draw after his portraits. Container: b"YRNB0001", u32 header size, JSON header, zstd blobs. See portrait_package.cpp.
+draw after his portraits. yhuman.py turns the package into the files the engine reads. Container: b"YRNB0001", u32 header size, JSON header, zstd blobs.
 """
 from __future__ import annotations
 
@@ -153,7 +153,7 @@ def person():
     code = next(q[2]["code"] for q in CAP.objects.values() if q[1] == "module" and q[2].get("label") == "harita")
     fold = float(re.search(r"const KATM = ([\d.]+);", code)[1])
     look = json.loads(Path(sys.argv[sys.argv.index("--new-person") + 1]).read_text(encoding="utf-8"))  # {"ear_glow", "neckline" (32 heights)}
-    own = np.array([0, fold, look["ear_glow"], 1, *look["neckline"]], np.float32)
+    own = np.array([0, fold, look["ear_glow"], 1, *look["neckline"], *np.ravel(look["lid_fold"]), *look["lid_line"], *look["nostril"], *look["lid_tone"], *look["eye"]], np.float32)
     put("person_settings", np.concatenate([[u[2], 0, 0, 0], u[4:12], u[16:24], own.view(np.uint32)]).astype(np.uint32).reshape(-1, 4))
 
 

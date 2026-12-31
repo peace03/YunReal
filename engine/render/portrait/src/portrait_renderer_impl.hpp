@@ -1,30 +1,25 @@
 #pragma once
 
-#include "portrait_bake.hpp"
 #include "portrait_hair.hpp"
-#include "portrait_mesh.hpp"
-#include "portrait_optics.hpp"
-
-#include "yunreal/render/portrait/portrait_renderer.hpp"
+#include "portrait_pool.hpp"
 
 namespace yr::render::portrait {
 
-inline constexpr u32 kLightMap = 1024;   ///< UV light maps
-inline constexpr u32 kScatterMap = 512;  ///< bounce, wide scattering, outgoing light
-inline constexpr u32 kBloomLevels = 5;
-
+/// One person: what the pool does not already hold.
 class PortraitRendererImpl final : public PortraitRenderer {
 public:
-    PortraitRendererImpl(rhi::IRhiDevice& device, const PortraitRendererDesc& desc);
+    explicit PortraitRendererImpl(std::shared_ptr<PortraitPoolImpl> pool);
+    ~PortraitRendererImpl() override;
 
     /// Loads everything; the renderer is unusable when this fails.
-    [[nodiscard]] Result<void> initialize(const PortraitPackage& package, const PortraitPackage* hair);
+    [[nodiscard]] Result<void> initialize(const PortraitPackage& package, const PortraitRendererDesc& desc);
 
     [[nodiscard]] Result<void> record(rhi::IRhiCommandList& cmd, const PortraitView& view) override;
     void reset_history() override;
     [[nodiscard]] Mat4 rest_pose() const override { return rest_pose_; }
-    [[nodiscard]] rhi::TextureHandle output() const noexcept override { return result_; }
+    [[nodiscard]] rhi::TextureHandle output() const noexcept override { return pool_->result; }
     [[nodiscard]] u64 memory_bytes() const noexcept override { return gpu_.memory_bytes(); }
+    [[nodiscard]] std::vector<PortraitMemory> memory() const override { return memory_by_size(gpu_); }
 
 private:
     struct Eye {
@@ -38,15 +33,10 @@ private:
     };
 
     // portrait_resources.cpp
-    PackageArray read(const PortraitPackage& package, std::string_view name);
-    rhi::TextureHandle package_texture(const PortraitPackage& package, std::string_view name, rhi::Format format, bool volume = false);
-    rhi::TextureHandle map(std::string_view name, u32 size, rhi::Format format, u32 layers = 1, bool target = false);
-    rhi::TextureHandle screen(std::string_view name, u32 width, u32 height, rhi::Format format, bool target);
-    void create_samplers();
     void create_mesh(const PortraitMesh& mesh);
-    void create_tables(const PortraitPackage& package, const SkinMaps& skin);
+    void create_skin(const PortraitPackage& package, const PersonSettings& person);
     void create_eyes(const PortraitPackage& package);
-    void create_targets();
+    void create_light_maps();
 
     // portrait_frame.cpp
     void update_geometry(rhi::IRhiCommandList& cmd, bool moved);
@@ -54,6 +44,7 @@ private:
     void refit_tree(rhi::IRhiCommandList& cmd);
     void shadow_atlas(rhi::IRhiCommandList& cmd);
     void light_maps(rhi::IRhiCommandList& cmd);
+    void copy_layer(rhi::IRhiCommandList& cmd, Resource from, Resource to, u32 size);
     void blur(rhi::IRhiCommandList& cmd, u32 sigma, Resource input, Resource scratch, Resource output, u32 size, u32 output_size);
     void visibility(rhi::IRhiCommandList& cmd);
     void visibility_ids(rhi::IRhiCommandList& cmd, rhi::BufferHandle scene, bool eye_depth, std::string_view name);
@@ -70,8 +61,9 @@ private:
     void uv_dispatch(rhi::IRhiCommandList& cmd, const ShaderPath& shader, u32 size, ResourceTable overrides);
     [[nodiscard]] Resource seam(u32 size) const;
 
+    std::shared_ptr<PortraitPoolImpl> pool_;
     PortraitGpu gpu_;
-    PortraitRendererDesc desc_;
+    bool compact_ = true;
     Mat4 rest_pose_{1.0f};
 
     // Geometry
@@ -80,26 +72,17 @@ private:
     std::array<Vec3, 2> eye_centres_{};
     std::vector<u32> tree_levels_;
     std::vector<rhi::BufferHandle> tree_ranges_;
-    rhi::BufferHandle triangles_, proxy_, head_matrix_, patch_params_, motion_amount_, scene_constants_, eye_vertices_, eye_indices_;
+    rhi::BufferHandle head_matrix_, patch_params_, motion_amount_, scene_constants_, eye_vertices_;
     std::array<Eye, 2> eyes_{};
 
-    // Maps
-    std::array<rhi::TextureHandle, 3> seams_{}; ///< 1024, 512, 256
-    std::array<rhi::TextureHandle, 2> bounce_{};
-    std::array<rhi::BufferHandle, 2> uv_tasks_{}, uv_layers_{};
-    rhi::TextureHandle atlas_, position_map_, normal_map_, light_layers_, scatter_, irradiance_, blur_scratch_, outgoing_;
-
-    // Screen
-    rhi::TextureHandle scene_, motion_, depth_, visibility_, focused_, result_;
-    std::array<rhi::TextureHandle, 2> history_{}, focus_tiles_{};
-    std::array<rhi::TextureHandle, kBloomLevels> bloom_down_{}, bloom_up_{};
+    // UV-space light; the first two trade places with the pool's spares
+    rhi::TextureHandle light_layers_, bounce_, scatter_, outgoing_;
+    std::array<rhi::BufferHandle, 2> uv_tasks_{};
 
     // Hair
     HairData hair_{}; ///< counts only once the tables are on the GPU
-    u32 hair_tile_count_ = 0;
     bool fuzz_visible_ = false;
-    rhi::BufferHandle hair_counters_, hair_arguments_, hair_frame_, lash_range_, scene_still_, head_previous_, eye_places_;
-    std::array<rhi::TextureHandle, 2> hair_history_{};
+    rhi::BufferHandle hair_frame_, lash_range_, scene_still_, head_previous_, eye_places_;
 
     // State
     SceneConstants scene_data_{};
@@ -107,8 +90,9 @@ private:
     PortraitView last_view_{};
     bool geometry_ready_ = false;
     bool previous_equal_ = false;
+    bool zones_drawn_ = false; ///< the pool's zone maps hold this person
+    bool points_listed_ = false; ///< the pool's strand point tables hold this person
     f32 last_patch_ = 0.0f;
-    u32 bounce_index_ = 0;
 };
 
 } // namespace yr::render::portrait

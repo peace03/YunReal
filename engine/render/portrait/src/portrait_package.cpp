@@ -10,13 +10,10 @@
 
 namespace yr::render::portrait {
 
-struct PackageHeader {
-    std::vector<PackageEntry> entries;
-};
-
 namespace {
 
-constexpr std::string_view kMagic = "YRNB0001";
+constexpr std::string_view kPoolMagic = "YHPL0001", kPersonMagic = "YHUM0001";
+constexpr u32 kVersion = 1;
 constexpr u64 kMaxDecodedBytes = u64{256} << 20;
 
 std::unexpected<Error> bad(std::string detail) {
@@ -88,24 +85,27 @@ std::vector<u8> decode(const PackageEntry& e, const std::vector<u8>& raw, usize 
 
 } // namespace
 
-Result<PortraitPackage> PortraitPackage::load(const std::filesystem::path& path) {
+Result<PortraitPackage> PortraitPackage::load(const std::filesystem::path& path, PackageKind kind) {
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) return make_error(ErrorCode::NotFound, "Cannot open the portrait package", path.string());
     std::vector<u8> file(static_cast<usize>(in.tellg()));
     in.seekg(0);
     in.read(reinterpret_cast<char*>(file.data()), static_cast<std::streamsize>(file.size()));
     if (!in) return make_error(ErrorCode::IoError, "Cannot read the portrait package", path.string());
-    return parse(std::move(file));
+    return parse(std::move(file), kind);
 }
 
-Result<PortraitPackage> PortraitPackage::parse(std::vector<u8> file) {
-    if (file.size() < 12 || std::memcmp(file.data(), kMagic.data(), kMagic.size()) != 0) return bad("signature");
+Result<PortraitPackage> PortraitPackage::parse(std::vector<u8> file, PackageKind kind) {
+    const std::string_view magic = kind == PackageKind::Pool ? kPoolMagic : kPersonMagic;
+    if (file.size() < 12 || std::memcmp(file.data(), magic.data(), magic.size()) != 0) return bad("signature");
     u32 header_bytes = 0;
     std::memcpy(&header_bytes, file.data() + 8, 4);
     if (header_bytes > file.size() - 12) return bad("header size");
     PackageHeader header;
     const std::string json(reinterpret_cast<const char*>(file.data()) + 12, header_bytes);
     if (auto ec = glz::read_json(header, json); ec) return bad(glz::format_error(ec, json));
+    if (header.version != kVersion) return bad("version " + std::to_string(header.version));
+    if (header.maps != "exact" && header.maps != "compact") return bad("maps");
 
     PortraitPackage out;
     out.blob_start_ = 12u + header_bytes;
@@ -122,14 +122,28 @@ Result<PortraitPackage> PortraitPackage::parse(std::vector<u8> file) {
         }
         if (e.offset > blob_bytes || e.bytes > blob_bytes - e.offset) return bad(e.name + ": data range");
     }
-    out.entries_ = std::move(header.entries);
+    out.header_ = std::move(header);
     out.file_ = std::move(file);
     return out;
 }
 
+Result<void> PortraitPackage::attach(const PortraitPackage& pool) {
+    if (header_.pool != pool.header_.pool) {
+        return make_error(ErrorCode::InvalidArgument, "This person belongs to another pool", header_.pool + " is not " + pool.header_.pool);
+    }
+    pool_ = &pool;
+    return {};
+}
+
+const PackageEntry* PortraitPackage::find(std::string_view name) const noexcept {
+    const auto it = std::ranges::find(header_.entries, name, &PackageEntry::name);
+    return it == header_.entries.end() ? nullptr : &*it;
+}
+
 Result<PackageArray> PortraitPackage::read(std::string_view name) const {
-    const auto it = std::ranges::find(entries_, name, &PackageEntry::name);
-    if (it == entries_.end()) return make_error(ErrorCode::NotFound, "Portrait package entry missing", std::string(name));
+    const PackageEntry* it = find(name);
+    if (it == nullptr && pool_ != nullptr) return pool_->read(name);
+    if (it == nullptr) return make_error(ErrorCode::NotFound, "Portrait package entry missing", std::string(name));
     usize count = 1;
     for (const u32 n : it->shape) count *= n;
     const u32 size = element_bytes(it->type);
@@ -144,7 +158,7 @@ Result<PackageArray> PortraitPackage::read(std::string_view name) const {
 
 Result<PersonSettings> read_person_settings(const PortraitPackage& package) {
     PersonSettings out;
-    if (std::ranges::find(package.entries(), "person_settings", &PackageEntry::name) == package.entries().end()) return out;
+    if (!package.has("person_settings")) return out;
     const auto a = package.read("person_settings");
     if (!a) return std::unexpected(a.error());
     if (a->bytes.size() != sizeof(out)) return make_error(ErrorCode::ParseError, "Invalid portrait package", "person_settings: size");

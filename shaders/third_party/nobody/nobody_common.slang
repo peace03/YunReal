@@ -403,7 +403,19 @@ struct SkinParams {
     float4 hz;
     float4 person; // x: strength of what was drawn after the portraits of the 58-year-old, y: light through the ears, z: shirt
     Array<float4, 8> neckline; // height v of the shirt edge over 32 steps of u
+    Array<float4, 4> lid_fold; // height of the upper lid fold over the lid edge in mm at x = -14, -10 .. 14 (outwards), right eye first
+    float4 lid_line;           // of the open fold: darkness (ln), groove depth in mm, half width in mm, darkness at the roots of the lashes
+    float4 nostril;            // x: how far the dark of the nostrils reaches beyond the rim of the default person, y: strength of his light under the nose,
+                               // zw: ln of melanin and blood at the lid edge over the shared zone values, fading out towards the fold
+    float4 eye;                // brightness and redness of the caruncle, redness and brightness of the lid margins (1 = the shared colours)
 };
+// Not in the original: its page compiles the shaders for one age and folds the weights of the four ages (8, 24, 58, 90) into constants.
+// A new person (YR_PERSON) reads them from the identity packet; the 58-year-old keeps the constants and with them his exact code.
+#ifdef YR_PERSON
+#define AGE_WEIGHTS skin_params.weights
+#else
+#define AGE_WEIGHTS float4(0.0, 0.0, 1.0, 0.0)
+#endif
 float crease_depth(float w, float D0, float fl, float e) {
     let x0 = sqrt(4.0 * D0 * D0 + w * w) - w;
     let x = max(0.05 * x0, x0 + fl * max(0.0, -e - 0.02) - 0.6 * fl * max(0.0, e));

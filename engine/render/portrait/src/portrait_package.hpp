@@ -32,27 +32,53 @@ struct PackageEntry {
     std::vector<u32> shape;
     std::string filter; ///< none, delta or paeth
     u32 shift = 0;
+    std::string section; ///< person: shape, skin, strokes, eyes, settings, hair; pool: topology, cells, optics
     u64 offset = 0;
     u64 bytes = 0;
 };
 
-/// assets/third_party/nobody/adam58.yrnb: written by tools/nobody_port/pack_data.py. Entries stay
-/// compressed until read() so the decoded textures never live together in system memory.
+struct PersonInfo {
+    std::string name;
+    f32 age = 0.0f;
+    std::string source;
+};
+
+/// JSON header of both file kinds.
+struct PackageHeader {
+    u32 version = 0;
+    std::string pool;             ///< name of the head topology; a person needs the pool of the same name
+    std::string maps = "compact"; ///< person: "exact" keeps full skin maps and the person's own skin cells
+    PersonInfo person{};
+    std::vector<PackageEntry> entries;
+};
+
+enum class PackageKind : u8 { Pool, Person };
+
+/// A `.yhuman` identity file (one person) or the `.yhpool` file all persons share, written by tools/nobody_port/yhuman.py.
+/// Entries stay compressed until read() so the decoded textures never live together in system memory.
 class PortraitPackage {
 public:
-    [[nodiscard]] static Result<PortraitPackage> load(const std::filesystem::path& path);
-    [[nodiscard]] static Result<PortraitPackage> parse(std::vector<u8> file);
+    [[nodiscard]] static Result<PortraitPackage> load(const std::filesystem::path& path, PackageKind kind);
+    [[nodiscard]] static Result<PortraitPackage> parse(std::vector<u8> file, PackageKind kind);
+
+    /// Entries a person's file lacks are read from `pool`, which must outlive this object; fails when the topologies differ.
+    [[nodiscard]] Result<void> attach(const PortraitPackage& pool);
 
     [[nodiscard]] Result<PackageArray> read(std::string_view name) const;
-    [[nodiscard]] const std::vector<PackageEntry>& entries() const noexcept { return entries_; }
+    [[nodiscard]] bool has(std::string_view name) const noexcept { return find(name) != nullptr; }
+    /// Entry of this file, null when it has none of that name.
+    [[nodiscard]] const PackageEntry* find(std::string_view name) const noexcept;
+    [[nodiscard]] const PackageHeader& header() const noexcept { return header_; }
+    [[nodiscard]] const std::vector<PackageEntry>& entries() const noexcept { return header_.entries; }
 
 private:
     std::vector<u8> file_;
     usize blob_start_ = 0;
-    std::vector<PackageEntry> entries_;
+    PackageHeader header_;
+    const PortraitPackage* pool_ = nullptr;
 };
 
-/// Numbers of the skin map generator that belong to one person (optional entry "person_settings", 56 words).
+/// Numbers of the skin map generator that belong to one person (optional entry "person_settings", 84 words).
 /// The defaults are the original's 58-year-old, whose package has no such entry.
 struct PersonSettings {
     u32 seed = 1654333087u;
@@ -64,8 +90,12 @@ struct PersonSettings {
     f32 ear_glow = 1.0f;       ///< light that comes through the ears
     f32 shirt = 0.0f;          ///< 1 = black shirt below `neckline`
     std::array<f32, 32> neckline{}; ///< height v of its edge over 32 steps of u in the texture square
+    std::array<f32, 16> lid_fold{}; ///< upper lid fold over the lid edge in mm at x = -14, -10 .. 14 mm, right eye first
+    std::array<f32, 4> lid_line{};  ///< darkness (ln), groove depth mm, half width mm, darkness at the roots of the lashes
+    std::array<f32, 4> nostril{};   ///< reach of the dark beyond the default rim, strength of the light under the nose; ln of melanin and blood at the lid edge
+    std::array<f32, 4> eye{1.0f, 1.0f, 1.0f, 1.0f}; ///< brightness and redness of the caruncle, redness and brightness of the lid margins
 };
-static_assert(sizeof(PersonSettings) == 224);
+static_assert(sizeof(PersonSettings) == 336);
 [[nodiscard]] Result<PersonSettings> read_person_settings(const PortraitPackage& package);
 
 } // namespace yr::render::portrait
