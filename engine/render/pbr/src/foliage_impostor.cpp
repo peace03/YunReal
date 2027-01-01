@@ -5,7 +5,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <format>
+#include <fstream>
 #include <string>
+#include <string_view>
 
 namespace yr::render {
 
@@ -37,8 +41,6 @@ namespace {
 
 using BK = rhi::BindingKind;
 
-constexpr u32 kAtlasSize = kFoliageImpostorGrid * kFoliageImpostorCellPx;
-
 struct alignas(16) BakeConstantsGpu {
     std::array<f32, 4> bounds{};
     std::array<f32, 4> base_color{};
@@ -51,10 +53,37 @@ struct alignas(16) PostConstantsGpu {
     std::array<u32, 4> dst_size{};
 };
 
+Result<void> export_impostor(rhi::IRhiDevice& device, const PbrFoliageImpostor& atlases, const FoliageBounds& bounds,
+                             u32 grid, const std::filesystem::path& directory) {
+    for (const auto& [texture, name] : {std::pair{atlases.albedo_alpha, "albedo.rgba8"},
+                                        std::pair{atlases.normal_thickness, "surface.rgba16f"}}) {
+        auto bytes = device.readback_texture(texture);
+        if (!bytes) return std::unexpected(bytes.error());
+        std::ofstream out(directory / name, std::ios::binary | std::ios::trunc);
+        if (!out.write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size())).flush()) {
+            return make_error(ErrorCode::IoError, std::string("Cannot export impostor atlas: ") + name);
+        }
+    }
+    std::ofstream metadata(directory / "metadata.json", std::ios::binary | std::ios::trunc);
+    metadata << std::format("{{\n  \"grid_size\": {},\n  \"cell_px\": {},\n  \"bounds_center\": [{}, {}, {}],\n"
+                            "  \"bounds_radius\": {}\n}}\n",
+                            grid, kFoliageImpostorCellPx, bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius);
+    if (!metadata.flush()) return make_error(ErrorCode::IoError, "Cannot export impostor metadata.");
+    return {};
+}
+
 } // namespace
 
 Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                              const std::filesystem::path& shader_dir) {
+    const char* pdo = std::getenv("YR_IMPOSTOR_PDO");
+    const char* grid = std::getenv("YR_IMPOSTOR_GRID");
+    impostor_pdo = pdo != nullptr && std::string_view(pdo) == "1";
+    impostor_grid = impostor_pdo && grid != nullptr && std::string_view(grid) == "12" ? 12u : kFoliageImpostorGrid;
+    std::vector<std::string> defines;
+    if (impostor_pdo) {
+        defines = {"YR_IMPOSTOR_PDO=1", "YR_IMPOSTOR_GRID=" + std::to_string(impostor_grid)};
+    }
     struct Entry {
         const char* file;
         const char* entry;
@@ -75,7 +104,7 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
     for (usize i = 0; i < sh.size(); ++i) {
         const Entry& e = kEntries[i];
         auto s = compile_pbr_shader(device, compiler, shader_dir, e.file, e.entry, e.stage,
-                                    std::string("pbr_foliage_impostor_") + e.entry, reversed_z);
+                                    std::string("pbr_foliage_impostor_") + e.entry, reversed_z, defines);
         if (!s) return std::unexpected(s.error());
         shaders.push_back(*s); // destroy() frees them on failure too
         sh[i] = *s;
@@ -99,7 +128,7 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
         {.vertex_shader = sh[7], .fragment_shader = sh[8],
          .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer),
                       foliage_bind(2, BK::StorageBufferSrv), foliage_bind(3, BK::StorageBufferSrv),
-                      foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
+                      foliage_bind(4, BK::TextureSrv), foliage_bind(5, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
          .color_formats = {}, .depth_format = rhi::Format::D32_FLOAT, .cull_back = false,
          .debug_name = "pbr_foliage_impostor_shadow_pso", .depth_compare = rhi::CompareOp::LessOrEqual,
          .depth_bias = 100, .slope_scaled_depth_bias = 1.5f});
@@ -109,7 +138,9 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
         {.vertex_shader = sh[3], .fragment_shader = sh[4], .vertex_attributes = foliage_vertex_attributes(false),
          .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
          .vertex_stride_bytes = sizeof(FoliageVertex),
-         .color_formats = {rhi::Format::RGBA8_UNORM, rhi::Format::RGBA8_UNORM}, .depth_format = rhi::Format::D32_FLOAT,
+         .color_formats = {rhi::Format::RGBA8_UNORM,
+                           impostor_pdo ? rhi::Format::RGBA16_FLOAT : rhi::Format::RGBA8_UNORM},
+         .depth_format = rhi::Format::D32_FLOAT,
          .cull_back = false, .debug_name = "pbr_foliage_impostor_bake_pso",
          .depth_compare = rhi::CompareOp::LessOrEqual}); // the bake uses standard Z
     if (!bake) return std::unexpected(bake.error());
@@ -131,15 +162,17 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
 Result<PbrFoliageImpostor> FoliagePassState::bake_impostor(FoliageContext& ctx, const PbrFoliageMesh& mesh,
                                                            const FoliageBounds& bounds) {
     if (!mesh.vertex_buffer.is_valid() || !mesh.index_buffer.is_valid() || mesh.parts.empty() ||
-        !(bounds.radius > 0.0f)) {
+        !(bounds.radius > 0.0f) || !std::isfinite(bounds.radius)) {
         return make_error(ErrorCode::InvalidArgument, "Foliage impostor bake needs a mesh and a positive bounds radius.");
     }
     if (auto r = ensure_initialized(ctx.device, ctx.reversed_z); !r) return std::unexpected(r.error());
     rhi::IRhiDevice& device = ctx.device;
+    const u32 atlas_size = impostor_grid * kFoliageImpostorCellPx;
+    const auto geometry_format = impostor_pdo ? rhi::Format::RGBA16_FLOAT : rhi::Format::RGBA8_UNORM;
     const u32 mips = std::min(kFoliageImpostorMaxMips, compute_mip_levels(kFoliageImpostorCellPx));
     std::vector<rhi::TextureHandle> temps;
     const auto make = [&](rhi::Format f, u32 mip_levels, bool rt, bool uav, const char* name) -> Result<rhi::TextureHandle> {
-        return device.create_texture({.width = kAtlasSize, .height = kAtlasSize, .mip_levels = mip_levels, .format = f,
+        return device.create_texture({.width = atlas_size, .height = atlas_size, .mip_levels = mip_levels, .format = f,
                                       .render_target = rt, .uav = uav, .debug_name = name});
     };
     PbrFoliageImpostor out{};
@@ -157,11 +190,11 @@ Result<PbrFoliageImpostor> FoliagePassState::bake_impostor(FoliageContext& ctx, 
     auto albedo = make(rhi::Format::RGBA8_UNORM, mips, false, true, "pbr_foliage_impostor_albedo");
     if (!albedo) return fail(albedo.error());
     out.albedo_alpha = *albedo;
-    auto normal = make(rhi::Format::RGBA8_UNORM, mips, false, true, "pbr_foliage_impostor_normal");
+    auto normal = make(geometry_format, mips, false, true, "pbr_foliage_impostor_normal");
     if (!normal) return fail(normal.error());
     out.normal_thickness = *normal;
     for (const auto& [f, name] : {std::pair{rhi::Format::RGBA8_UNORM, "pbr_foliage_impostor_bake_albedo"},
-                                  std::pair{rhi::Format::RGBA8_UNORM, "pbr_foliage_impostor_bake_normal"},
+                                  std::pair{geometry_format, "pbr_foliage_impostor_bake_normal"},
                                   std::pair{rhi::Format::D32_FLOAT, "pbr_foliage_impostor_bake_depth"}}) {
         auto t = make(f, 1u, true, false, name);
         if (!t) return fail(t.error());
@@ -172,9 +205,11 @@ Result<PbrFoliageImpostor> FoliagePassState::bake_impostor(FoliageContext& ctx, 
     rhi::IRhiCommandList& cmd = **cmd_res;
     cmd.begin();
     cmd.begin_render_pass({.color_targets = {temps[0], temps[1]},
-                           .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 0.0f}}, {.rgba = {0.5f, 1.0f, 0.5f, 0.0f}}},
+                           .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 0.0f}},
+                                            {.rgba = impostor_pdo ? std::array{0.0f, 0.0f, 0.0f, 0.5f}
+                                                                 : std::array{0.5f, 1.0f, 0.5f, 0.0f}}},
                            .depth_target = temps[2], .clear_depth = true, .depth_clear_value = 1.0f,
-                           .width = kAtlasSize, .height = kAtlasSize, .debug_name = "foliage_impostor_bake"});
+                           .width = atlas_size, .height = atlas_size, .debug_name = "foliage_impostor_bake"});
     cmd.set_pipeline(bake_pso);
     for (const PbrFoliageMeshPart& part : mesh.parts) {
         const PbrMaterialData& m = part.material;
@@ -195,12 +230,12 @@ Result<PbrFoliageImpostor> FoliagePassState::bake_impostor(FoliageContext& ctx, 
         cmd.set_vertex_buffer(0, mesh.vertex_buffer, 0);
         cmd.set_index_buffer(mesh.index_buffer, 0, true);
         cmd.draw_indexed({.index_count = part.index_count,
-                          .instance_count = kFoliageImpostorGrid * kFoliageImpostorGrid,
+                          .instance_count = impostor_grid * impostor_grid,
                           .first_index = part.first_index});
     }
     cmd.end_render_pass();
     for (u32 mip = 0; mip < mips; ++mip) {
-        const u32 size = kAtlasSize >> mip;
+        const u32 size = atlas_size >> mip;
         auto cb = ctx.ubo.upload(device, as_bytes(PostConstantsGpu{.dst_size = {size, size, kFoliageImpostorCellPx >> mip, 0u}}));
         if (!cb) {
             cmd.end();
@@ -222,6 +257,12 @@ Result<PbrFoliageImpostor> FoliagePassState::bake_impostor(FoliageContext& ctx, 
     }
     cmd.end();
     if (auto r = device.submit(cmd); !r) return fail(r.error());
+    if (const char* dir = std::getenv("YR_IMPOSTOR_BAKE_DIR"); impostor_pdo && dir != nullptr && dir[0] != '\0') {
+        const auto directory = std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(dir)));
+        if (auto r = export_impostor(device, out, bounds, impostor_grid, directory); !r) {
+            return fail(r.error());
+        }
+    }
     cleanup();
     return out;
 }

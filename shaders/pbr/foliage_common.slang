@@ -27,7 +27,10 @@ float3 foliage_rotate_yaw(float3 v, float yaw) {
 
 // Hemi-octahedral impostor mapping (mirror: foliage::hemi_oct_encode / hemi_oct_decode): upper
 // hemisphere direction <-> [0, 1]^2, an 8x8 grid of view cells.
-static const uint kImpostorGrid = 8u;
+#ifndef YR_IMPOSTOR_GRID
+#define YR_IMPOSTOR_GRID 8
+#endif
+static const uint kImpostorGrid = YR_IMPOSTOR_GRID;
 
 float2 foliage_hemi_oct_encode(float3 d) {
     float3 p = d / max(abs(d.x) + abs(d.y) + abs(d.z), 1e-6f);

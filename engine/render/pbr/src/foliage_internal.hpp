@@ -144,6 +144,8 @@ struct FoliagePassState {
     rhi::PipelineHandle impostor_pso{};
     rhi::PipelineHandle impostor_legacy_pso{};
     rhi::PipelineHandle impostor_shadow_pso{};
+    u32 impostor_grid = kFoliageImpostorGrid;
+    bool impostor_pdo = false;
     rhi::PipelineHandle bake_pso{};
     rhi::ComputePipelineHandle cs_reset{};
     rhi::ComputePipelineHandle cs_cull{};

@@ -78,7 +78,16 @@ BakeTargets fs_bake(BakeVaryings input) {
     n = dot(n, input.view_dir) < 0.0f ? -n : n; // the side facing this cell's viewer
     BakeTargets o;
     o.albedo = float4(saturate(albedo.rgb), 1.0f);
+#ifdef YR_IMPOSTOR_PDO
+    // The normal faces this cell, so its third component is positive in the cell basis.
+    // Orthographic hardware depth is linear: 0 = front of the sphere, 1 = back.
+    float3 right;
+    float3 up;
+    foliage_impostor_basis(input.view_dir, right, up);
+    o.normal = float4(dot(n, right), dot(n, up), saturate(input.thickness), input.position.z);
+#else
     o.normal = float4(n * 0.5f + 0.5f, saturate(input.thickness));
+#endif
     return o;
 }
 
@@ -93,7 +102,11 @@ struct PostConstants {
 [[vk::binding(10, 0)]] Texture2D<float4> g_src_normal;
 [[vk::image_format("rgba8")]]
 [[vk::binding(11, 0)]] RWTexture2D<float4> g_dst_albedo;
+#ifdef YR_IMPOSTOR_PDO
+[[vk::image_format("rgba16f")]]
+#else
 [[vk::image_format("rgba8")]]
+#endif
 [[vk::binding(12, 0)]] RWTexture2D<float4> g_dst_normal;
 
 // Empty texels take the color/normal of the nearest covered texel (radius 2, same cell) so
@@ -135,25 +148,39 @@ void cs_downsample(uint3 id : SV_DispatchThreadID) {
         return;
     }
     float3 rgb = 0.0f;
+#ifdef YR_IMPOSTOR_PDO
+    float4 geometry = 0.0f;
+    float4 geometry_any = 0.0f;
+#else
     float3 nrm = 0.0f;
     float thick = 0.0f;
+    float3 nrm_any = 0.0f;
+#endif
     float cover = 0.0f;
     float3 rgb_any = 0.0f;
-    float3 nrm_any = 0.0f;
     for (uint k = 0u; k < 4u; ++k) {
         int3 q = int3(int2(id.xy * 2u + uint2(k & 1u, k >> 1u)), 0);
         float4 a = g_src_albedo.Load(q);
         float4 n = g_src_normal.Load(q);
         rgb += a.rgb * a.a;
+#ifdef YR_IMPOSTOR_PDO
+        geometry += n * a.a;
+        geometry_any += n;
+#else
         nrm += (n.xyz * 2.0f - 1.0f) * a.a;
         thick += n.w * a.a;
+        nrm_any += n.xyz * 2.0f - 1.0f;
+#endif
         cover += a.a;
         rgb_any += a.rgb;
-        nrm_any += n.xyz * 2.0f - 1.0f;
     }
     bool covered = cover > 0.0f;
+    g_dst_albedo[id.xy] = float4(covered ? rgb / cover : rgb_any * 0.25f, cover * 0.25f);
+#ifdef YR_IMPOSTOR_PDO
+    g_dst_normal[id.xy] = covered ? geometry / cover : geometry_any * 0.25f;
+#else
     float3 n_out = covered ? nrm : nrm_any;
     n_out = dot(n_out, n_out) > 1e-8f ? normalize(n_out) : float3(0.0f, 1.0f, 0.0f);
-    g_dst_albedo[id.xy] = float4(covered ? rgb / cover : rgb_any * 0.25f, cover * 0.25f);
     g_dst_normal[id.xy] = float4(n_out * 0.5f + 0.5f, covered ? thick / cover : 0.0f);
+#endif
 }

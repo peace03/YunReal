@@ -140,7 +140,8 @@
       ],
       "references": [
         "blender_shots.py",
-        "references/asset-sources-and-blender.md"
+        "references/asset-sources-and-blender.md",
+        "references/foliage-impostor.md"
       ],
       "path": ".claude/skills/yunreal-asset-mesh/SKILL.md",
       "agents_path": ".agents/skills/yunreal-asset-mesh/SKILL.md"
@@ -533,7 +534,8 @@
         "퀘스트"
       ],
       "references": [
-        "references/indirect-control-world.md"
+        "references/indirect-control-world.md",
+        "references/foliage-impostor-lod.md"
       ],
       "path": ".claude/skills/yunreal-world/SKILL.md",
       "agents_path": ".agents/skills/yunreal-world/SKILL.md"
