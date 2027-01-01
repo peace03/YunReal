@@ -39,7 +39,7 @@ constexpr std::array<DomainInfo, 17> kDomains{{
 }};
 
 [[nodiscard]] std::string domain_of(const std::string& tool) {
-    const auto dot = tool.find('.');
+    const auto dot = tool.find_first_of(tool.find('.') != std::string::npos ? "." : "_"); // scene_spatial_query -> scene
     return dot == std::string::npos ? "other" : tool.substr(0, dot);
 }
 

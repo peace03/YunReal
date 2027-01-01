@@ -62,6 +62,7 @@ add_library(yr_runtime STATIC
     src/runtime_rt_lighting.cpp
     src/runtime_screenshot.cpp
     src/runtime_sightline.cpp
+    src/runtime_spatial_query.cpp
     src/runtime_scene_delta.cpp
     src/runtime_sim.cpp
     src/runtime_streaming.cpp

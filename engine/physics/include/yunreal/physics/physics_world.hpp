@@ -114,6 +114,16 @@ struct BodyState {
     bool active = false;
 };
 
+struct BodyBounds {
+    Vec3 min{0.0f};
+    Vec3 max{0.0f};
+};
+
+struct Penetration {
+    f32 depth = 0.0f;
+    bool exact = true; ///< false: AABB overlap (both shapes are triangle meshes / heightfields)
+};
+
 struct RayHit {
     BodyHandle body{};
     u64 user_data = 0;
@@ -227,6 +237,10 @@ public:
                                                        const Vec3& origin,
                                                        const Vec3& direction,
                                                        f32 max_distance) const;
+    /// World AABB of a live body's shape.
+    [[nodiscard]] std::optional<BodyBounds> body_bounds(BodyHandle body) const;
+    /// How deep two bodies' shapes overlap right now (nullopt = they do not).
+    [[nodiscard]] std::optional<Penetration> penetration(BodyHandle a, BodyHandle b) const;
     /// Item 208: sweeps a sphere of `radius` from `origin` along `direction` (normalized here) up to
     /// max_distance; closest hit (distance = sphere centre travel at first contact, 0 when it starts
     /// overlapping). Filtered like raycast.

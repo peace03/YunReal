@@ -558,9 +558,11 @@ struct EngineRuntime::Impl {
     /// Time scale 0 frame: onUpdate(dt = 0) with ctx.unscaledDt, script queues; nothing advances.
     [[nodiscard]] Result<void> run_paused_step(f32 unscaled_dt);
     /// Feeds "mesh"/"convex" colliders with CPU geometry of MeshRenderer keys (runtime_physics.cpp).
-    void install_physics_mesh_provider();
+    void install_physics_mesh_provider() { install_physics_mesh_provider(physics_world); }
+    void install_physics_mesh_provider(physics::PhysicsWorld& target);
     /// Feeds Terrain heightfield colliders from the same heightmap loader as the renderer.
-    void install_physics_heightfield_provider();
+    void install_physics_heightfield_provider() { install_physics_heightfield_provider(physics_world); }
+    void install_physics_heightfield_provider(physics::PhysicsWorld& target);
     /// Passes the first Terrain to the PBR pipeline (uploading its assets on change); call per frame.
     void update_terrain_render();
     void destroy_terrain_gpu();
@@ -661,6 +663,9 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> interact_status_json(EngineRuntime& runtime, std::string_view params);
     [[nodiscard]] Result<std::string> physics_stats_json();
     [[nodiscard]] Result<std::string> sightline_json(std::string_view params);
+    /// scene_spatial_query (runtime_spatial_query.cpp).
+    [[nodiscard]] Result<std::string> spatial_query_json(std::string_view params);
+    void register_spatial_query_tools(ai_bridge::IMcpToolRegistry& registry);
     /// Item 195 (runtime_scene_delta.cpp): scene.save_delta (save = true) / scene.load_delta.
     [[nodiscard]] Result<std::string> scene_delta_json(std::string_view params, bool save);
     /// Item 196 (runtime_ai.cpp): ai.status / ai.noise / nav.path.
