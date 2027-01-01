@@ -44,6 +44,8 @@ ALLOWED_ORPHANS = [
     "google/gnm head v4",  # tools/uncanny_head: offline input, never committed or shipped
     "microsoft/david",  # tools/uncanny_head: offline normal model, never committed or shipped
     "google-ai-edge/mediapipe",  # tools/uncanny_head: offline landmark model, never committed or shipped
+    "microsoft/trellis.2",  # tools/trellis_head: offline shape generator, never committed or shipped
+    "facebook/dinov3-vitl16-pretrain-lvd1689m",  # tools/trellis_head: offline image encoder, exception for one experiment
     "black-forest-labs/flux.2-klein-4b",  # tools/portrait_extract: offline portrait generator, never committed or shipped
     "pluh inc. godot 4 vfx",
     "nvlabs/nanolize",  # nano-code2video: design reference only (contact sheet, SHOTS/PROPS tables, split view)

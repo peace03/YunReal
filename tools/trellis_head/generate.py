@@ -21,7 +21,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shape_only  # noqa: E402
 
-OPTIONS = {"resolution": 1024, "seed": 42, "tokens": 49152, "views": [1.0], "structure": {}, "shape": {}}
+OPTIONS = {"resolution": 1024, "seed": 42, "tokens": 49152, "views": [1.0], "structure": {}, "shape": {}, "tile": 9000}
 
 
 class Peaks:
@@ -188,12 +188,13 @@ def main(source, cache, out, *rest):
             peak("shape_1024")
             x = latent("slat_flow_img2shape_dit_1_3B_1024_bf16", coords, cond[1024])
         report["resolution"] = size
+        torch.save({"coords": x.coords.cpu(), "feats": x.feats.cpu(), "size": size, "report": {**report, "stages": dict(peak.table)}}, f"{out}/latent.pt")
         peak("mesh")
         net = network(models, weights("shape_dec_next_dc_f16c32_fp16"))
         net.set_resolution(size)
-        v, f = net(x)[0]
+        v, f, report["decoder_tiles"] = shape_only.decode(net, x, size, o["tile"])
         report["vertices"], report["triangles"] = len(v), len(f)
-        np.savez(f"{out}/mesh.npz", v=v.cpu().numpy().astype("f4"), f=f.cpu().numpy().astype("i4"), box=boxes[0])
+        np.savez(f"{out}/mesh.npz", v=v.numpy().astype("f4"), f=f.numpy().astype("i4"), box=boxes[0])
         peak(None)
     except torch.OutOfMemoryError as e:
         report["out_of_memory"] = [peak.stage, str(e)[:300]]

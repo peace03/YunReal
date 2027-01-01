@@ -3848,6 +3848,18 @@ SOFTWARE.
 - 라이선스 원문: https://www.apache.org/licenses/LICENSE-2.0
 - 사용 범위: 실험 E3의 가상 인물 초상 네 장을 로컬 GPU에서 만들었습니다. 저장소에는 가중치도 초상도 없고, 초상에서 잰 숫자만 `assets/third_party/nobody/virtual29.yhuman`에 들어 있습니다. 모델의 학습 자료는 확인하지 못했습니다.
 
+## microsoft/TRELLIS.2 · TRELLIS.2-4B (리비전 af44b45f) — MIT License (옵션 1 실험, 오프라인 형상 생성, 저장소·엔진·배포물 미포함)
+
+- 코드: https://github.com/microsoft/TRELLIS.2 (커밋 `75fbf018`), 가중치: https://huggingface.co/microsoft/TRELLIS.2-4B, 구조 디코더는 `microsoft/TRELLIS-image-large`(MIT)
+- 라이선스: https://github.com/microsoft/TRELLIS.2/blob/main/LICENSE
+- 형상 경로만 씁니다. nvdiffrast·nvdiffrec(NVIDIA 소스 라이선스)와 RMBG-2.0(비상업·게이트)은 내려받지도 쓰지도 않습니다. CUDA 확장(FlexGEMM, CuMesh, O-Voxel) 대신 `tools/trellis_head/shape_only.py`의 PyTorch 코드를 씁니다.
+
+## facebook/dinov3-vitl16-pretrain-lvd1689m (리비전 ea8dc286) — DINOv3 License (옵션 1 실험 한정 예외, 저장소·엔진·배포물 미포함)
+
+- 가중치: https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m, 라이선스: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
+- MIT/Apache-2.0이 아닙니다. 오너가 약관을 직접 승인했고 오프라인 실험에만 쓰기로 한 예외입니다. 제품에 넣거나 재배포하려면 다시 검토해야 합니다.
+- 이 실험의 형상은 DINOv3를 사용해 만들었습니다. 약관은 군사·무기·핵·첩보 용도와 ITAR 대상 용도를 금지합니다.
+
 ## EddizEge/nobody (커밋 285b40c) — MIT License (선택 모듈 `yr::render_portrait`, 기본 꺼짐)
 
 - 저장소: https://github.com/EddizEge/nobody (커밋 `285b40c7970913da2d9d978711de83ea645ffe45`)

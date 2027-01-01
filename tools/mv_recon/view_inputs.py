@@ -224,6 +224,7 @@ def surface_map(x, shown, tone, skin, task, centre):
             q = torch.tensor([col + 0.5, row + 0.5] if (row, col) != (u[1], u[0]) else points[i], dtype=torch.float32, device=on)
             c1 = raster.barycentric(q[None], xy[t[j]][None])[0] / z[t[j]]
             c1 = (c1 / c1.sum()).clamp(0, 1)
+            c1 = c1 / c1.sum()  # a triangle smaller than a pixel does not hold the point
             tri[k, i], bary[k, i], place[k, i] = j, c1.cpu(), (x[t[j]] * c1[:, None]).sum(0).cpu()
     mid = np.nanmedian(place, 0)
     far = np.linalg.norm(place - mid, axis=2)

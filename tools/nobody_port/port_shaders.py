@@ -15,6 +15,9 @@ The multi-view reconstruction (option 2) took the age columns out of new persons
 macros LOOK, LOOK_AT, LOOK_OR, NEW_PERSON and NO_PORTRAIT_MARKS (nobody_common; used in skin, uv_shading, hair) choose between those and the
 columns of the original person, and what was painted after the original portrait stands behind them.
 The surface pass after it put skKat (skin) behind NEW_PERSON and the shade of the upper lid margin behind YR_PERSON (eye).
+Option 1 (a person with long hair) multiplies every light on the skin by HAIR_VEIL or HAIR_VEIL_ROOM of hair_veil.slang (skin: film_mirror,
+skin_light, shirt_over_skin; uv_shading: giren) and reads a light cloth from person.z > 1 (shirt_over_skin). hair_veil.slang and
+long_hair.slang are our own files.
 """
 import re
 import sys

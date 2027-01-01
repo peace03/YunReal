@@ -1,6 +1,6 @@
 """Pictures of the generated mesh and the registered head for every square of views.py, and the sheet with the input and the renders.
 
-usage: python -I sheet.py shapes <target .npz> <refined .npz> <squares .json> <out folder>
+usage: python -I sheet.py shapes <raw .npz> <refined .npz> <squares .json> <out folder>
        python -I sheet.py sheet <squares .json> <views.json> <shapes folder> <renders folder> <_soft or -> <out .png>
 Everything written shows or comes from the input pictures: local data.
 """
@@ -52,11 +52,11 @@ def ball(e, rings=96):
     return e[:3] + e[3] * n, n, np.concatenate([np.stack([at(i, j), at(i + 1, j), at(i, j + 1)], 1), np.stack([at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)], 1)])
 
 
-def shapes(target, refined, squares, out):
+def shapes(source, refined, squares, out):
     import torch
     import raster
     os.makedirs(out, exist_ok=True)
-    m, d = np.load(target), np.load(refined)
+    m, d = np.load(source), np.load(refined)
     data = json.load(open(squares, encoding="utf-8"))
     gpu = lambda a, kind=torch.float32: torch.tensor(a.astype("f4" if kind == torch.float32 else "i8")).cuda()  # noqa: E731
     x, t = gpu(d["x"]), gpu(d["tris"], torch.int64)
@@ -65,7 +65,7 @@ def shapes(target, refined, squares, out):
         p, n, q = ball(e.astype(float))
         parts.append((gpu(p), gpu(n), gpu(q, torch.int64) + sum(len(a[0]) for a in parts)))
     head = [torch.cat(a) for a in zip(*parts)]
-    raw = [gpu(m["x"]), gpu(m["n"]), gpu(m["tri"], torch.int64)]
+    raw = [gpu(m["x"]), gpu(m["n"]), gpu(m["tri"][m["seen"]], torch.int64)]
     for name, s in data.items():
         for kind, im in zip(("raw_clay", "raw_normal"), picture(*raw, s["cam"], s["box"])):
             im.save(f"{out}/{name}_{kind}.png")

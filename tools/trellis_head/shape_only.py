@@ -101,6 +101,9 @@ def attention(*args, **kwargs):
     return q.replace(out) if hasattr(q, "feats") else out[None]
 
 
+TILE = {}  # of decode(): the cells whose edges count, and the cells behind the vertices
+
+
 def dual_grid_mesh(coords, points, crossed, weight, aabb, grid_size, train=False, **_):
     """Every crossed edge of the grid gives a quad between the points of the four voxels around it."""
     low = torch.tensor(aabb[0], device=coords.device, dtype=torch.float32)
@@ -113,6 +116,8 @@ def dual_grid_mesh(coords, points, crossed, weight, aabb, grid_size, train=False
     quads = []
     for axis in range(3):
         base = c[crossed[:, axis]]
+        if TILE:
+            base = base[((base[:, 1:] >= TILE["low"]) & (base[:, 1:] < TILE["high"])).all(1)]
         corner = []
         good = torch.ones(len(base), dtype=torch.bool, device=c.device)
         for k in range(4):
@@ -123,8 +128,59 @@ def dual_grid_mesh(coords, points, crossed, weight, aabb, grid_size, train=False
         quads.append(torch.stack(corner, 1)[good])
     q = torch.cat(quads)
     w = weight[:, 0][q]
+    if TILE:
+        TILE["key"] = voxel_keys(c, grid_size)
+        TILE["own"] = ((coords >= TILE["low"]) & (coords < TILE["high"])).all(1)
     first = (w[:, 0] * w[:, 2] > w[:, 1] * w[:, 3])[:, None]
     return place, torch.where(first, q[:, [0, 1, 2, 0, 2, 3]], q[:, [0, 1, 3, 3, 1, 2]]).reshape(-1, 3)
+
+
+def decode(net, x, size, most=9000, overlap=5):
+    """Mesh of a latent with any number of voxels. The decoder is a stack of small convolutions, so a box of the latent with a margin of
+    `overlap` voxels gives the middle of the box as the whole does, up to the far end of its reach. Boxes are halved until they hold
+    at most `most` voxels. A vertex comes from the box that holds its cell; faces across a border take it from there."""
+    if len(x.coords) <= most:
+        v, f = net(x)[0]
+        return v.cpu(), f.cpu(), 1
+    at = x.coords[:, 1:]
+    boxes, tiles = [(at.amin(0), at.amax(0) + 1)], []
+    while boxes:
+        low, high = boxes.pop()
+        if not ((at >= low) & (at < high)).all(1).any():
+            continue
+        if ((at >= low - overlap) & (at < high + overlap)).all(1).sum() <= most or (high - low).max() <= 4:
+            tiles.append((low, high))
+            continue
+        axis = int((high - low).argmax())
+        mid = (low[axis] + high[axis]) // 2
+        for k in range(2):
+            a, b = low.clone(), high.clone()
+            (b if k == 0 else a)[axis] = mid
+            boxes.append((a, b))
+    grow = 16  # cells of the grid per voxel of the latent
+    keys, own, place, faces, before = [], [], [], [], 0
+    for low, high in tiles:
+        part = ((at >= low - overlap) & (at < high + overlap)).all(1)
+        TILE.update(low=low * grow, high=high * grow)
+        v, f = net(type(x)(feats=x.feats[part], coords=x.coords[part]))[0]
+        used = torch.zeros(len(v), dtype=torch.bool, device=v.device)
+        used[f] = True
+        row = used.cumsum(0) - 1
+        keys.append(TILE["key"][used].cpu()), own.append(TILE["own"][used].cpu()), place.append(v[used].cpu())
+        faces.append((row[f] + before).cpu())
+        before += int(used.sum())
+        del v, f, used, row
+        torch.cuda.empty_cache()
+    TILE.clear()
+    keys, own, place, faces = (torch.cat(a) for a in (keys, own, place, faces))
+    order = (keys * 2 + (~own).long()).argsort()  # the box that holds the cell first
+    first = torch.ones(len(order), dtype=torch.bool)
+    first[1:] = keys[order[1:]] != keys[order[:-1]]
+    row = torch.empty(len(order), dtype=torch.int64)
+    row[order] = first.cumsum(0) - 1
+    step = torch.linalg.vector_norm(place[order[1:]] - place[order[:-1]], dim=1)[~first[1:]] * size
+    print("tiles %d, the same vertex from two boxes: %.3f cells apart (median), %.3f at 99 %%" % (len(tiles), step.median(), step[::max(1, len(step) // 1000000)].quantile(0.99)))
+    return place[order[first]], row[faces], len(tiles)
 
 
 def load(source):

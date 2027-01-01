@@ -25,7 +25,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "mv_recon"), os.path.join(HERE, "
 
 HAIR, SKIN, CLOTH = 1, 2, 3
 OPTIONS = {"cell": 2.0, "soften": 1.6, "guides": 4096, "points": 24, "deep_mm": 11.0, "scalp_mm": 1.2, "rise_mm": 22.0, "hem_mm": 9.0, "longest_mm": 330.0,
-           "part": [[0.0, 0.0], [0.0, 0.0]], "strands": 42000, "strand_points": 22, "radius_um": 52.0, "pigment": [2.6, 0.35], "side_mm": 3.2, "out_mm": 1.5,
+           "strands": 42000, "strand_points": 22, "radius_um": 52.0, "pigment": [2.6, 0.35], "side_mm": 3.2, "out_mm": 1.5,
            "close": 0.45, "wave_mm": 0.5, "stray": 0.03, "stray_mm": 7.0, "seed": 11}
 
 
@@ -42,22 +42,16 @@ class Grid:
     def read(self, field, p, order=1):
         return ndimage.map_coordinates(field, self.at(p).T, order=order, mode="nearest", prefilter=False)
 
-    def shell(self, x, tri):
-        """Cells a surface runs through."""
+    def shell(self, x, tri=None):
+        """Cells a surface runs through; its triangles are smaller than a cell or nearly so, without `tri` much smaller."""
         on = np.zeros(self.shape, bool)
-        p = x[tri]
-        long = np.linalg.norm(p - np.roll(p, 1, 1), axis=2).max(1)
-        n = np.maximum(1, np.ceil(long / (0.5 * self.cell)).astype(int))
-        for k in np.unique(n):
-            q = p[n == k]
-            for i in range(k + 1):
-                for j in range(k + 1 - i):
-                    a, b = i / k, j / k
-                    c = np.round(self.at(q[:, 0] * (1 - a - b) + q[:, 1] * a + q[:, 2] * b)).astype(int)
-                    on[tuple(np.clip(c, 0, np.array(self.shape) - 1).T)] = True
+        p = x[tri] if tri is not None else None
+        for q in (p[:, 0], p[:, 1], p[:, 2], p.mean(1), (p[:, 0] + p[:, 1]) / 2, (p[:, 1] + p[:, 2]) / 2, (p[:, 2] + p[:, 0]) / 2) if tri is not None else (x,):
+            i = np.round(self.at(q)).astype(int)
+            on[tuple(i[((i >= 0) & (i < self.shape)).all(1)].T)] = True
         return on
 
-    def solid(self, x, tri):
+    def solid(self, x, tri=None):
         """Everything the outside cannot reach. Small holes of the surface are closed first."""
         wall = ndimage.binary_dilation(self.shell(x, tri), iterations=2)
         lab, _ = ndimage.label(~wall)
@@ -119,11 +113,11 @@ def strand_flow(grid, x, tri, rule, filled):
     line = axis[..., 0]
     clear = np.clip((value[:, 1] - value[:, 0]) / np.maximum(value[:, 2], 1e-9), 0, 1)
     rule = rule[filled]
-    clear *= np.clip((np.abs((line * rule).sum(1)) - 0.25) / 0.3, 0, 1)  # cut ends and bands across the fall of the hair
+    clear *= np.clip((np.abs((line * rule).sum(1)) - 0.45) / 0.3, 0, 1)  # cut ends and bands across the fall of the hair
     parts = []
     for i, j in pair:
         f = np.zeros(grid.shape, "f4")
-        f[filled] = clear * line[:, i] * line[:, j] + 0.02 * rule[:, i] * rule[:, j]
+        f[filled] = clear * line[:, i] * line[:, j] + 0.04 * rule[:, i] * rule[:, j]
         parts.append(blur(f, 1.2)[filled])
     way = np.linalg.eigh(full(parts))[1][..., 2]
     way *= np.sign((way * rule).sum(1, keepdims=True) + 1e-9)
@@ -133,6 +127,27 @@ def strand_flow(grid, x, tri, rule, filled):
     out = np.zeros(grid.shape + (3,), "f4")
     out[filled] = way
     return [out[tuple(far)][..., k] for k in range(3)]
+
+
+def parting(x):
+    """Two ends (mm) of the parting: the valley along the middle of the height map of the hair, seen from above."""
+    low = np.array([-60, -90])
+    i = np.round(x[:, [0, 2]] - low).astype(int)
+    ok = ((i >= 0) & (i < [121, 200])).all(1)
+    top = np.full((121, 200), x[:, 1].min())
+    np.maximum.at(top, tuple(i[ok].T), x[ok, 1])
+    top = ndimage.gaussian_filter(ndimage.maximum_filter(top, 3), 1.5)
+    dip = (top - ndimage.gaussian_filter(top, 9))[30:91]
+    column, deep = dip.argmin(0), dip.min(0)
+    high = top[30 + column, np.arange(200)]
+    good = (high > high.max() - 32) & (deep < -1.5)
+    middle = np.median(column[good])
+    good &= np.abs(column - middle) < 8
+    z = np.nonzero(good)[0]
+    ahead = z.max()
+    line = np.polyfit(z, column[z], 1)
+    behind = max(ahead - 95, z.min())  # behind it the hair leaves in all directions
+    return tuple(np.array([np.polyval(line, k) + 30 + low[0], high[k], k + low[1]]) for k in (ahead, behind))
 
 
 def resample(curve, count):
@@ -167,7 +182,9 @@ def trace(seed, depth, upstream, downstream, field, o):
             lift = unit(np.stack([grid.read(a, q) for a in head[1]], 1))
             q = q + np.clip(under, 0, 2.5)[:, None] * lift
             walked += step
-            end = back | (grid.read(share, q) < 0.5) | (walked > limit)
+            end = back | (walked > limit)
+            if sign > 0:  # towards the root the sheet may thin out before the scalp
+                end |= grid.read(share, q) < 0.5
             alive = alive & ~end
             p = np.where(alive[:, None], q, p)
             done.append(p.copy())
@@ -251,12 +268,11 @@ def grow(model, refined, target, uv_file, out, options="{}"):
     near, i = cKDTree(mesh[shown]).query(mesh[blank], distance_upper_bound=14, workers=-1)
     off = skin_tree.query(mesh[blank], distance_upper_bound=2.5, workers=-1)[0]
     part[blank[np.isfinite(near) & ~np.isfinite(off) & (part[shown[np.minimum(i, len(shown) - 1)]] == HAIR)]] = HAIR
-    hair = part == HAIR
+    hair = (part == HAIR) & ~m["eye"]
     print("hair: %.1f M of %.1f M vertices, %.1f s" % (hair.sum() / 1e6, len(hair) / 1e6, time.time() - begin))
     low, high = mesh[hair].min(0), mesh[hair].max(0)
     grid = Grid(low - 6, high + 6, o["cell"])
-    keep = ((mesh[tri] > grid.low) & (mesh[tri] < grid.low + o["cell"] * np.array(grid.shape))).all((1, 2))
-    solid = grid.solid(mesh, tri[keep])
+    solid = grid.solid(mesh)
     body = grid.solid(skin, r["tris"].astype(np.int64))
     outside = distance(solid | body, o["cell"], o["soften"])
     inner = distance(body, o["cell"], 0.8)
@@ -266,15 +282,15 @@ def grow(model, refined, target, uv_file, out, options="{}"):
     count = np.zeros(grid.shape, "f4")
     np.add.at(count, tuple(np.clip(np.round(grid.at(mesh[hair])).astype(int), 0, np.array(grid.shape) - 1).T), 1)
     filled = ndimage.binary_closing(count > 0, iterations=2) & (inner > 0)
+    lab, _ = ndimage.label(filled)
+    filled = lab == np.bincount(lab[filled]).argmax()  # not the brows
     share = ndimage.gaussian_filter(filled.astype("f4"), 0.8)
     surface = np.argwhere(filled & (np.abs(outside + 0.5 * o["cell"]) < 0.75 * o["cell"]))
     x = (surface + 0.5) * o["cell"] + grid.low
     if "part_mm" in o:
         a, b = (np.array(p, float) for p in o["part_mm"])
     else:
-        top = x[x[:, 1].argmax()]
-        front = x[np.abs(x[:, 0] - top[0]) < 12]
-        a, b = front[front[:, 2].argmax()], top - [0, 0, 25.0]
+        a, b = parting(mesh[hair & m["seen"]])
     print("parting from", np.round(a), "to", np.round(b))
     cells = (np.stack(np.meshgrid(*map(np.arange, grid.shape), indexing="ij"), -1) + 0.5) * o["cell"] + grid.low
     slope = unit(np.stack([ndimage.sobel(outside, a_) for a_ in range(3)], -1))

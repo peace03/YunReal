@@ -1,9 +1,11 @@
 """GNM Head onto a generated mesh: pose, size, identity, then every vertex of the twice subdivided skin.
 
-usage: python -I register.py align <gnm_head.npz> <mp_gnm.npz> <turned mesh.npz> <face_landmarker.task> <views folder> <views.json> <out folder>
+usage: python -I register.py align <gnm_head.npz> <mp_gnm.npz> <turned mesh.npz> <face_landmarker.task> <views folder> <views.json> <out folder> [three-view fit .npz]
        python -I register.py wrap <gnm_head.npz> <mp_gnm.npz> <views folder> <views.json> <out folder> <out refined .npz> [options json]
 `align` finds the face landmarks on renders of the mesh, as mv_recon/view_inputs.py does for GNM, fits size, pose, identity and
 expression to them, finds the camera of every picture and marks which part of the mesh is skin, hair or cloth (start.npz, target.npz).
+One front picture leaves the depth of a face open: with the fit of mv_recon/cameras.py to all pictures the mesh is bent, smoothly over
+BEND_MM, until its landmarks have the places of that fit. Its details stay; raw.npz keeps the mesh as generated in the same place.
 `wrap` is a non-rigid ICP: the surface model, smoothing and step rule of mv_recon/refine.py, with point-to-plane and normal errors
 against the mesh in place of the normals of a picture. Skin follows the mesh; where hair covers it, the head only has to stay inside.
 Edges of lids, lips and nostrils still follow the front picture: the mesh has eyeballs and lids in one piece.
@@ -19,18 +21,20 @@ import time
 import numpy as np
 import torch
 from scipy import ndimage
-from scipy.spatial import cKDTree
+from scipy.spatial import ConvexHull, cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "mv_recon")]
+import raster  # noqa: E402 (first: it sends everything to the processor if there is no card)
 import cameras  # noqa: E402
 import gnm  # noqa: E402
-import raster  # noqa: E402
 import refine  # noqa: E402
 import view_inputs  # noqa: E402
 from portrait_view import LIDS  # noqa: E402
 
+SEAM = [(13, 14), (82, 87), (81, 178), (80, 88), (191, 95), (312, 317), (311, 402), (310, 318), (415, 324)]  # landmarks of upper and lower lip that touch
 CORNERS_MM = 89.0  # distance of the outer corners of the eyes; a picture has no size
+BEND_MM, FADE = 14.0, 0.15
 SKIN, HAIR, CLOTH = 2, 1, 3
 
 
@@ -42,6 +46,21 @@ def similarity(a, b, w):
     r = u @ flip @ v
     s = (d * np.diag(flip)).sum() / (w * ((a - ca) ** 2).sum(1)).sum()
     return s, r, cb - s * r @ ca
+
+
+def bend(x, at, move, w):
+    """Smooth field that carries places `at` by `move`, read at x; it fades where no landmark is near. Metres."""
+    cell = 0.004
+    low = x.min(0) - cell
+    shape = np.ceil((x.max(0) - low) / cell).astype(int) + 2
+    grid = np.stack(np.meshgrid(*map(np.arange, shape), indexing="ij"), -1).reshape(-1, 3) * cell + low
+    near = np.nonzero(w > 0)[0]
+    out = np.zeros((len(grid), 3))
+    for part in np.array_split(np.arange(len(grid)), max(1, len(grid) // 20000)):
+        g = np.exp(-0.5 * ((grid[part][:, None] - at[near]) ** 2).sum(2) / (1e-3 * BEND_MM) ** 2) * w[near]
+        out[part] = g @ move[near] / (g.sum(1, keepdims=True) + FADE * np.median(w[near]))
+    out = out.reshape(tuple(shape) + (3,))
+    return np.stack([ndimage.map_coordinates(out[..., k], ((x - low) / cell).T, order=1, mode="nearest") for k in range(3)], 1)
 
 
 def camera_for(points, px, weight, size, prior=0.15):
@@ -64,7 +83,8 @@ def camera_for(points, px, weight, size, prior=0.15):
 
 
 def part_of(x, normal, tri, cams, folder, names):
-    """What the pictures show at every vertex: 0 unknown, 1 hair, 2 skin, 3 cloth; and whether it lies in an opening of the eyes."""
+    """What the pictures show at every vertex: 0 unknown, 1 hair, 2 skin, 3 cloth; and whether it lies on an
+    eye, its lashes or a brow, which the mesh has as lumps on the skin."""
     score, eye = np.zeros((len(x), 4)), np.zeros(len(x), bool)
     xt, tt = torch.tensor(x, dtype=torch.float32).cuda(), torch.tensor(tri).cuda()
     for name, cam in zip(names, cams):
@@ -92,15 +112,16 @@ def part_of(x, normal, tri, cams, folder, names):
         if name == names[0]:
             from PIL import Image, ImageDraw
             im = Image.new("L", size)
-            for ring in (LIDS[:16], LIDS[16:]):
-                ImageDraw.Draw(im).polygon([tuple(p * k) for p in d["landmarks"][ring, :2]], fill=255)
-            grown = ndimage.binary_dilation(np.asarray(im) > 0, iterations=2)
+            for ring in (LIDS[:16], LIDS[16:], cameras.BROW[:10], cameras.BROW[10:]):
+                p = d["landmarks"][ring, :2] * k
+                ImageDraw.Draw(im).polygon([tuple(q) for q in p[ConvexHull(p).vertices]], fill=255)
+            grown = ndimage.binary_dilation(np.asarray(im) > 0, iterations=7)  # 3 mm
             eye = seen & grown[i[:, 1], i[:, 0]]
     best = score.argmax(1)
     return np.where(score.max(1) > 0.01, best, 0).astype("u1"), eye
 
 
-def align(model, map_path, mesh, task, folder, config, out):
+def align(model, map_path, mesh, task, folder, config, out, fit=None):
     os.makedirs(out, exist_ok=True)
     head = gnm.Head(model)
     m = np.load(mesh)
@@ -136,11 +157,26 @@ def align(model, map_path, mesh, task, folder, config, out):
     data = json.load(open(config, encoding="utf-8"))["views"]
     names = [q["name"] for q in data]
     from PIL import Image
+    if fit:
+        fit = np.load(fit)
+        want = of(fit["vertices"])
+        s2, r2, t2 = similarity(marks, want, w)
+        place = lambda q: s2 * q @ r2.T + t2  # noqa: E731
+        x, marks, r = place(x), place(marks), r2 @ r
+        size, t = size * s2, r2 @ t + t2 / (size * s2)
+        np.savez(f"{out}/raw.npz", x=x.astype("f4"), n=(own @ r.T).astype("f4"), tri=tri.astype("i4"), seen=m["seen"])
+        for _ in range(4):
+            d = bend(np.concatenate([marks, x]), marks, want - marks, w)
+            marks, x = marks + d[:len(marks)], x + d[len(marks):]
+            e = 1e3 * np.linalg.norm(want - marks, axis=1)[w > np.median(w)]
+            print("bent to the fit of all pictures: %.2f mm moved (largest), landmarks %.2f mm off (median)" % (1e3 * np.linalg.norm(d, axis=1).max(), np.median(e)))
+        with torch.no_grad():
+            own = raster.vertex_normals(torch.tensor(x, dtype=torch.float32).cuda(), torch.tensor(tri).cuda()).cpu().numpy() @ r
     sizes = [Image.open(q["image"]).size for q in data]
     n = own @ r.T
     nm = (n[shown[at]] * bary[..., None]).sum(1)
-    cams = []
-    for name, q in zip(names, sizes):
+    cams = list(fit["cams"]) if fit else []
+    for name, q in zip(names, sizes) if not fit else ():
         px = np.load(f"{folder}/{name}.npz")["landmarks"][:468, :2]
         side = {"left": nm[:, 0] < 0.1, "right": nm[:, 0] > -0.1}.get(name, np.ones(468, bool))  # the left panel shows the right cheek of the person
         cam = camera_for(marks, px, np.where(side, np.sqrt(w), 0), q)
@@ -152,14 +188,17 @@ def align(model, map_path, mesh, task, folder, config, out):
     print("mesh parts:", {a: round(float((part == b).mean()), 3) for a, b in (("unknown", 0), ("hair", 1), ("skin", 2), ("cloth", 3))})
     e = np.zeros(len(head.expression_names))
     e[keep] = k[len(head.identity):]
-    np.savez(f"{out}/start.npz", vertices=v * size, identity=k[:len(head.identity)], expression=e, scale=size, cams=np.stack(cams), sizes=np.array(sizes), names=names)
-    np.savez(f"{out}/target.npz", x=x.astype("f4"), n=n.astype("f4"), tri=tri.astype("i4"), part=part, eye=eye, marks=marks, marks_w=w, size=size * s * 0.26,
+    start = dict(vertices=v * size, identity=k[:len(head.identity)], expression=e, scale=size)
+    if fit:
+        start = {q: fit[q] for q in start}
+    np.savez(f"{out}/start.npz", **start, cams=np.stack(cams), sizes=np.array(sizes), names=names)
+    np.savez(f"{out}/target.npz", x=x.astype("f4"), n=n.astype("f4"), tri=tri.astype("i4"), part=part, seen=np.bincount(shown.reshape(-1), minlength=len(x)) > 0, eye=eye, marks=marks, marks_w=w, size=size * s * 0.26,
              turn=r, move=size * t)
 
 
 OPTIONS = {"normal": 0.0, "outline": 0.0, "outline_back": 0.0, "landmark": 0.02, "lids": 0.15, "nostrils": 0.3, "steps": [0, 420], "smooth": [1.0, 0.6, 1.2],
            "size_mm": [0.004, 0.02, 0.1], "mirror": 0.0, "spread": [60.0, 20.0, 8.0], "prior": 0.002, "expression": 0.02,
-           "icp": 1.0, "icp_normal": 0.6, "reach_mm": [12.0, 1.5], "hair_gap_mm": 5.0, "inside": 0.3, "every": 8, "touch": 0.15}
+           "icp": 1.0, "icp_normal": 0.6, "reach_mm": [12.0, 1.5], "hair_gap_mm": 5.0, "inside": 0.3, "every": 8, "touch": 0.15, "mouth": 0.6, "rim_mm": 3.0}
 
 
 class Wrap(refine.Problem):
@@ -168,13 +207,14 @@ class Wrap(refine.Problem):
         o = self.o
         t = np.load(o["target"])
         part, tri = t["part"], t["tri"]
-        skin = (part == SKIN) & ~t["eye"]
-        rim = np.zeros(len(part), bool)  # skin next to something else: what lies beyond it has its nearest point here
-        mixed = tri[skin[tri].any(1) & ~skin[tri].all(1)]
-        rim[mixed.reshape(-1)] = True
-        keep = np.nonzero(skin)[0]
+        skin = part == SKIN
+        keep = np.nonzero(skin & ~t["eye"])[0]
+        # Next to hair and cloth the skin of the mesh bends towards them, and what lies beyond it has its nearest point there.
+        other = np.nonzero(((part == HAIR) | (part == CLOTH) | t["eye"]) & t["seen"])[0]
+        rim = np.zeros(len(part), bool)
+        rim[keep] = np.isfinite(cKDTree(t["x"][other]).query(t["x"][keep], distance_upper_bound=1e-3 * o["rim_mm"], workers=-1)[0])
         self.skin_tree, self.skin = cKDTree(t["x"][keep]), [torch.tensor(a).cuda() for a in (t["x"][keep], t["n"][keep], rim[keep])]
-        rest = np.nonzero(part != CLOTH)[0]
+        rest = np.nonzero((part != CLOTH) & t["seen"])[0]  # only what can be seen has a side
         self.all_tree, self.all = cKDTree(t["x"][rest]), [torch.tensor(a).cuda() for a in (t["x"][rest], t["n"][rest], part[rest] == SKIN)]
         # Inside of eyes, mouth and nostrils has no partner on the mesh; neither have the lids next to the eyeball.
         self.count_step, self.total = 0, o["steps"][1]
@@ -201,11 +241,14 @@ class Wrap(refine.Problem):
         bent = (self.good * (2 - 2 * (n * m).sum(1)).clamp_min(0)).sum() / self.good.sum().clamp_min(1)
         out = 1e3 * ((x - self.all[0][self.near]) * self.all[1][self.near]).sum(1)
         over = (self.under * torch.relu(out + o["hair_gap_mm"])).sum() / self.under.sum().clamp_min(1)
+        lips = (x[self.lm_ids] * self.lm_bary[..., None]).sum(1)
+        seam = torch.tensor(SEAM).cuda()
+        mouth = torch.sqrt((1e6 * (lips[seam[:, 0]] - lips[seam[:, 1]]) ** 2).sum(1) + 0.01).mean()
         if k % 60 == 0:
             g = gap[self.good > 0].detach().abs()
-            print("  mesh: pairs %.0f %%, gap mm median %.3f, 90 %% %.3f, normal %.1f deg, over the hair %.2f mm" % (
-                100 * float(self.good.mean()), float(g.median()), float(g.quantile(0.9)) if len(g) < 1.6e7 else 0, float(torch.rad2deg(torch.sqrt(bent.detach()))), float(over.detach())), flush=True)
-        return o["icp"] * plane + o["icp_normal"] * bent + o["inside"] * over
+            print("  mesh: pairs %.0f %%, gap mm median %.3f, 90 %% %.3f, normal %.1f deg, over the hair %.2f mm, lips apart %.2f mm" % (
+                100 * float(self.good.mean()), float(g.median()), float(g.quantile(0.9)) if len(g) < 1.6e7 else 0, float(torch.rad2deg(torch.sqrt(bent.detach()))), float(over.detach()), float(mouth.detach())), flush=True)
+        return o["icp"] * plane + o["icp_normal"] * bent + o["inside"] * over + o["mouth"] * mouth
 
     def measure(self, x):
         """Distance of the finished skin to the mesh, mm, where the mesh shows skin."""

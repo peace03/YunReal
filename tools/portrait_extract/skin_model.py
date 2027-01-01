@@ -74,7 +74,7 @@ class Skin:
         """ln colour = ln light + ln reflectance(p). Returns ln light, p. The three unknowns of three channels are kept near 0 and `base`."""
         p = np.broadcast_to(np.asarray(base, float), colour.shape[:-1] + (2,)).copy()
         light = np.zeros(colour.shape[:-1])
-        K = np.diag([1 / sigma_light ** 2] + [1 / sigma_pigment ** 2] * 2)
+        K = np.diag(np.r_[1 / sigma_light ** 2, np.broadcast_to(1 / np.asarray(sigma_pigment, float) ** 2, 2)])  # one number or one per pigment
         for _ in range(rounds):
             r, J = self.log(p)
             J = np.concatenate([np.ones(J.shape[:-1] + (1,)), J], -1)
