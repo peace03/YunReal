@@ -44,7 +44,7 @@
 - 실행: `. .\scripts\vulkan_env.ps1; python -P scripts/brief_to_slice.py --brief design/brief.md --out <슬라이스 폴더> [--seed-defect]`
   - `--out`은 저장소 안 폴더 또는 `yunreal.project.json`이 있는 외부 게임 프로젝트 안 폴더.
   - 엔진 MCP만 사용(`scene.save` → `scene.load` → `material.write` → `scene.patch` → `scene.save`).
-  - 걷기 점검(`sim.step` + `autoWalkSec`) → `<out>/gate.json` → `scripts/quality_gate.py` → 실패 시 `scripts/refine_loop.py` → `<out>/report.json`.
+  - 걷기 점검(`sim.step` + `autoWalkSec`) → `<out>/gate.json` → `scripts/quality_gate.py` → 실패 시 `scripts/refine_loop.py` → `<out>/report.json` (`design/`가 있는 프로젝트는 `qa/gates/<out 이름>/gate.json`·`report.json`, 튜닝은 `design/tuning/fun_tuning.json`).
   - `--seed-defect`는 결함 주입 복구 확인용(저장하지 않음).
 - 첫 슬라이스는 **그레이박스**다(기본 도형 + 팔레트 재질 + 조명·날씨 + `samples/upsilon/scripts/fp_interact.ts` 복사본 + `Interactable`).
 - 선정한 재미 메커닉·승패 규칙·UI·적 AI는 자동 구현되지 않으며, 다음 단계 `scripts/`가 `design/tuning/fun_tuning.json`과 브리프 수용 기준을 따라 구현한다.

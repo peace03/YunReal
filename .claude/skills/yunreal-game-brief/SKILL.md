@@ -26,7 +26,7 @@ description: YunReal 새 게임의 시작점 — 아이디어 한 줄에서 질�
    - `Camera` 줄에 구도·렌즈·대화 축·흔들림 상한을 한 줄로 적는다.
 3. **그레이박스 수직 슬라이스 빌드·판정**(릴리스 플레이어 필요):
    - `. .\scripts\vulkan_env.ps1; python -P scripts/brief_to_slice.py --brief design/brief.md --out <슬라이스 폴더> [--seed-defect]`
-   - 엔진 MCP만 사용해 장면을 만들고(`scenes/`), 걷기 점검·품질 게이트(`qa/gates/`)·자동 개선 루프를 거쳐 `<out>/report.json`을 생성한다.
+   - 엔진 MCP만 사용해 장면을 만들고(`scenes/`), 걷기 점검·품질 게이트·자동 개선 루프를 거쳐 `<out>/report.json`을 생성한다(`design/`가 있는 프로젝트는 `qa/gates/<out 이름>/report.json`·`gate.json`, 튜닝은 `design/tuning/fun_tuning.json`).
    - 그림체·투영은 `render.set_style_preset`·`camera.set_projection` 후 `scene.save`로 반영한다.
 4. **보고 및 반복**: 처음→최종 점수, 소요 시간, 캡처 2장, 추정값 목록을 보고하고 바꿀 것 하나만 묻는다. 답을 `In your words` 아래 `After play:`와 `design/changes.md`에 남기고 Build hints를 고쳐 3단계를 다시 돈다.
 

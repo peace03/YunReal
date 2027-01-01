@@ -26,7 +26,7 @@ description: YunReal 에셋 파이프라인 — glTF/GLB 가져오기, Asset Con
 ## 외부 에셋 요약
 
 - **환경·소품(`game-assets` MCP)**: `project_style` → `asset_search` → `asset_preview` → `asset_place`(`art/assets/`) → `asset.import` → `asset.condition`. 기본 **CC0만** 허용(CC-BY는 소유자 승인 시 크레딧 커밋). 작업 후 `~/.game-assets/cache` 삭제.
-- **리깅 캐릭터(`opengame-gcd` MCP)**: `assets/opengame_gcd/`에만 저장(git 제외), 현재는 `asset.import`·`anim.import` 사용. 커밋 전 `python -P scripts/check_opengame_gcd.py <프로젝트 폴더>` 종료 코드 0 확인.
+- **리깅 캐릭터(`opengame-gcd` MCP)**: `art/assets/opengame_gcd/`(기존 프로젝트의 `assets/opengame_gcd/`도 유효)에만 저장(git 제외), 현재는 `asset.import`·`anim.import` 사용. 커밋 전 `python -P scripts/check_opengame_gcd.py <프로젝트 폴더>` 종료 코드 0 확인.
 - **Blender headless**: `blender -b --factory-startup --python-exit-code 1 -P <script.py> -- --out <dir>`(상수 시드, 표 기반 PROPS·SHOTS).
 
 ## 금지 게이트

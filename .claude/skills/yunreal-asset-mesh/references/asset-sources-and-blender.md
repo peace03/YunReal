@@ -31,7 +31,7 @@
 - 파일 재배포 금지(무료·수정본 포함): 커밋·업로드·공유, 에셋 팩·템플릿·스타터 킷·게임 엔진·데이터셋 수록 금지.
 
 검수 규칙:
-1. 받은 GLB/FBX/zip·그림과 변환본(`.processed.glb`, `.yrclip.json` 등)은 게임 프로젝트의 `assets/opengame_gcd/`에만 둡니다(`.gitignore`의 `opengame_gcd/`가 막음, `git add -f` 금지).
+1. 받은 GLB/FBX/zip·그림과 변환본(`.processed.glb`, `.yrclip.json` 등)은 게임 프로젝트의 `art/assets/opengame_gcd/`(기존 프로젝트의 `assets/opengame_gcd/`도 유효)에만 둡니다(`.gitignore`의 `opengame_gcd/`가 막음, `git add -f` 금지).
 2. 커밋 전에 `python -P scripts/check_opengame_gcd.py <프로젝트 폴더>`(종료 코드 0). `git status`도 눈으로 확인합니다.
 3. 게임 빌드(`dist/`)를 공개 git 저장소에 커밋하지 않습니다.
 4. 실제 작품을 닮은 캐릭터는 쓰기 전에 눈으로 확인합니다.
