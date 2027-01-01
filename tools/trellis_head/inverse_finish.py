@@ -37,9 +37,10 @@ def face_regions(place, eyes, on):
         t = np.clip((1 - d2) / 0.75, 0, 1)
         return t * t * (3 - 2 * t) * on
 
-    cheek = region((3, -23, -4), (18, 17, 18))
-    temple = region((22, 8, -13), (15, 19, 18))
-    return cheek, temple
+    cheek = region((3, -17, -4), (18, 18, 18))
+    temple = region((28, -10, -23), (18, 25, 19))
+    lateral_cheek = region((25, -50, -17), (21, 41, 20))
+    return cheek, temple, lateral_cheek
 
 
 def skin_tables(person, fit, eyes):
@@ -47,12 +48,13 @@ def skin_tables(person, fit, eyes):
     fields = person["skin_colour_fields"].view(np.float16).astype(np.float32)
     skin = person["skin_fields"].view(np.float16).astype(np.float32)
     params = person["param_layers"].copy()
-    cheek, temple = face_regions(fit["place_mm"], eyes, fit["on"])
+    cheek, temple, lateral_cheek = face_regions(fit["place_mm"], eyes, fit["on"])
     mask = np.maximum(cheek, temple)
 
     old_mean = np.median(grids[0, ..., :2].reshape(-1, 2), axis=0)
     new_mean = fit["log_pigment"]
-    lining = fields[1, ..., 1] > 0.03
+    high_blood = np.clip((fields[1, ..., 1] - 0.045) / 0.035, 0, 1)
+    lining = ndimage.gaussian_filter(high_blood, 2.5)
     # The low-frequency pigment depression can be a baked-in shadow. Keep the fine residual (including moles).
     pigment = fields[4, ..., :2]
     local = ndimage.gaussian_filter(pigment, sigma=(2.3, 2.3, 0))
@@ -60,29 +62,32 @@ def skin_tables(person, fit, eyes):
     ceiling = ndimage.grey_opening(local, size=(23, 23, 1))
     repaired = pigment - mask[..., None] * 0.75 * (local - ceiling) * np.array([1.0, 0.55])
     grids[0, ..., :2] = new_mean
-    fields[4, ..., :2] = np.where(lining[..., None], pigment + old_mean - new_mean, repaired)
+    preserve = lining[..., None]
+    fields[4, ..., :2] = repaired * (1 - preserve) + (pigment + old_mean - new_mean) * preserve
     absolute = np.exp(np.clip(new_mean + repaired, np.log(0.001), np.log(0.15)))
-    fields[1, ..., :2] = np.where(lining[..., None], fields[1, ..., :2], absolute)
+    fields[1, ..., :2] = fields[1, ..., :2] * preserve + absolute * (1 - preserve)
 
     # P5.y scales the normal slopes; P6/P7.x scale the dry/wet lobe amplitude.
     # Map the fit to the procedural shader with the old effective roughness as the reference.
     rough_scale = np.clip((float(fit["roughness"]) / 0.45) ** 2, 0.45, 2.4)
     spec_scale = np.clip(float(fit["specular"]) / 0.028, 0.10, 2.0)
-    material = np.where(lining, 1.0, rough_scale)
-    gloss = np.where(lining, 1.0, spec_scale)
+    material = 1 + (rough_scale - 1) * (1 - lining)
+    gloss = 1 + (spec_scale - 1) * (1 - lining)
     n = skin.shape[1]
     for tile, channel, limit, mul in ((5, 1, 2, material), (6, 0, 4, gloss), (7, 0, 8, gloss)):
         skin[tile, ..., channel] = np.clip(skin[tile, ..., channel] * mul, 0, limit)
         y, x = (tile // 4) * n, (tile % 4) * n
         params[0, y:y+n, x:x+n, channel] = np.round(255 * skin[tile, ..., channel] / limit)
 
-    # Reject narrow dark spikes in the six-direction veil at the temples only. Keep broad cast shadows.
+    # The veil-off render isolates a stripe extending from the temple across the outer cheek.
+    # Soften its baked attenuation on the exposed cheek and fade before reaching the hairline.
     veil = person["hair_veil"].copy()
+    exposed = np.maximum(temple, lateral_cheek)[..., None]
     for layer, channels in ((0, 4), (1, 3)):
         current = veil[layer, ..., :channels].astype(float)
-        neighbours = ndimage.median_filter(current, size=(9, 9, 1))
-        lift = np.maximum(neighbours - current - 8, 0)
-        veil[layer, ..., :channels] = np.round(current + 0.85 * temple[..., None] * lift).astype(np.uint8)
+        neighbours = ndimage.gaussian_filter(current, sigma=(4.5, 4.5, 0))
+        lift = 0.72 * (255 - current) + 0.28 * np.maximum(neighbours - current - 5, 0)
+        veil[layer, ..., :channels] = np.round(current + exposed * lift).astype(np.uint8)
     return {
         "learned_grids": grids.astype(np.float16).view(np.uint16),
         "skin_colour_fields": fields.astype(np.float16).view(np.uint16),
@@ -163,10 +168,20 @@ def parting(groom, xyz, tris, weld, rows, info, packed_guides):
     scalp = xyz[idx] + 0.45 * n[idx]
     rooted = points[:, 0]
     guide_tree = cKDTree(rooted)
+    # A scalp can have dense roots and still show through because the guides leave the parting at once.
+    # Sample the visible canopy above both banks separately from the roots.
+    segment = np.diff(points, axis=1)
+    fraction = np.linspace(0, 1, 7)[None, None, :, None]
+    samples = (points[:, :-1, None] + segment[:, :, None] * fraction).reshape(-1, 3)
+    crown = samples[samples[:, 1] >= scalp[:, 1].min() - 3]
+    if not len(crown):
+        return rows, info, packed_guides, 0
+    probe = scalp[:, None] + n[idx, None] * np.array([4.0, 6.5])[None, :, None]
+    above_gap = cKDTree(crown).query(probe)[0].max(axis=1)
     used = set()
     parents, new_guides, new_normals = [], [], []
-    for root, normal, target in zip(scalp, n[idx], targets):
-        if np.linalg.norm(root - target) > 22 or guide_tree.query(root)[0] < 2.5:
+    for root, normal, target, canopy_gap in zip(scalp, n[idx], targets, above_gap):
+        if np.linalg.norm(root - target) > 22 or (guide_tree.query(root)[0] < 2.5 and canopy_gap < 1.6):
             continue
         distance, near = guide_tree.query(root, k=min(32, len(rooted)))
         sign = np.sign((target - start) @ left)
@@ -183,6 +198,8 @@ def parting(groom, xyz, tris, weld, rows, info, packed_guides):
         f = np.clip(1 - s / 36, 0, 1)
         f = f * f * (3 - 2 * f)
         path = path + f[:, None] * (root - path[0])
+        lift = min(canopy_gap, 2.8) * np.sin(np.pi * np.clip(s / 22, 0, 1)) ** 2
+        path = path + lift[:, None] * normal
         bend = unit(np.gradient(path, axis=0))
         frames = flat(unit(groom["normals"][donor] * (1 - f[:, None]) + normal * f[:, None]), bend)
         if np.any(np.linalg.norm(frames, axis=1) < 0.5):
@@ -199,7 +216,7 @@ def parting(groom, xyz, tris, weld, rows, info, packed_guides):
     children, guide_ids, packed = [], [], []
     guide_array = packed_guides.reshape(len(rooted), size, 6)
     for parent, path, frames in zip(parents, new_guides, new_normals):
-        strands = np.flatnonzero(indices[first:first + count] == parent)[:3] + first
+        strands = np.flatnonzero(indices[first:first + count] == parent)[:6] + first
         if not len(strands):
             continue
         guide_ids.extend([len(rooted) + len(packed)] * len(strands))
