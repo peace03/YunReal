@@ -1,0 +1,520 @@
+{
+  "schema": "yunreal.skills_index/1",
+  "stages": [
+    "plan",
+    "art",
+    "dev",
+    "qa"
+  ],
+  "skills": [
+    {
+      "name": "game-fun-mechanics",
+      "stage": [
+        "plan",
+        "dev"
+      ],
+      "summary": "재미 메커닉 20종 선별·튜닝 초기값·금지 게이트와 핵심 게임 디자인 원리",
+      "triggers": [
+        "재미",
+        "fun",
+        "메커닉",
+        "mechanic",
+        "콤보",
+        "combo",
+        "위험 보상",
+        "risk reward",
+        "퍼펙트 타이밍",
+        "perfect timing",
+        "시너지",
+        "synergy",
+        "튜닝",
+        "tuning",
+        "fun_tuning",
+        "toy first",
+        "흥미 곡선",
+        "퍼즐",
+        "puzzle"
+      ],
+      "references": [
+        "mechanics.json",
+        "references/mechanics-catalog.md",
+        "references/design-principles.md"
+      ],
+      "path": ".claude/skills/game-fun-mechanics/SKILL.md",
+      "agents_path": ".agents/skills/game-fun-mechanics/SKILL.md"
+    },
+    {
+      "name": "story-narrative-spec",
+      "stage": [
+        "plan"
+      ],
+      "summary": "게임 시나리오·퀘스트·NPC 대사·분기 DAG·컷신 비트 작성과 4개 검수 게이트",
+      "triggers": [
+        "스토리",
+        "시나리오",
+        "퀘스트",
+        "대사",
+        "분기",
+        "컷신",
+        "story",
+        "plot",
+        "quest",
+        "dialogue",
+        "narrative",
+        "비트 시트",
+        "복선",
+        "CHARACTERS",
+        "STORY_RULES"
+      ],
+      "references": [
+        "references/frameworks.md",
+        "references/templates-and-rules.md"
+      ],
+      "path": ".claude/skills/story-narrative-spec/SKILL.md",
+      "agents_path": ".agents/skills/story-narrative-spec/SKILL.md"
+    },
+    {
+      "name": "ui-layout-spec",
+      "stage": [
+        "plan",
+        "art",
+        "dev"
+      ],
+      "summary": "6개 공식 디자인 시스템 기반 UI 레이아웃·간격·그리드·타이포·포커스 결정론적 규칙",
+      "triggers": [
+        "ui",
+        "hud",
+        "레이아웃",
+        "layout",
+        "메뉴",
+        "menu",
+        "인스펙터",
+        "inspector",
+        "imgui",
+        "rmlui",
+        "타이포",
+        "typography",
+        "포커스",
+        "focus",
+        "그리드",
+        "grid",
+        "간격",
+        "spacing"
+      ],
+      "references": [
+        "references/tokens-and-rules.md",
+        "references/systems.md"
+      ],
+      "path": ".claude/skills/ui-layout-spec/SKILL.md",
+      "agents_path": ".agents/skills/ui-layout-spec/SKILL.md"
+    },
+    {
+      "name": "yunreal-asset-mesh",
+      "stage": [
+        "art"
+      ],
+      "summary": "외부 에셋 가져오기·Conditioner·메시 생성·LOD·압축·다양체 린트와 무료 에셋 규칙",
+      "triggers": [
+        "에셋",
+        "asset",
+        "import",
+        "가져오기",
+        "glb",
+        "gltf",
+        "메시",
+        "mesh",
+        "lod",
+        "폴리곤",
+        "triangle",
+        "압축",
+        "meshlet",
+        "conditioner",
+        "다양체",
+        "manifold",
+        "메시 린트",
+        "생성 메시",
+        "trellis",
+        "game-assets",
+        "opengame-gcd",
+        "blender"
+      ],
+      "references": [
+        "blender_shots.py",
+        "references/asset-sources-and-blender.md"
+      ],
+      "path": ".claude/skills/yunreal-asset-mesh/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-asset-mesh/SKILL.md"
+    },
+    {
+      "name": "yunreal-audio",
+      "stage": [
+        "art",
+        "dev"
+      ],
+      "summary": "절차 사운드·음성 합성(TTS)·효과음/BGM 생성·SoundCue·WAV 품질 게이트",
+      "triggers": [
+        "오디오",
+        "audio",
+        "소리",
+        "sound",
+        "사운드",
+        "음성",
+        "voice",
+        "tts",
+        "낭독",
+        "대사",
+        "효과음",
+        "sfx",
+        "wav",
+        "발소리",
+        "footstep",
+        "앰비언스",
+        "ambience",
+        "리버브",
+        "reverb",
+        "클리핑",
+        "clipping",
+        "bgm"
+      ],
+      "references": [
+        "references/audio-details.md"
+      ],
+      "path": ".claude/skills/yunreal-audio/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-audio/SKILL.md"
+    },
+    {
+      "name": "yunreal-character-anim",
+      "stage": [
+        "art",
+        "dev"
+      ],
+      "summary": "캐릭터 리그·클립·모션 QA·의복·머리카락·피부/얼굴·립싱크·코루틴/트랙 컷신",
+      "triggers": [
+        "캐릭터",
+        "character",
+        "애니메이션",
+        "animation",
+        "anim",
+        "리그",
+        "rig",
+        "스키닝",
+        "skinning",
+        "bone",
+        "모션",
+        "motion",
+        "걷기",
+        "walk",
+        "의복",
+        "치마",
+        "cloth",
+        "발 미끄러짐",
+        "foot slide",
+        "ozz",
+        "불쾌한 골짜기",
+        "uncanny",
+        "립싱크",
+        "lipsync",
+        "표정",
+        "facial",
+        "컷신",
+        "sequence"
+      ],
+      "references": [
+        "references/character-pipelines.md"
+      ],
+      "path": ".claude/skills/yunreal-character-anim/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-character-anim/SKILL.md"
+    },
+    {
+      "name": "yunreal-expert",
+      "stage": [
+        "plan",
+        "art",
+        "dev",
+        "qa"
+      ],
+      "summary": "YunReal 엔진 작업의 첫 진입점(라우터)과 전 도메인 공통 MCP·가드레일 규칙",
+      "triggers": [
+        "yunreal",
+        "엔진",
+        "engine",
+        "mcp",
+        "도메인",
+        "라우터",
+        "router",
+        "스킬",
+        "skill"
+      ],
+      "references": [
+        "references/long-qa.md"
+      ],
+      "path": ".claude/skills/yunreal-expert/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-expert/SKILL.md"
+    },
+    {
+      "name": "yunreal-game-brief",
+      "stage": [
+        "plan"
+      ],
+      "summary": "아직 장면이 없는 새 게임: 질문 1라운드 → 1페이지 브리프 → 첫 수직 슬라이스 빌드·게이트",
+      "triggers": [
+        "게임 아이디어",
+        "game idea",
+        "게임을 만들고",
+        "게임 만들",
+        "make a game",
+        "new game",
+        "새 게임",
+        "브리프",
+        "brief",
+        "기획",
+        "피치",
+        "pitch",
+        "프로토타입",
+        "prototype",
+        "greybox",
+        "그레이박스",
+        "수직 슬라이스",
+        "vertical slice",
+        "첫 슬라이스",
+        "playable version",
+        "플레이 가능한"
+      ],
+      "references": [
+        "game-brief.template.md",
+        "references/brief-guide.md"
+      ],
+      "path": ".claude/skills/yunreal-game-brief/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-game-brief/SKILL.md"
+    },
+    {
+      "name": "yunreal-perf",
+      "stage": [
+        "qa"
+      ],
+      "summary": "프레임 시간·히치·힙 할당·파이프라인 생성 프로파일링과 회귀 예산 판정",
+      "triggers": [
+        "성능",
+        "perf",
+        "프레임 시간",
+        "frame time",
+        "p50",
+        "p99",
+        "히치",
+        "hitch",
+        "예산",
+        "budget",
+        "profile",
+        "프로파일",
+        "느려",
+        "slow",
+        "fps",
+        "perf_gate",
+        "prewarm",
+        "파이프라인 생성"
+      ],
+      "references": [],
+      "path": ".claude/skills/yunreal-perf/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-perf/SKILL.md"
+    },
+    {
+      "name": "yunreal-quality-loop",
+      "stage": [
+        "qa"
+      ],
+      "summary": "장면 품질 게이트(0~100)·자동 개선 루프·그레이박스 리스크 검증·플레이테스트 5질문",
+      "triggers": [
+        "quality gate",
+        "품질 게이트",
+        "refine",
+        "개선 루프",
+        "자동 보정",
+        "점수",
+        "score",
+        "결함",
+        "defect",
+        "시야선",
+        "sightline",
+        "콜라이더",
+        "collider",
+        "콜라이더 누락",
+        "missing collider",
+        "판정",
+        "long_qa",
+        "장기 게이트",
+        "long-horizon",
+        "회귀 게이트",
+        "점검",
+        "플레이테스트",
+        "playtest",
+        "재검증",
+        "re-verify",
+        "checks"
+      ],
+      "references": [
+        "references/qa-and-playtest.md"
+      ],
+      "path": ".claude/skills/yunreal-quality-loop/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-quality-loop/SKILL.md"
+    },
+    {
+      "name": "yunreal-render-look",
+      "stage": [
+        "art"
+      ],
+      "summary": "AOV 캡처·골든 비교·리뷰 팩·룩 프리셋·조명/시선 초점·카메라 구도 QA·셰이더",
+      "triggers": [
+        "렌더",
+        "render",
+        "캡처",
+        "capture",
+        "스크린샷",
+        "screenshot",
+        "룩",
+        "look",
+        "톤",
+        "노출",
+        "exposure",
+        "조명",
+        "light",
+        "그림자",
+        "shadow",
+        "카메라",
+        "camera",
+        "구도",
+        "framing",
+        "렌즈",
+        "lens",
+        "골든",
+        "golden",
+        "셰이더",
+        "shader",
+        "리뷰 팩"
+      ],
+      "references": [
+        "references/indirect-control-and-focus.md"
+      ],
+      "path": ".claude/skills/yunreal-render-look/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-render-look/SKILL.md"
+    },
+    {
+      "name": "yunreal-scene",
+      "stage": [
+        "dev"
+      ],
+      "summary": "장면 파일·엔티티·컴포넌트 MCP 편집·지면 배치·체크포인트·카메라 연출·간접 통제",
+      "triggers": [
+        "장면",
+        "scene",
+        "엔티티",
+        "entity",
+        "컴포넌트",
+        "component",
+        "배치",
+        "place",
+        "패치",
+        "patch",
+        "저장",
+        "save",
+        "로드",
+        "load",
+        "체크포인트",
+        "checkpoint",
+        "롤백",
+        "rollback",
+        "프리팹",
+        "prefab",
+        "json"
+      ],
+      "references": [
+        "references/staging-and-indirect-control.md"
+      ],
+      "path": ".claude/skills/yunreal-scene/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-scene/SKILL.md"
+    },
+    {
+      "name": "yunreal-vfx-material",
+      "stage": [
+        "art"
+      ],
+      "summary": "엔진 GPU 파티클(VfxRecipe)·Effekseer 변환·절차 재질 그래프 베이크·노이즈·셰이더 효과",
+      "triggers": [
+        "vfx",
+        "이펙트",
+        "effect",
+        "파티클",
+        "particle",
+        "effekseer",
+        "efkefc",
+        "불꽃",
+        "연기",
+        "smoke",
+        "재질 그래프",
+        "material graph",
+        "procedural material",
+        "녹슨",
+        "rust",
+        "긁힘",
+        "scratch",
+        "마모",
+        "텍스처 베이크",
+        "bake",
+        "노이즈 텍스처",
+        "디졸브",
+        "dissolve",
+        "충격파",
+        "shockwave"
+      ],
+      "references": [
+        "references/shader-fx-details.md"
+      ],
+      "path": ".claude/skills/yunreal-vfx-material/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-vfx-material/SKILL.md"
+    },
+    {
+      "name": "yunreal-world",
+      "stage": [
+        "dev"
+      ],
+      "summary": "지형·복셀 덧씌움·날씨·식생 산포·내비/AI·상호작용·서사/포렌식과 환경 간접 통제",
+      "triggers": [
+        "지형",
+        "terrain",
+        "복셀",
+        "voxel",
+        "동굴",
+        "날씨",
+        "weather",
+        "빗",
+        "rain",
+        "안개",
+        "fog",
+        "바람",
+        "wind",
+        "수면",
+        "water",
+        "바다",
+        "식생",
+        "foliage",
+        "나무",
+        "tree",
+        "scatter",
+        "내비",
+        "nav",
+        "길찾기",
+        "ai 에이전트",
+        "door",
+        "상호작용",
+        "interact",
+        "서사",
+        "narrative",
+        "퀘스트"
+      ],
+      "references": [
+        "references/indirect-control-world.md"
+      ],
+      "path": ".claude/skills/yunreal-world/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-world/SKILL.md"
+    }
+  ]
+}

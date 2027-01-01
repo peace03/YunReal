@@ -1,71 +1,45 @@
 ---
 name: ui-layout-spec
-description: >-
-  Deterministic UI layout, spacing, grid, typography, and focus rules distilled
-  from 6 official design systems (Apple HIG, Material Design 3, Microsoft
-  Fluent 2, IBM Carbon, Atlassian, Ant Design). Use whenever designing,
-  building, or reviewing any UI — Unity uGUI/UI Toolkit,
-  RmlUi/HTML/CSS (YunReal), Dear ImGui overlays/inspectors, desktop apps, or
-  web dashboards/reports.
+stage: [plan, art, dev]
+triggers: [ui, hud, 레이아웃, layout, 메뉴, menu, 인스펙터, inspector, imgui, rmlui, 타이포, typography, 포커스, focus, 그리드, grid, 간격, spacing]
+summary: 6개 공식 디자인 시스템 기반 UI 레이아웃·간격·그리드·타이포·포커스 결정론적 규칙
+references: [references/tokens-and-rules.md, references/systems.md]
+description: Deterministic UI layout, spacing, grid, typography, and focus rules distilled from 6 official design systems (Apple HIG, Material Design 3, Fluent 2, IBM Carbon, Atlassian, Ant Design). Use whenever designing, building, or reviewing any UI (RmlUi, ImGui, HUD, menus, dashboards).
 ---
 
-# UI Layout Spec (6-System Distilled)
+# ui-layout-spec — 결정론적 UI 레이아웃 규칙
 
-Never eyeball margins, font sizes, or alignment. Pick **one primary + one secondary** system from the table below for the surface you are building, then enforce its exact spacing, grid, target-size, and contrast rules. Read `references/systems.md` only when you need detailed specs from a specific system.
+여백·글꼴 크기·정렬을 눈대중으로 잡지 않는다. 표면 유형에 맞는 **주 1개 + 보조 1개** 시스템을 고른 뒤 `design/ui-spec.md`에 기록하고 그대로 집행한다. 토큰·타이포·정렬 상세는 [`references/tokens-and-rules.md`](references/tokens-and-rules.md), 6개 시스템 원문 사양은 [`references/systems.md`](references/systems.md)를 읽는다.
 
-## 1. Surface-to-System Matrix (Pick One Row)
+## 언제
 
-| Surface | Primary + Secondary | Core Unit & Grid | Key Priorities |
-|---|---|---|---|
-| **Game HUD / Lobby / Deck / Menu** *(Unity uGUI/UI Toolkit, RmlUi)* | **Apple HIG** + **Fluent 2** | `4px` base (`8px` rhythm), `5%` screen safe area (TV/16:9), `12-col` overlay grid | Clear focal hierarchy, `>= 44–48px` hit targets, unambiguous focus ring for mouse/touch/gamepad, zero text clipping across locales |
-| **In-Game Tool / Inspector / Overlay** *(Dear ImGui, Editor panels)* | **IBM Carbon** + **Fluent 2** | `2px` micro / `4px` base (`8px` section), fixed label-column alignment | High information density without overlap, explicit panel margins (`8–12px`), clear section dividers, non-overlapping status/error banners |
-| **Desktop App** *(Windows / Tauri / Electron)* | **Fluent 2** + **Material 3** | `4px` base, `12–16px` card padding, `Compact / Medium / Expanded` window breakpoints | Native desktop feel, `24–32px` page padding, predictable keyboard tab order |
-| **Web Dashboard / Settings / Report** *(HTML/CSS/React)* | **Ant Design** + **Atlassian** | `24-col` responsive grid (`16px` or `24px` gutter), `8px` spacing scale | Scannable form alignment, consistent card/table rhythm, responsive reflow at `600 / 840 / 1200px` |
+- 게임 HUD·로비·메뉴(RmlUi/HTML/CSS), 인게임 툴·인스펙터(Dear ImGui), 데스크톱 앱, 웹 대시보드/리포트를 설계·구현·리뷰할 때.
 
-## 2. Universal Spacing & Rhythm Tokens (4px / 8px Base)
+## 표면별 시스템 매트릭스 (1행 선택)
 
-Use only tokens from this scale — no arbitrary `7px`, `13px`, `19px`, or `22px`:
+| 표면 | 주 + 보조 시스템 | 기본 단위·그리드 | 핵심 우선순위 |
+| :--- | :--- | :--- | :--- |
+| **게임 HUD·로비·메뉴** *(RmlUi, uGUI)* | **Apple HIG** + **Fluent 2** | `4px` 기본(`8px` 리듬), `5%` 안전 여백, `12-col` | 명확한 시선 계층, `>=44–48px` 타깃, 패드/키보드 포커스 링, 다국어 +30% 확장 |
+| **인게임 툴·인스펙터** *(Dear ImGui)* | **IBM Carbon** + **Fluent 2** | `2px` 미세/`4px` 기본, 고정 라벨 열 | 겹침 없는 고밀도, 패널 여백 `8–12px`, 상태·오류 배너 분리 |
+| **데스크톱 앱** *(Windows/Tauri)* | **Fluent 2** + **Material 3** | `4px` 기본, 카드 `12–16px`, 3단계 브레이크포인트 | 페이지 여백 `24–32px`, 예측 가능한 키보드 탭 순서 |
+| **웹 대시보드·리포트** *(HTML/CSS)* | **Ant Design** + **Atlassian** | `24-col`(`16/24px` 거터), `8px` 스케일 | 스캔 가능한 폼 정렬, `600/840/1200px` 반응형 재배치 |
 
-| Token | Value | Use |
-|---|---|---|
-| `space-050` | `2px` | Micro hairline/badge offset *(Carbon dense tools only)* |
-| `space-100` | `4px` | Icon-to-label gap (tight), inline chip padding |
-| `space-200` | `8px` | Icon-to-label gap (standard), related control gap, ImGui item spacing |
-| `space-300` | `12px` | Compact card/panel inner padding, form row gap |
-| `space-400` | `16px` | Standard card padding, grid gutter, unrelated control group gap |
-| `space-600` | `24px` | Section separation, modal/dialog padding, wide gutter |
-| `space-800` | `32px` | Major page/panel margin, screen-edge inset (desktop) |
-| `space-1200` | `48px` | Hero / top-level screen breathing room |
+## 절차
 
-**Proximity rule (Atlassian / HIG):** Inner padding of a container must be **greater than or equal to** the gap between sibling elements inside it, and **smaller than** the gap separating distinct sections (`item_gap <= container_padding < section_gap`).
+1. 위 표에서 표면에 맞는 1행을 고르고 `design/ui-spec.md`에 그리드·토큰·해상도 기준(`1280×720`, `1920×1080`, 울트라와이드)을 적는다.
+2. `4px/8px` 스케일 토큰만 사용해 `item_gap <= container_padding < section_gap` 근접성 규칙을 지킨다.
+3. 게임 HUD는 중앙 `40%` 뷰포트를 비우고, `5%` 안전 여백(`1080p` 기준 `96×54px`)과 고정폭 숫자(`tabular-nums`)를 적용한다.
+4. 구현 후 아래 금지 게이트 6개를 해상도별로 검증한다.
 
-## 3. Sizing, Typography & Alignment Rules
+## 금지 게이트 (하나라도 있으면 리뷰 실패)
 
-- **Minimum interactive target:**
-  - Touch / Mobile / Gamepad primary button: **`48×48px`** (Apple HIG `44pt` / M3 `48dp`), minimum `8px` gap between adjacent targets.
-  - Desktop mouse / dense tool control: **`32px`** height standard (`24–28px` compact ImGui/Carbon only).
-- **Typography hierarchy (max 3–4 active levels per screen):**
-  - Body: `14–16px` (desktop/web), `18–22px` at 1080p (game HUD/menu); line-height `1.35–1.5`.
-  - Caption / Meta: `12–13px` (never `< 11px`).
-  - Section title: `18–20px` bold; Screen/Modal title: `24–32px` bold.
-  - Line length: `45–75` characters max for readable text blocks (avoid full-width paragraphs).
-- **Alignment & Grid:**
-  - Left-align text, labels, and lists; right-align numeric table columns (use tabular numerals for HP, gold, damage, timers, FPS).
-  - Never mix random column widths — snap panels and cards to a `12-col` (game/desktop) or `24-col` (dashboard/settings) grid.
-- **Game UI specifics (Unity uGUI / RmlUi):**
-  - Anchor HUD clusters to screen corners/edges with **`5%` safe-area margin** (`96px` horiz / `54px` vert at 1080p) and `Scale With Screen Size` (reference `1920×1080`, `match = 0.5`).
-  - Keep center `40%` viewport unobstructed during gameplay.
-  - Design for **+30% text expansion** (Korean/German/English localization) so labels never clip or wrap onto sibling widgets.
+1. 비스케일 임의 픽셀값(`5px`, `11px`, `15px`, `23px` 등) 사용.
+2. `item_gap > container_padding`으로 시각 그룹이 깨짐.
+3. `1280×720`, `1920×1080`, 울트라와이드에서 패널 겹침·배너 충돌·텍스트 잘림.
+4. 다중 줄 설명·폼·키-값 행의 가운데 정렬.
+5. 키보드·게임패드 탐색 화면에 가시적 포커스 링(`2px` 고대비 + `2px` 오프셋) 누락.
+6. 저대비 텍스트(일반 `< 4.5:1`, 큰 글자/UI 테두리 `< 3:1`).
 
-## 4. Hard Anti-Patterns (Fail Review If Present)
+## 연계
 
-1. Arbitrary non-scale pixel values (`5px`, `11px`, `15px`, `23px`).
-2. `item_gap > container_padding` (broken visual grouping).
-3. Overlapping panels, status banners, or clipped text at `1280×720`, `1920×1080`, or ultrawide.
-4. Center-aligning multi-line descriptions, forms, or key-value rows.
-5. Missing visible focus/selected state (`2px` high-contrast ring + `2px` offset) on keyboard/gamepad-navigable screens.
-6. Low-contrast text (`< 4.5:1` normal text, `< 3:1` large text / UI borders).
-
-## 5. References
-
-For full per-system specs (breakpoints, exact token tables, and official doc URLs), read `references/systems.md`.
+- 브리프·재미: `yunreal-game-brief`, `game-fun-mechanics`. 다이제틱 UI·간접 통제: `yunreal-scene`, `yunreal-render-look`. 화면 캡처 검수: `yunreal-quality-loop`.
