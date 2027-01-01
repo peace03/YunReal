@@ -103,15 +103,15 @@ std::shared_ptr<physics::HeightfieldSource> make_heightfield_source(const ecs::T
 
 } // namespace detail
 
-void EngineRuntime::Impl::install_physics_mesh_provider() {
-    physics_world.set_mesh_provider([this](std::string_view key) -> std::shared_ptr<const physics::MeshColliderSource> {
+void EngineRuntime::Impl::install_physics_mesh_provider(physics::PhysicsWorld& target) {
+    target.set_mesh_provider([this](std::string_view key) -> std::shared_ptr<const physics::MeshColliderSource> {
         if (const auto it = collision_prefetch.find(std::string(key)); it != collision_prefetch.end()) return it->second;
         return detail::load_collision_model(active_scene_dir, key);
     });
 }
 
-void EngineRuntime::Impl::install_physics_heightfield_provider() {
-    physics_world.set_heightfield_provider(
+void EngineRuntime::Impl::install_physics_heightfield_provider(physics::PhysicsWorld& target) {
+    target.set_heightfield_provider(
         [this](const ecs::Terrain& terrain) -> std::shared_ptr<const physics::HeightfieldSource> {
             if (terrain_prefetch && terrain_prefetch->collider && // item 236: read and cooked while the level loaded
                 terrain_prefetch->collider->spacing == terrain.sample_spacing_m &&
@@ -126,11 +126,6 @@ void EngineRuntime::Impl::install_physics_heightfield_provider() {
             return detail::make_heightfield_source(terrain, std::move(*heights));
         });
 }
-
-#else
-
-void EngineRuntime::Impl::install_physics_mesh_provider() {}
-void EngineRuntime::Impl::install_physics_heightfield_provider() {}
 
 #endif
 

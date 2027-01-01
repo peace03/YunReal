@@ -7,6 +7,7 @@
 #endif
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
 #include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionDispatch.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
@@ -118,7 +119,7 @@ std::optional<RayHit> PhysicsWorld::raycast_bodies(std::span<const BodyHandle> b
     const Vec3 dir = direction / len;
     const JPH::RRayCast ray(to_jph(origin), to_jph(dir * max_distance));
     std::optional<RayHit> best;
-    f32 best_fraction = 2.0f;
+    f32 best_fraction = std::nextafter(1.0f, 2.0f); // nothing past max_distance
     for (const BodyHandle h : bodies) {
         const BodySlot* slot = m.find(h);
         if (slot == nullptr) continue;
@@ -135,6 +136,46 @@ std::optional<RayHit> PhysicsWorld::raycast_bodies(std::span<const BodyHandle> b
                       .distance = hit.mFraction * max_distance};
     }
     return best;
+}
+
+std::optional<BodyBounds> PhysicsWorld::body_bounds(BodyHandle body) const {
+    const BodySlot* slot = impl_->find(body);
+    if (slot == nullptr) return std::nullopt;
+    const JPH::BodyLockRead lock(impl_->system->GetBodyLockInterface(), slot->id);
+    if (!lock.Succeeded()) return std::nullopt;
+    const JPH::AABox box = lock.GetBody().GetTransformedShape().GetWorldSpaceBounds();
+    return BodyBounds{to_glm(box.mMin), to_glm(box.mMax)};
+}
+
+std::optional<Penetration> PhysicsWorld::penetration(BodyHandle a, BodyHandle b) const {
+    const auto box_a = body_bounds(a);
+    const auto box_b = body_bounds(b);
+    if (!box_a || !box_b) return std::nullopt;
+    const Vec3 overlap = glm::min(box_a->max, box_b->max) - glm::max(box_a->min, box_b->min);
+    const f32 box_depth = std::min({overlap.x, overlap.y, overlap.z});
+    if (!(box_depth > 0.0f)) return std::nullopt;
+    const Impl& m = *impl_;
+    // One body lock at a time: Jolt asserts on nested locks.
+    const auto shape_of = [&m](JPH::BodyID id) {
+        const JPH::BodyLockRead lock(m.system->GetBodyLockInterface(), id);
+        return lock.Succeeded() ? lock.GetBody().GetTransformedShape() : JPH::TransformedShape();
+    };
+    const JPH::TransformedShape sa = shape_of(m.find(a)->id);
+    const JPH::TransformedShape sb = shape_of(m.find(b)->id);
+    if (sa.mShape == nullptr || sb.mShape == nullptr) return std::nullopt;
+    // Jolt has no triangle-vs-triangle collision.
+    if (sa.mShape->MustBeStatic() && sb.mShape->MustBeStatic()) return Penetration{box_depth, false};
+    JPH::CollideShapeSettings settings;
+    settings.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces;
+    JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+    JPH::CollisionDispatch::sCollideShapeVsShape(
+        sa.mShape, sb.mShape, JPH::Vec3::sReplicate(1.0f), JPH::Vec3::sReplicate(1.0f),
+        sa.GetCenterOfMassTransform().ToMat44(), sb.GetCenterOfMassTransform().ToMat44(),
+        JPH::SubShapeIDCreator(), JPH::SubShapeIDCreator(), settings, collector);
+    f32 depth = 0.0f;
+    for (const JPH::CollideShapeResult& r : collector.mHits) depth = std::max(depth, r.mPenetrationDepth);
+    if (!(depth > 0.0f)) return std::nullopt;
+    return Penetration{depth, true};
 }
 
 std::optional<RayHit> PhysicsWorld::cast_sphere(const Vec3& origin, f32 radius, const Vec3& direction,

@@ -15,7 +15,7 @@ description: YunReal 장면 파일(`*.yun.scene.json`)과 라이브 ECS 월드�
 2. 읽기: `scene.inspect`(`query`로 이름·컴포넌트 필터). 깨진 재질·텍스처·메시는 응답 `warnings`에 나온다.
 3. 편집 전 `scene.checkpoint {"label": "..."}`.
 4. 편집: `scene.patch`(RFC 6902, `atomic: true` 기본). 라이브 월드 경로는 `/entities/<n>/components/<Comp>/<field>`(`n`은 장면 문서의 엔티티 순번; `{"op":"test","path":"/entities/<n>/id"}`를 앞에 두면 잘못 짚지 않는다). 지면 위 배치는 `scene.place_grounded`, 다수 배치는 `scene.scatter_grounded`, 데칼은 `scene.add_decals`.
-5. 확인: 다시 `scene.inspect`, 화면은 `render.capture_aov`(→ `yunreal-render-look`).
+5. 확인: 배치 후 `scene_spatial_query {"target":"<id>","camera":"<카메라>"}`로 뜸·관통·가림을 검증(AABB·표본 레이 근사). 다시 `scene.inspect`, 화면은 `render.capture_aov`(→ `yunreal-render-look`).
 6. 저장: `scene.save {"path": ...}` 또는 변경분만 `scene.save_delta`(엔티티별 merge patch). 실패·악화 시 `scene.rollback`.
 7. 여러 단계는 `batch.run`으로 묶어 조건부 실행(앞 단계 실패 시 중단).
 
