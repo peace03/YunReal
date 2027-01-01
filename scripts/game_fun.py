@@ -5,7 +5,7 @@
   python -P scripts/game_fun.py --self-test
 
 Picks 3-5 mechanics for the brief's genre (mechanics.json), fills "## Fun mechanics" and
-"## Forbidden checklist" in the brief and writes <out>/fun_tuning.json (default: the brief's folder).
+"## Forbidden checklist" in the brief and writes <out>/fun_tuning.json (default: the brief's folder; design/tuning/ for design/brief.md).
 Build hints `- genre:` and `- mechanics:` override the guess. Filled sections and an existing
 fun_tuning.json are kept (they may hold hand tuning) unless --force. brief_to_slice.py calls this.
 """
@@ -91,7 +91,10 @@ def apply(brief_path, out_dir=None, force=False):
     with open(brief_path, encoding="utf-8") as f:
         text = f.read()
     cfg = select(sp.parse_brief(text))
-    out_dir = out_dir or os.path.dirname(os.path.abspath(brief_path))
+    if not out_dir:  # a project's design/brief.md keeps its numbers in design/tuning/
+        out_dir = os.path.dirname(os.path.abspath(brief_path))
+        if os.path.basename(out_dir) == "design":
+            out_dir = os.path.join(out_dir, "tuning")
     os.makedirs(out_dir, exist_ok=True)
     tuning = os.path.join(out_dir, "fun_tuning.json")
     kept = None
@@ -114,8 +117,10 @@ def apply(brief_path, out_dir=None, force=False):
 def self_test():
     data = load()
     assert sorted(m["no"] for m in data["mechanics"].values()) == list(range(1, 21))
-    with open(os.path.join(SKILL, "SKILL.md"), encoding="utf-8") as f:
-        doc = f.read()
+    doc = ""  # genre table in SKILL.md, per-mechanic sections in the catalog
+    for rel in ("SKILL.md", os.path.join("references", "mechanics-catalog.md")):
+        with open(os.path.join(SKILL, rel), encoding="utf-8") as f:
+            doc += f.read()
     for i, m in data["mechanics"].items():
         assert f"### {m['no']}. {m['name']} (`{i}`)" in doc, i
     for g, d in data["genres"].items():
@@ -141,6 +146,13 @@ def self_test():
         assert sp.infer(sp.parse_brief(text)) == before, "added sections must not change the slice plan"
         apply(p)
         assert open(p, encoding="utf-8").read() == text, "second run must change nothing"
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "design", "brief.md")
+        os.makedirs(os.path.dirname(p))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("# Game Brief: T\n**Genre:** action\n")
+        apply(p)
+        assert os.path.isfile(os.path.join(d, "design", "tuning", "fun_tuning.json"))
     print("game_fun self-test OK")
     return 0
 
