@@ -30,7 +30,7 @@ import cameras  # noqa: E402
 import gnm  # noqa: E402
 import refine  # noqa: E402
 import view_inputs  # noqa: E402
-from portrait_view import LIDS  # noqa: E402
+from portrait_view import LIDS, LIPS  # noqa: E402
 
 SEAM = [(13, 14), (82, 87), (81, 178), (80, 88), (191, 95), (312, 317), (311, 402), (310, 318), (415, 324)]  # landmarks of upper and lower lip that touch
 CORNERS_MM = 89.0  # distance of the outer corners of the eyes; a picture has no size
@@ -46,6 +46,22 @@ def similarity(a, b, w):
     r = u @ flip @ v
     s = (d * np.diag(flip)).sum() / (w * ((a - ca) ** 2).sum(1)).sum()
     return s, r, cb - s * r @ ca
+
+
+def eyeballs(x, seen, marks, radius):
+    """Spheres of a known radius on what the mesh shows between the lids: below the upper lashes and away from the corners, where lumps of
+    lash and tear duct would pull the sphere up by several mm. The eyeballs of a generated mesh are flatter than real ones. Left, right of GNM."""
+    from scipy.optimize import least_squares
+    out = []
+    for corners in ((362, 263), (133, 33)):
+        mid = marks[list(corners)].mean(0)
+        d = 1e3 * (x[seen & (np.linalg.norm(x - mid, axis=1) < 0.012)] - mid)
+        p = d[(np.abs(d[:, 0]) < 8) & (d[:, 1] < 1) & (d[:, 1] > -2.8) & (d[:, 2] > -4)]
+        f = lambda c: np.linalg.norm(p - c, axis=1) - 1e3 * radius  # noqa: E731
+        z = least_squares(f, [0, 1, -9.0])
+        out.append(np.r_[mid + 1e-3 * z.x, radius])
+        print("eyeball: %d points, centre %s mm, off the sphere %.2f mm (median)" % (len(p), np.round(1e3 * out[-1][:3], 1), np.median(np.abs(f(z.x)))))
+    return np.array(out)
 
 
 def bend(x, at, move, w):
@@ -84,8 +100,8 @@ def camera_for(points, px, weight, size, prior=0.15):
 
 def part_of(x, normal, tri, cams, folder, names):
     """What the pictures show at every vertex: 0 unknown, 1 hair, 2 skin, 3 cloth; and whether it lies on an
-    eye, its lashes or a brow, which the mesh has as lumps on the skin."""
-    score, eye = np.zeros((len(x), 4)), np.zeros(len(x), bool)
+    eye, its lashes or a brow, which the mesh has as lumps on the skin; on a brow."""
+    score, eye, brow = np.zeros((len(x), 4)), np.zeros(len(x), bool), np.zeros(len(x), bool)
     xt, tt = torch.tensor(x, dtype=torch.float32).cuda(), torch.tensor(tri).cuda()
     for name, cam in zip(names, cams):
         d = np.load(f"{folder}/{name}.npz")
@@ -111,14 +127,17 @@ def part_of(x, normal, tri, cams, folder, names):
             score[:, c] += seen * (kind == c) * facing ** 2
         if name == names[0]:
             from PIL import Image, ImageDraw
-            im = Image.new("L", size)
             for ring in (LIDS[:16], LIDS[16:], cameras.BROW[:10], cameras.BROW[10:]):
+                im = Image.new("L", size)
                 p = d["landmarks"][ring, :2] * k
                 ImageDraw.Draw(im).polygon([tuple(q) for q in p[ConvexHull(p).vertices]], fill=255)
-            grown = ndimage.binary_dilation(np.asarray(im) > 0, iterations=7)  # 3 mm
-            eye = seen & grown[i[:, 1], i[:, 0]]
+                shape = np.asarray(im) > 0
+                grown = ndimage.binary_dilation(shape, iterations=7)  # 3 mm
+                eye |= seen & grown[i[:, 1], i[:, 0]]
+                if ring[0] in cameras.BROW:
+                    brow |= seen & shape[i[:, 1], i[:, 0]]
     best = score.argmax(1)
-    return np.where(score.max(1) > 0.01, best, 0).astype("u1"), eye
+    return np.where(score.max(1) > 0.01, best, 0).astype("u1"), eye, brow
 
 
 def align(model, map_path, mesh, task, folder, config, out, fit=None):
@@ -184,7 +203,9 @@ def align(model, map_path, mesh, task, folder, config, out, fit=None):
         e = np.linalg.norm(drawn - px, axis=1)[side & (w > np.median(w))]
         print(name, cameras.describe(torch.tensor(cam)), "landmarks off by %.1f px median" % np.median(e))
         cams.append(cam)
-    part, eye = part_of(x, n, shown, cams, folder, names)
+    used = np.bincount(shown.reshape(-1), minlength=len(x)) > 0
+    part, eye, brow = part_of(x, n, shown, cams, folder, names)
+    eyes = eyeballs(x, used, marks, 1e-3 * refine.OPTIONS["ball_mm"])
     print("mesh parts:", {a: round(float((part == b).mean()), 3) for a, b in (("unknown", 0), ("hair", 1), ("skin", 2), ("cloth", 3))})
     e = np.zeros(len(head.expression_names))
     e[keep] = k[len(head.identity):]
@@ -192,13 +213,13 @@ def align(model, map_path, mesh, task, folder, config, out, fit=None):
     if fit:
         start = {q: fit[q] for q in start}
     np.savez(f"{out}/start.npz", **start, cams=np.stack(cams), sizes=np.array(sizes), names=names)
-    np.savez(f"{out}/target.npz", x=x.astype("f4"), n=n.astype("f4"), tri=tri.astype("i4"), part=part, seen=np.bincount(shown.reshape(-1), minlength=len(x)) > 0, eye=eye, marks=marks, marks_w=w, size=size * s * 0.26,
+    np.savez(f"{out}/target.npz", x=x.astype("f4"), n=n.astype("f4"), tri=tri.astype("i4"), part=part, seen=used, eye=eye, brow=brow, eyes=eyes, marks=marks, marks_w=w, size=size * s * 0.26,
              turn=r, move=size * t)
 
 
-OPTIONS = {"normal": 0.0, "outline": 0.0, "outline_back": 0.0, "landmark": 0.02, "lids": 0.15, "nostrils": 0.3, "steps": [0, 420], "smooth": [1.0, 0.6, 1.2],
+OPTIONS = {"normal": 0.0, "outline": 0.0, "outline_back": 0.0, "landmark": 0.02, "lids": 0.15, "nostrils": 0.3, "steps": [160, 420], "smooth": [1.0, 0.6, 1.2],
            "size_mm": [0.004, 0.02, 0.1], "mirror": 0.0, "spread": [60.0, 20.0, 8.0], "prior": 0.002, "expression": 0.02,
-           "icp": 1.0, "icp_normal": 0.6, "reach_mm": [12.0, 1.5], "hair_gap_mm": 5.0, "inside": 0.3, "every": 8, "touch": 0.15, "mouth": 0.6, "rim_mm": 3.0}
+           "icp": 1.0, "icp_normal": 0.6, "reach_mm": [12.0, 1.5], "hair_gap_mm": 1.5, "inside": 0.3, "every": 8, "touch": 0.15, "mouth": 0.6, "rim_mm": 3.0}
 
 
 class Wrap(refine.Problem):
@@ -207,17 +228,57 @@ class Wrap(refine.Problem):
         o = self.o
         t = np.load(o["target"])
         part, tri = t["part"], t["tri"]
-        skin = part == SKIN
-        keep = np.nonzero(skin & ~t["eye"])[0]
-        # Next to hair and cloth the skin of the mesh bends towards them, and what lies beyond it has its nearest point there.
-        other = np.nonzero(((part == HAIR) | (part == CLOTH) | t["eye"]) & t["seen"])[0]
+        keep = np.nonzero(((part == SKIN) | (part == CLOTH) & t["seen"]) & ~t["eye"])[0]  # the bust takes the shape of the shirt
+        # Next to hair the skin of the mesh bends towards it, and what lies beyond it has its nearest point there.
+        other = np.nonzero(((part == HAIR) | t["eye"]) & t["seen"])[0]
         rim = np.zeros(len(part), bool)
         rim[keep] = np.isfinite(cKDTree(t["x"][other]).query(t["x"][keep], distance_upper_bound=1e-3 * o["rim_mm"], workers=-1)[0])
         self.skin_tree, self.skin = cKDTree(t["x"][keep]), [torch.tensor(a).cuda() for a in (t["x"][keep], t["n"][keep], rim[keep])]
-        rest = np.nonzero((part != CLOTH) & t["seen"])[0]  # only what can be seen has a side
-        self.all_tree, self.all = cKDTree(t["x"][rest]), [torch.tensor(a).cuda() for a in (t["x"][rest], t["n"][rest], part[rest] == SKIN)]
+        rest = np.nonzero(t["seen"])[0]  # only what can be seen has a side
+        self.all_tree, self.all = cKDTree(t["x"][rest]), [torch.tensor(a).cuda() for a in (t["x"][rest], t["n"][rest], part[rest] != HAIR)]
+        self.ball = torch.tensor(t["eyes"], dtype=torch.float32).cuda()
+        self.brow = t["x"][t["brow"]]
         # Inside of eyes, mouth and nostrils has no partner on the mesh; neither have the lids next to the eyeball.
+        self.count_step, self.total = 0, o["steps"][0]
+
+    def eyes(self, w):
+        return self.ball
+
+    def model(self):
+        """Only the shape space of GNM follows the mesh: what the mesh does not show (ears under hair, skull) then fits what it shows."""
+        o, steps = self.o, self.o["steps"][0]
+        self.lm_gain = torch.ones(468).cuda()
+        self.lm_gain[LIDS], self.lm_gain[LIPS] = 1.5, 2.0
+        w, e = self.w.clone().requires_grad_(True), self.e.clone().requires_grad_(True)
+        opt = torch.optim.Adam([{"params": [w], "lr": 0.03}, {"params": [e], "lr": 0.01}], betas=(0.9, 0.95))
+        for k in range(steps):
+            opt.zero_grad(set_to_none=True)
+            x0, _, x = self.surface(w, e, self.d)
+            total = self.more(x, raster.vertex_normals(x, self.tris[2])) + 25 * 0.006 * (w * w).mean() + 25 * 0.05 * (e * e).mean()
+            for i, v in enumerate(self.views):
+                total = total + 0.05 * v.gain * self.landmark_loss(i, self.cams, x, x0, self.warp)
+            total.backward()
+            opt.step()
+        self.w, self.e = w.detach(), e.detach()
         self.count_step, self.total = 0, o["steps"][1]
+
+    def fill_brows(self):
+        """The mesh has brows as lumps, so nothing held the skin there: the smoothest surface between the skin above and below."""
+        from scipy.sparse.linalg import spsolve
+        from scipy import sparse as sp
+        with torch.no_grad():
+            x = self.surface(self.w, self.e, self.d)[2]
+        q = x.cpu().numpy().astype(float)
+        near = (cKDTree(self.brow).query(q, distance_upper_bound=0.005)[0] < 0.005) & ~self.hidden.cpu().numpy()
+        edges = self.edges.cpu().numpy()
+        a = sp.coo_matrix((np.ones(2 * len(edges)), (edges.T.reshape(-1), edges[:, ::-1].T.reshape(-1))), shape=(len(q),) * 2).tocsr()
+        lap = sp.diags(np.asarray(a.sum(1))[:, 0]) - a
+        inner, rest = np.nonzero(near)[0], np.nonzero(~near)[0]
+        row = (lap @ lap).tocsr()[inner]
+        y = q.copy()
+        y[inner] = spsolve(row[:, inner].tocsc(), -row[:, rest] @ q[rest])
+        print("brows: %d vertices filled, %.2f mm moved (largest)" % (len(inner), 1e3 * np.linalg.norm(y - q, axis=1).max()))
+        self.d[2] = self.d[2] + torch.tensor(y - q, dtype=torch.float32).cuda()
 
     def more(self, x, n):
         """Point-to-plane and normal error of the skin against the mesh, and the head under the hair held inside it."""
@@ -270,11 +331,16 @@ def wrap(model, map_path, folder, config, place, out, options="{}"):
     p = Wrap(model, map_path, folder, config, f"{place}/start.npz", o)
     with torch.no_grad():
         before = p.measure(p.surface(p.w, p.e, p.d)[2].cpu().numpy())
+    p.model()
+    with torch.no_grad():
+        model = p.measure(p.surface(p.w, p.e, p.d)[2].cpu().numpy())
+    print("shape space only", json.dumps(model))
     p.run(o["steps"][1], True)
+    p.fill_brows()
     with torch.no_grad():
         x0, _, x = p.surface(p.w, p.e, p.d)
         plain = p.surface(p.w, p.e, [torch.zeros_like(d) for d in p.d])[2]
-        report = {"before": before, "after": p.measure(x.cpu().numpy()), "seconds": round(time.time() - begin, 1)}
+        report = {"before": before, "model": model, "after": p.measure(x.cpu().numpy()), "seconds": round(time.time() - begin, 1)}
         x0, x = (q + torch.tensor(c, dtype=torch.float32).cuda() for q, c in ((x0, p.extra[0]), (x, p.extra[2])))
         e = np.zeros(len(p.head.expression_names))
         e[p.keep] = p.e.cpu().numpy()

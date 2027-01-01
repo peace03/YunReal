@@ -5,7 +5,7 @@ Both belong to one head frame. Carried from another head they show the iris at a
 the corners, which changes the look of the eyes more than the lids do: an iris whose upper rim is free reads as a stare.
 The person in a front portrait looks into the camera. So the axis of an eye points at the camera, and its centre lies LIMBUS mm
 behind the centre of the iris the landmark detector found; the distance from the camera stays as reconstructed.
-Output: axis_left, axis_right (unit), centre_left, centre_right (mm), frame of the renderer, for eye_parts.py; the head with these eyes.
+Output: axis_left, axis_right (unit), centre_left, centre_right, iris_left, iris_right (radius; mm), frame of the renderer, for eye_parts.py; the head with these eyes.
 """
 import os
 import sys
@@ -44,6 +44,7 @@ def main(refined, layout, views, task, out, out_refined):
         rim = np.linalg.norm(marks[i + 1:i + 5] - marks[i], axis=1).mean() / front.px_per_mm
         print("%s: yaw %.1f pitch %.1f deg, centre moved by %s mm, iris radius %.2f mm, spread %.2f px" % (
             side, np.degrees(np.arctan2(axis[0], axis[2])), np.degrees(np.arcsin(axis[1])), (new - c).round(2), rim, spread[i]))
+        result["iris_" + side] = rim
     np.savez(out, **result)
     np.savez(out_refined, **d)
 

@@ -123,9 +123,10 @@ def delight(c, w, normal, lip):
     return np.log(c) - np.log(shade / (coef[0] / coef[0].mean()))
 
 
-def neckline(uv_kind, old):
-    """Upper edge of the cloth for 32 steps of u."""
-    cloth, skin = uv_kind == CLOTH, uv_kind == SKIN
+def neckline(kinds, old):
+    """Upper edge of the cloth for 32 steps of u, from every picture that shows it: in front hair hangs over the shoulders."""
+    cloth = np.any([k == CLOTH for k in kinds], 0)
+    skin = np.any([k == SKIN for k in kinds], 0) & ~cloth
     v = (np.arange(N) + 0.5) / N
     line = np.full(32, np.nan)
     for i in range(32):
@@ -265,7 +266,7 @@ def main(model, landmarks, uv_file, refined, folder, config, checkout, source, s
     f = w.view(np.float32).reshape(-1)
     f[8:10] = mean  # struct PersonSettings: lips, shirt, neckline
     f[23] = 1 + CLOTH_TONE
-    f[24:56] = neckline(both, f[24:56].copy())
+    f[24:56] = neckline(kinds, f[24:56].copy())
     settings["person_settings"] = w
     np.savez(out_settings, **settings)
     if picture:

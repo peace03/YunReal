@@ -3293,7 +3293,15 @@ float3 shirt_over_skin(float3 skin, float2 uv, float3 P, float3 N, float3 V) {
     let i = int(x);
     let edge = lerp_w(neckline_step(i), neckline_step(i + 1), x - float(i));
     let slope = 32.0 * (neckline_step(i + 1) - neckline_step(i));
-    let below = 400.0 * (edge - uv.y) / sqrt(1.0 + slope * slope); // mm of cloth above this point
+    var below = 400.0 * (edge - uv.y) / sqrt(1.0 + slope * slope); // mm of cloth above this point
+    if (skin_params.person.z > 1.0) { // the square is stretched over the shoulders: the same in mm of the surface
+        let h = edge - uv.y;
+        let px = ddx(P), py = ddy(P);
+        let e = dot(px, px), f = dot(px, py), g = dot(py, py);
+        let hx = ddx(h), hy = ddy(h);
+        let steep = (g * hx * hx - 2.0 * f * hx * hy + e * hy * hy) / max(e * g - f * f, 1e-20); // squared gradient of h along the surface, 1/m
+        below = 1000.0 * h / sqrt(max(steep, 1e-4));
+    }
     if (below < -12.0) {
         return skin;
     }

@@ -158,6 +158,9 @@ class Problem:
 
     def picture_loss(self, i, cams, x, x0, normals, tilt, warp=None, report=False, wide=None):
         v, o = self.views[i], self.o
+        if not report and not (o["normal"] or o["outline"] or o["outline_back"]):
+            nothing = x.new_zeros(())
+            return nothing, nothing, nothing, self.landmark_loss(i, cams, x, x0, warp)
         xy, z, r = self.camera(i, cams, x)
         t = self.tris[2]
         hit = raster.rasterize(xy.detach(), z.detach(), t, v.h, v.w)
@@ -200,6 +203,10 @@ class Problem:
         far, j = torch.cdist(q, mid.detach()).min(1) if len(mid) else (torch.zeros(0).cuda(), torch.zeros(0, dtype=torch.long).cuda())
         near = far * v.mm < 12
         back = torch.sqrt(torch.relu(torch.sqrt((((q[near] - mid[j[near]]) * v.mm) ** 2).sum(1) + 1e-6) - slack) ** 2 + 0.05).mean() if near.any() else outline * 0
+        return normal, outline, back, self.landmark_loss(i, cams, x, x0, warp)
+
+    def landmark_loss(self, i, cams, x, x0, warp):
+        v = self.views[i]
         p = (x0[self.lm_ids] * self.lm_bary[..., None]).sum(1)
         # Subdivision draws a thin edge back: the lids are compared where the finished surface has them.
         drawn = ((x[self.lm_ids] - x0.detach()[self.lm_ids]) * self.lm_bary[..., None]).sum(1).detach()
@@ -208,8 +215,7 @@ class Problem:
         err = (self.bend(i, warp, pxy) - v.points) * v.mm
         lw = self.lm_weight * self.lm_vis[i] * self.lm_ok
         lw = lw * self.lm_gain
-        landmark = (lw * torch.sqrt((err ** 2).sum(1) + 0.02)).sum() / lw.sum()
-        return normal, outline, back, landmark
+        return (lw * torch.sqrt((err ** 2).sum(1) + 0.02)).sum() / lw.sum()
 
     def more(self, x, normals):
         """Further terms of the loss, for classes built on this one (tools/trellis_head/register.py)."""

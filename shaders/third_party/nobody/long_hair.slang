@@ -49,10 +49,11 @@ Around blend(Around a, Around b, float t) {
     r.open_negative = lerp(a.open_negative, b.open_negative, t);
     return r;
 }
-/// Hairs on the way towards `w` (unit, head space) and how open the head leaves it.
+/// Hairs on the way towards `w` (unit, head space) and how open the head leaves it. Hair is a layer: thin outwards, endless along it. The
+/// harmonic mean keeps the thin way thin at a slant, as a slab does; the plain mean would bury the surface under the way along it.
 float2 towards(Around a, float3 w) {
     const float3 s = w * w;
-    return float2(dot(s, select(w > 0.0, a.depth_positive, a.depth_negative)), dot(s, select(w > 0.0, a.open_positive, a.open_negative)));
+    return float2(1.0 / dot(s, 1.0 / max(select(w > 0.0, a.depth_positive, a.depth_negative), 0.02)), dot(s, select(w > 0.0, a.open_positive, a.open_negative)));
 }
 /// What n hairs let through: straight, and scattered onwards (`onward`: share of the light a hair passes forward).
 float3 through(float n, float3 onward) {
@@ -124,7 +125,7 @@ void transform_long_strands(uint3 g : SV_DispatchThreadID) {
     if (keep <= 0.0) {
         return;
     }
-    const float turns = 1.0 + 2.5 * rast(seed), phase = 6.2832 * rast(seed + 1u), lean = 6.2832 * rast(seed + 2u);
+    const float turns = 1.0 + 1.5 * rast(seed), phase = 6.2832 * rast(seed + 1u), lean = 6.2832 * rast(seed + 2u);
     const uint base = q.direction * long_hair.guide_points;
     const float last = float(long_hair.guide_points - 1u);
     float4 before = float4(0.0);

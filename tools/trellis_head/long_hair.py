@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "mv_recon"), os.path.join(HERE, "..", "nobody_port")]
 
 HAIR, SKIN, CLOTH = 1, 2, 3
-OPTIONS = {"cell": 2.0, "soften": 1.6, "guides": 4096, "points": 24, "deep_mm": 11.0, "scalp_mm": 1.2, "rise_mm": 22.0, "hem_mm": 9.0, "longest_mm": 330.0,
+OPTIONS = {"cell": 2.0, "soften": 1.6, "guides": 4096, "points": 24, "deep_mm": 11.0, "scalp_mm": 1.2, "rise_mm": 22.0, "hem_mm": 9.0, "space_mm": 4.5, "longest_mm": 330.0,
            "strands": 42000, "strand_points": 22, "radius_um": 52.0, "pigment": [2.6, 0.35], "side_mm": 3.2, "out_mm": 1.5,
            "close": 0.45, "wave_mm": 0.5, "stray": 0.03, "stray_mm": 7.0, "seed": 11}
 
@@ -166,7 +166,7 @@ def trace(seed, depth, upstream, downstream, field, o):
         alive, done = np.ones(len(p), bool), [p.copy()]
         live = [alive.copy()]
         walked = np.zeros(len(p))
-        before = None
+        before, fallen = None, np.zeros(len(p), bool)
         for _ in range(int(o["longest_mm"] / step)):
             d = unit(np.stack([grid.read(w, p) for w in way], 1)) * sign
             back = np.zeros(len(p), bool)
@@ -174,6 +174,9 @@ def trace(seed, depth, upstream, downstream, field, o):
                 back = (before * d).sum(1) < 0.2  # over the parting or around the whorl
                 d = unit(0.4 * before + 0.6 * d)
             before = d
+            if sign > 0:  # at the hem the underside of the mesh leads across; hair ends there
+                fallen |= d[:, 1] < -0.7
+                back |= fallen & (d[:, 1] > -0.25)
             q = p + step * d
             slope = np.stack([grid.read(a, q) for a in gradient], 1)
             slope = unit(slope)
@@ -256,6 +259,77 @@ def frames(guides, normals):
     return flat(normals, t), t
 
 
+def scalp(model, skin, tri, bare):
+    """Middles of the skin triangles (mm) where hair grows: not the face, the ears, the neck or what the mesh shows as skin (`bare`)."""
+    import gnm
+    head = gnm.Head(model)
+    base = skin[:len(head.skin_ids)]  # subdivision keeps the vertices of the cage first
+    group = {k: head.skin_group(k) for k in ("skin_exterior", "ears", "eye_sockets", "nose_region")}
+    ears = [base[group["ears"] & side] for side in (base[:, 0] > 0, base[:, 0] < 0)]
+    top, low, mid = (np.mean([f(e) for e in ears]) for f in (lambda e: e[:, 1].max(), lambda e: e[:, 1].min(), lambda e: e[:, 2].mean()))
+    eyes = base[group["eye_sockets"]].mean(0)
+    at = skin[tri].mean(1)
+    near = cKDTree(base).query(at, workers=-1)[1]
+    # The hairline rises from the nape over the ear to the temple and to the forehead.
+    line = np.interp(at[:, 2], [mid - 60, mid - 12, mid + 5, mid + 30, eyes[2] - 15], [low - 18, low - 2, top + 2, top + 12, eyes[1] + 45])
+    ok = group["skin_exterior"][near] & ~group["ears"][near] & (at[:, 1] > line)
+    return at[ok & ~np.isfinite(cKDTree(bare).query(at, distance_upper_bound=2.5, workers=-1)[0])]
+
+
+def rooted(guides, places, reach=8.0, join=14.0):
+    """Guides that begin in the air, where a lock of the mesh comes out from under another one, take the way of the nearest guide that has a root."""
+    far = cKDTree(places).query(guides[:, 0])[0]
+    good, loose = guides[far < reach], guides[far >= reach]
+    inner = good[:, 1:-1].reshape(-1, 3)
+    ahead = unit(good[:, 2:] - good[:, :-2]).reshape(-1, 3)
+    gap, at = cKDTree(inner).query(loose[:, 0], k=12)
+    way = unit(loose[:, 2] - loose[:, 0])
+    gap = gap + 20 * ((ahead[at] * way[:, None]).sum(-1) < 0.5)
+    best = gap.argmin(1)
+    out = []
+    for c, d, k in zip(loose, gap[np.arange(len(loose)), best], at[np.arange(len(loose)), best]):
+        if d < join:
+            g, j = divmod(int(k), good.shape[1] - 2)
+            first = good[g, :j + 2]
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(first, axis=0), axis=1))]
+            t = s / s[-1]
+            first = first + (t * t * (3 - 2 * t))[:, None] * (c[0] - first[-1])
+            out.append(resample(ndimage.gaussian_filter1d(resample(np.concatenate([first[:-1], c]), 90), 2, axis=0, mode="nearest"), good.shape[1]))
+    print("guides with a root %d, joined to one of them %d, dropped %d" % (len(good), len(out), len(loose) - len(out)))
+    return np.concatenate([good, np.array(out).reshape(-1, *good.shape[1:])])
+
+
+def cover(guides, places, part, body, space):
+    """More guides where the scalp would show: the nearest guide of the same side of the parting, moved to the bare place at its root."""
+    grid, inner, lift = body
+    a, b = part
+    side = lambda p: np.sign((p[:, 0] - a[0]) * (b[2] - a[2]) - (p[:, 2] - a[2]) * (b[0] - a[0]))  # noqa: E731
+    roots = np.nonzero(grid.read(inner, guides[:, 0]) < 3)[0]
+    free = places[~np.isfinite(cKDTree(guides[roots, 0]).query(places, distance_upper_bound=space)[0])]
+    chosen, taken = [], set()
+    for p in free[np.random.default_rng(3).permutation(len(free))]:
+        key = tuple((p // space).astype(int))
+        if key not in taken:
+            taken.add(key)
+            chosen.append(p)
+    if not chosen:
+        return guides
+    chosen, new = np.array(chosen), []
+    for sign in (-1, 1):
+        mine, own = chosen[side(chosen) == sign], roots[side(guides[roots, 0]) == sign]
+        if len(mine) and len(own):
+            g = guides[own[cKDTree(guides[own, 0]).query(mine)[1]]]
+            s = np.concatenate([np.zeros((len(g), 1)), np.cumsum(np.linalg.norm(np.diff(g, axis=1), axis=2), 1)], 1)
+            far = np.linalg.norm(mine - g[:, 0], axis=1, keepdims=True)
+            k = np.clip(s / (25 + 3 * far), 0, 1)
+            g = g + (1 - k * k * (3 - 2 * k))[..., None] * (mine - g[:, 0])[:, None]
+            q = g.reshape(-1, 3)
+            under = np.clip(0.4 + np.minimum(s, 12).reshape(-1) * 0.1 - grid.read(inner, q), 0, 8)
+            new.append((q + under[:, None] * unit(np.stack([grid.read(f, q) for f in lift], 1))).reshape(g.shape))
+    print("scalp: %d triangles, %d guides added where it was bare" % (len(places), sum(map(len, new))))
+    return np.concatenate([guides] + new)
+
+
 def grow(model, refined, target, uv_file, out, options="{}"):
     o, begin = {**OPTIONS, **json.loads(options)}, time.time()
     r, m = np.load(refined), np.load(target)
@@ -329,6 +403,10 @@ def grow(model, refined, target, uv_file, out, options="{}"):
         if len(guides) == g:
             break
     guides = np.array(guides)
+    bare = mesh[(part == SKIN) & m["seen"]]
+    ground = scalp(model, skin, r["tris"].astype(np.int64), bare)
+    guides = rooted(guides, ground)
+    guides = cover(guides, ground, (a, b), (grid, inner, head[1]), o["space_mm"])
     length = np.linalg.norm(np.diff(guides, axis=1), axis=2).sum(1)
     print("guides %d, length mm: 10 %% %.0f, median %.0f, 90 %% %.0f, %.1f s" % (len(guides), *np.quantile(length, [0.1, 0.5, 0.9]), time.time() - begin))
     flat_points = guides.reshape(-1, 3)

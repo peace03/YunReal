@@ -26,6 +26,7 @@ CURVES = 48 + 4 * 14 + 64  # floats before the packed curves in struct EyeData
 CORNERS = 948 + 2  # x of both corners in its last rows
 # Design values: dark brown iris (the map of the source is a bright brown one), pupil radius in mm of a young adult in studio light.
 PUPIL, IRIS_TINT = 2.1, (0.46, 0.43, 0.42)
+IRIS_MM, IRIS_MORE, IRIS_SCALE = 5.9, 0.15, 954  # GZ_IR in eye.slang; largest enlargement (contact lenses, drawn faces); word of age.z
 
 
 def surface(pool, person, welded=False):
@@ -136,10 +137,13 @@ def main(pool, person, source, human_pool, eyes, kapak, folder, out, gaze=None):
     c = json.loads(Path(eyes).read_text(encoding="utf-8"))
     centres = np.array([c.get("left", old_c[0]), c.get("right", old_c[1])], float)
     back = wet_edges(src, chart, x, tri)
+    iris = 0.0
     if gaze:
         with np.load(gaze) as g:
             frames = {side: (looking(g["axis_" + side]).tolist(), wet) for side, (_, wet) in frames.items()}
             centres = np.array([g["centre_left"], g["centre_right"]])
+            if "iris_left" in g:
+                iris = float(np.clip((g["iris_left"] + g["iris_right"]) / 2 / IRIS_MM - 1, 0, IRIS_MORE))
     curve = curves(nodes(x, tri, H), back, centres)
     for side, k in curve.items():
         away = np.linalg.norm(k["ustArka"], axis=1), np.linalg.norm(k["altArka"], axis=1)
@@ -158,6 +162,7 @@ def main(pool, person, source, human_pool, eyes, kapak, folder, out, gaze=None):
             f[first:first + 12].reshape(3, 4)[:, :3] = frames[side][0]
         f[76:78] = PUPIL
         f[944:947] = IRIS_TINT
+        f[IRIS_SCALE] = iris
         sign = 1 if k == 0 else -1
         f[CORNERS], f[CORNERS + 1] = curve[side]["ustOn"][0, 0] * sign, curve[side]["ustOn"][-1, 0] * sign
         out_arrays["eye_" + side] = d
