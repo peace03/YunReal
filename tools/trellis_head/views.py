@@ -1,6 +1,6 @@
 """Views for `yunreal_cli portrait-review` and the squares they cover, from the cameras of the registration.
 
-usage: python -I views.py <refined .npz> <uv .npz> <views folder> <side picture> <views out .json> <squares out .json>
+usage: python -I views.py <refined .npz> <uv .npz> <views folder> <side picture> <views out .json> <squares out .json> [--profile-90]
 Front and side have the camera of their picture. 45 degrees has no picture: the front camera goes around the middle of the head.
 Close-ups are squares of fixed size in mm around a landmark of the front picture.
 """
@@ -25,7 +25,9 @@ def around(cam, degrees, centre):
     return np.r_[Rotation.from_matrix(r @ y).as_rotvec(), cam[3:6] + FLIP @ r @ (centre - y @ centre), cam[6]]
 
 
-def main(refined, layout, folder, side, views_out, squares_out):
+def main(refined, layout, folder, side, views_out, squares_out, mode=""):
+    if mode not in ("", "--profile-90"):
+        raise ValueError(f"unknown profile mode: {mode}")
     d, u = np.load(refined), np.load(layout)
     size, turn, move = float(u["scale"]), u["turn"], u["move"] / 1e3
     names = [str(n) for n in d["names"]]
@@ -36,7 +38,15 @@ def main(refined, layout, folder, side, views_out, squares_out):
     marks = np.load(f"{folder}/front.npz")["landmarks"][:, :2]
     high, wide = np.load(f"{folder}/front.npz")["kind"].shape
     f = 3.54 * np.exp(front[6])
-    shots = {"front": (front, (0.5, 0.5), 0.5, "front"), "deg45": (around(front, -45, centre), (0.5, 0.5), 0.5, ""), "side": (cams[side], (0.5, 0.5), 0.5, side)}
+    profile = cams[side]
+    if mode == "--profile-90":
+        relative = rotation(front[:3]).T @ rotation(profile[:3])
+        yaw = np.degrees(np.arctan2(relative[0, 2], relative[2, 2]))
+        if abs(yaw) < 1:
+            raise ValueError("the registered profile does not determine which side to render")
+        print(f"{side}: registered yaw {yaw:.2f} degrees; comparison orbit {np.copysign(90, yaw):.0f} degrees")
+        profile = around(front, np.copysign(90, yaw), centre)
+    shots = {"front": (front, (0.5, 0.5), 0.5, "front"), "deg45": (around(front, -45, centre), (0.5, 0.5), 0.5, ""), "side": (profile, (0.5, 0.5), 0.5, side)}
     far = (FLIP @ rotation(front[:3]) @ (d["eyes"][:, :3].mean(0) + [0, 0, 0.012]) + front[3:6])[2]
     for name, (at, off, half) in CLOSE.items():
         mm = f / far * 1e-3

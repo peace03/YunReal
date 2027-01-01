@@ -19,6 +19,8 @@ STUDIO = dict(key_yaw=45.0, key_pitch=30.0, key_level=0.9, fill_yaw=-48.0, fill_
 
 def rotation(w):
     a = np.linalg.norm(w)
+    if a == 0:
+        return np.eye(3)
     k = w / a
     x = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
     return np.eye(3) + np.sin(a) * x + (1 - np.cos(a)) * x @ x

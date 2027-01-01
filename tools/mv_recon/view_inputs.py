@@ -3,8 +3,10 @@
 usage: python -I view_inputs.py map <gnm_head.npz> <face_landmarker.task> <out mp_gnm.npz>
        python -I view_inputs.py nobody <human_pool.yhpool> <person.yhuman> <face_landmarker.task> <out .npz>
        python -I view_inputs.py views <views.json> <model folder> <out folder>
+       python -I view_inputs.py skin <views.json> <model folder> <out folder>
 `map` finds the GNM surface point behind every landmark from renders of the mean head. `views` writes <name>.npz per
 portrait. Model folder: mediapipe/face_landmarker.task and selfie_multiclass.tflite (Apache-2.0), david/normal.onnx and david/matte.onnx (MIT).
+`skin` writes just the masks and landmarks of the existing MediaPipe models, without DAViD.
 Portraits and all outputs are local data and are never committed.
 """
 from __future__ import annotations
@@ -130,6 +132,8 @@ def classes(path, picture, m):
     with vision.ImageSegmenter.create_from_options(options) as net:
         r = net.segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(picture)))
         c = np.stack([np.squeeze(a.numpy_view()) for a in r.confidence_masks], -1)
+    if m is None:
+        m = 1 - c[..., 0]
     p = np.stack([c[..., 0], c[..., 1], c[..., 2] + c[..., 3] + c[..., 5], c[..., 4]], -1).astype("f4")
     wide = max(picture.shape[:2]) / 128
     p = np.stack([ndimage.gaussian_filter(p[..., k], wide) for k in range(4)], -1)
@@ -172,6 +176,19 @@ def views(config, models, out):
         kind = classes(models + "/mediapipe/selfie_multiclass.tflite", a, m)
         np.savez_compressed(f"{out}/{v['name']}.npz", kind=kind, landmarks=points, spread=spread, normal=n.astype("f2"), doubt=doubt.astype("f2"), matte=m.astype("f2"))
         print(v["name"], a.shape, "landmark spread px %.2f" % np.median(spread), "mirror doubt deg %.1f" % np.median(doubt[m > 0.5]), "%.1f s" % (time.time() - start), flush=True)
+
+
+def skin(config, models, out):
+    os.makedirs(out, exist_ok=True)
+    with open(config, encoding="utf-8") as stream, detector(os.path.join(models, "mediapipe", "face_landmarker.task")) as find:
+        for view in json.load(stream)["views"]:
+            with Image.open(view["image"]) as image:
+                rgb = np.asarray(image.convert("RGB"))
+            points, spread = landmarks(find, rgb)
+            if points is None:
+                raise ValueError(f"{view['name']}: no face landmarks found")
+            kind = classes(os.path.join(models, "mediapipe", "selfie_multiclass.tflite"), rgb, None)
+            np.savez_compressed(os.path.join(out, view["name"] + ".npz"), kind=kind, landmarks=points, spread=spread)
 
 
 def surface_map(x, shown, tone, skin, task, centre):
@@ -277,4 +294,4 @@ def nobody_map(pool, person, task, out):
 
 
 if __name__ == "__main__":
-    {"map": landmark_map, "nobody": nobody_map, "views": views}[sys.argv[1]](*sys.argv[2:])
+    {"map": landmark_map, "nobody": nobody_map, "views": views, "skin": skin}[sys.argv[1]](*sys.argv[2:])

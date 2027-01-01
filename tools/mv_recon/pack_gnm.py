@@ -40,6 +40,8 @@ class Chart:
         self.a, self.e, self.f = p[:, 0], p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
         self.det = self.e[:, 0] * self.f[:, 1] - self.e[:, 1] * self.f[:, 0]
         self.good = self.det > 1e-12
+        if not self.good.any():
+            raise ValueError("the UV chart has no positively wound, nondegenerate triangles")
         self.tree = cKDTree(p[self.good].mean(1))
         self.rows = np.nonzero(self.good)[0]
 
@@ -47,8 +49,10 @@ class Chart:
         """Triangle and weights (b, c) for every row of q; the nearest one with clamped weights where nothing covers it."""
         tri, w, miss = np.full(len(q), -1), np.zeros((len(q), 2)), np.full(len(q), np.inf)
         left = np.arange(len(q))
-        for k in (12, 60, 400):
+        for k in dict.fromkeys(min(k, len(self.rows)) for k in (12, 60, 400)):
             _, near = self.tree.query(q[left], k=k, workers=-1)
+            if k == 1:
+                near = near[:, None]
             t = self.rows[near]
             d = q[left][:, None] - self.a[t]
             b = (d[..., 0] * self.f[t][..., 1] - d[..., 1] * self.f[t][..., 0]) / self.det[t]

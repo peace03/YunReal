@@ -2,6 +2,7 @@
 
 usage: python -I sheet.py shapes <raw .npz> <refined .npz> <squares .json> <out folder>
        python -I sheet.py sheet <squares .json> <views.json> <shapes folder> <renders folder> <_soft or -> <out .png>
+       python -I sheet.py compare <squares .json> <views.json> <before renders> <after renders> <_soft or -> <out .png>
 Everything written shows or comes from the input pictures: local data.
 """
 import json
@@ -102,5 +103,36 @@ def sheet(squares, config, folder, renders, end, out):
     im.save(out)
 
 
+def compare(squares, config, before, after, end, out):
+    data = json.loads(open(squares, encoding="utf-8").read())
+    files = {v["name"]: v["image"] for v in json.loads(open(config, encoding="utf-8").read())["views"]}
+    end = "" if end == "-" else end
+    if end not in ("", "_soft"):
+        raise ValueError("use - for studio or _soft for soft light")
+    font = ImageFont.truetype(os.path.join(os.environ["WINDIR"], "Fonts", "malgun.ttf"), 21)
+    gap, bar, left = 6, 44, 110
+    canvas = Image.new("RGB", (left + 3 * (SIZE + gap), bar + len(LABELS) * (SIZE + gap)), (18, 18, 18))
+    draw = ImageDraw.Draw(canvas)
+    for col, title in enumerate(("3면도 입력", "옵션 1 이전 최종", "이번 최종")):
+        draw.text((left + col * (SIZE + gap) + 8, 8), title, font=font, fill=(235, 235, 235))
+    for row, (name, label) in enumerate(LABELS.items()):
+        y = bar + row * (SIZE + gap)
+        draw.text((8, y + SIZE // 2), "측면 90도" if name == "side" else label, font=font, fill=(235, 235, 235))
+        view = data[name]
+        if view["picture"]:
+            with Image.open(files[view["picture"]]) as image:
+                h, dx = image.height, (image.width - image.height) / 2
+                extent = [v * h + (dx if k % 2 == 0 else 0) for k, v in enumerate(view["box"])]
+                cell = image.convert("RGB").transform((SIZE, SIZE), Image.EXTENT, extent, Image.BICUBIC, fillcolor=(40, 40, 40))
+                canvas.paste(cell, (left, y))
+        for col, folder in enumerate((before, after), 1):
+            with Image.open(os.path.join(folder, f"{name}{end}.png")) as image:
+                side = min(image.size)
+                x, top = (image.width - side) // 2, (image.height - side) // 2
+                cell = image.crop((x, top, x + side, top + side)).convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
+                canvas.paste(cell, (left + col * (SIZE + gap), y))
+    canvas.save(out)
+
+
 if __name__ == "__main__":
-    {"shapes": shapes, "sheet": sheet}[sys.argv[1]](*sys.argv[2:])
+    {"shapes": shapes, "sheet": sheet, "compare": compare}[sys.argv[1]](*sys.argv[2:])

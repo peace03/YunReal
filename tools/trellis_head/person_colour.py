@@ -41,9 +41,9 @@ def half(a):
     return np.ascontiguousarray(a.astype(np.float16)).view(np.uint16)
 
 
-def square(t, x):
+def square(t, x, triangles=None):
     """Place (camera frame, m) and smooth normal of every texel."""
-    tri = np.concatenate([t.uv_quads[:, [0, 1, 2]], t.uv_quads[:, [0, 2, 3]]])
+    tri = triangles if triangles is not None else np.concatenate([t.uv_quads[:, [0, 1, 2]], t.uv_quads[:, [0, 2, 3]]])
     xt, wt = torch.tensor(x, dtype=torch.float32).cuda(), torch.tensor(t.weld[tri]).cuda()
     n = raster.vertex_normals(xt, wt)
     xy = torch.tensor(t.uv * N, dtype=torch.float32).cuda()
@@ -60,11 +60,15 @@ def square(t, x):
 def white_balance(im, kind):
     """Gain per channel that makes the backdrop grey."""
     far = ndimage.binary_erosion(kind == 0, iterations=12)
+    if not far.any():
+        raise ValueError("no clear background for white balance")
     c = np.median(im[far], 0)
+    if np.any(c < 1e-4):
+        raise ValueError("background is too dark for white balance")
     return c.mean() / c
 
 
-def sample(image, view, cam, place, normal, on, xt, tris):
+def sample(image, view, cam, place, normal, on, xt, tris, *, exclude_lips=False):
     im = linear(np.asarray(Image.open(image).convert("RGB")) / 255.0)
     kind = view["kind"]
     im = im * white_balance(im, kind)
@@ -97,6 +101,8 @@ def sample(image, view, cam, place, normal, on, xt, tris):
     lip = Image.new("L", (w, h))
     ImageDraw.Draw(lip).polygon([tuple(p) for p in lm[LIP_OUT]], fill=255)
     lip = ndimage.binary_dilation(np.asarray(lip) > 0, iterations=2)
+    if exclude_lips:
+        clear[lip] = 0
     strand = (lum < 0.62 * usual) & ~lip  # single hairs over the skin; a mole is smaller than what the opening keeps
     strand = ndimage.binary_dilation(ndimage.binary_opening(strand, np.ones((3, 1))) | ndimage.binary_opening(strand, np.ones((7, 1))), iterations=1)
     clear[strand & ~ndimage.binary_erosion(kind == SKIN, iterations=14)] = 0
