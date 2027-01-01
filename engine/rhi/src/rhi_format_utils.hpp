@@ -7,7 +7,7 @@
 namespace yr::rhi {
 
 [[nodiscard]] constexpr bool is_depth_format(Format format) noexcept {
-    return format == Format::D32_FLOAT || format == Format::D24_UNORM_S8_UINT;
+    return format == Format::D32_FLOAT || format == Format::D24_UNORM_S8_UINT || format == Format::D16_UNORM;
 }
 
 [[nodiscard]] constexpr BindingKind resolve_binding_kind(const ResourceBindingDesc& desc) noexcept {
@@ -89,6 +89,12 @@ namespace yr::rhi {
         return nvrhi::Format::BC7_UNORM;
     case Format::BC7_SRGB:
         return nvrhi::Format::BC7_UNORM_SRGB;
+    case Format::R8_UNORM:
+        return nvrhi::Format::R8_UNORM;
+    case Format::RG8_UNORM:
+        return nvrhi::Format::RG8_UNORM;
+    case Format::D16_UNORM:
+        return nvrhi::Format::D16;
     case Format::Unknown:
     default:
         return nvrhi::Format::UNKNOWN;
@@ -112,7 +118,11 @@ namespace yr::rhi {
 
 [[nodiscard]] constexpr u32 format_bytes_per_pixel(Format format) noexcept {
     switch (format) {
+    case Format::R8_UNORM:
+        return 1;
     case Format::R16_FLOAT:
+    case Format::RG8_UNORM:
+    case Format::D16_UNORM:
         return 2;
     case Format::RGBA8_UNORM:
     case Format::RGBA8_SRGB:

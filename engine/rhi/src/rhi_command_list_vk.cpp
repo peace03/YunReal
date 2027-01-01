@@ -171,9 +171,14 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
                 const auto& cc = desc.clear_colors[i];
                 nvrhi::TextureHandle color_tex = tex->texture;
                 const nvrhi::Color clear_val(cc.rgba[0], cc.rgba[1], cc.rgba[2], cc.rgba[3]);
+                const bool integer = tex->desc.format == Format::R32_UINT;
                 recorded_ops_.push_back(
-                    [color_tex, color_sub, clear_val](nvrhi::ICommandList& cmd) {
-                        cmd.clearTextureFloat(color_tex, color_sub, clear_val);
+                    [color_tex, color_sub, clear_val, integer](nvrhi::ICommandList& cmd) {
+                        if (integer) {
+                            cmd.clearTextureUInt(color_tex, color_sub, static_cast<u32>(clear_val.r));
+                        } else {
+                            cmd.clearTextureFloat(color_tex, color_sub, clear_val);
+                        }
                     });
             }
         }
@@ -207,6 +212,16 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
     current_graphics_state_.setViewport(
         nvrhi::ViewportState().addViewportAndScissorRect(
             nvrhi::Viewport(0.0f, static_cast<float>(w), 0.0f, static_cast<float>(h), 0.0f, 1.0f)));
+}
+
+void RhiCommandListVk::set_viewport_rect(u32 x, u32 y, u32 width, u32 height) {
+    if (!in_render_pass_ || width == 0 || height == 0) {
+        set_error(ErrorCode::InvalidArgument, "set_viewport_rect needs an open render pass and a non-empty rectangle.");
+        return;
+    }
+    current_graphics_state_.setViewport(nvrhi::ViewportState().addViewportAndScissorRect(
+        nvrhi::Viewport(static_cast<float>(x), static_cast<float>(x + width), static_cast<float>(y),
+                        static_cast<float>(y + height), 0.0f, 1.0f)));
 }
 
 void RhiCommandListVk::set_pipeline(PipelineHandle pipeline) {
@@ -491,7 +506,8 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
                               static_cast<nvrhi::ArraySlice>(sub.base_array_slice),
                               static_cast<nvrhi::ArraySlice>(sub.array_slices));
                 set_desc.addItem(nvrhi::BindingSetItem::Texture_SRV(
-                    item.binding, tex->texture, nvrhi::Format::UNKNOWN, nvrhi_sub));
+                    item.binding, tex->texture, nvrhi::Format::UNKNOWN, nvrhi_sub,
+                    item.slice_as_2d ? nvrhi::TextureDimension::Texture2D : nvrhi::TextureDimension::Unknown));
                 break;
             }
             case BindingKind::TextureUav: {
@@ -516,7 +532,8 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
                     all_slices ? 0 : static_cast<nvrhi::ArraySlice>(slice),
                     all_slices ? static_cast<nvrhi::ArraySlice>(tex->desc.array_size) : 1);
                 set_desc.addItem(nvrhi::BindingSetItem::Texture_UAV(
-                    item.binding, tex->texture, nvrhi::Format::UNKNOWN, nvrhi_sub));
+                    item.binding, tex->texture, nvrhi::Format::UNKNOWN, nvrhi_sub,
+                    item.slice_as_2d ? nvrhi::TextureDimension::Texture2D : nvrhi::TextureDimension::Unknown));
                 break;
             }
             case BindingKind::Sampler: {
@@ -1013,15 +1030,16 @@ void RhiCommandListVk::record_write_texture(nvrhi::ITexture* texture,
                                             std::vector<u8> data,
                                             size_t row_pitch,
                                             u32 mip_level,
-                                            u32 array_slice) {
+                                            u32 array_slice,
+                                            size_t depth_pitch) {
     if (!is_open_ || is_closed_ || recorded_error_.has_value()) {
         return;
     }
     nvrhi::TextureHandle tex(texture);
     retained_resources_.push_back(tex);
     auto payload = std::make_shared<std::vector<u8>>(std::move(data));
-    recorded_ops_.push_back([tex, payload, row_pitch, mip_level, array_slice](nvrhi::ICommandList& cmd) {
-        cmd.writeTexture(tex, array_slice, mip_level, payload->data(), row_pitch, 0);
+    recorded_ops_.push_back([tex, payload, row_pitch, mip_level, array_slice, depth_pitch](nvrhi::ICommandList& cmd) {
+        cmd.writeTexture(tex, array_slice, mip_level, payload->data(), row_pitch, depth_pitch);
     });
 }
 

@@ -37,6 +37,9 @@ public:
     virtual void draw_indexed(const DrawIndexedDesc& desc) = 0;
     virtual void draw(const DrawDesc& desc) = 0;
     virtual void end_render_pass() = 0;
+    /// Viewport and scissor rectangle (pixels) of the following draws of the open render pass, e.g. one
+    /// tile of a shadow atlas. begin_render_pass resets it to the whole pass.
+    virtual void set_viewport_rect(u32 /*x*/, u32 /*y*/, u32 /*width*/, u32 /*height*/) {}
 
     virtual void set_compute_pipeline(ComputePipelineHandle pipeline) = 0;
     virtual void dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
@@ -44,8 +47,11 @@ public:
     virtual void copy_texture(TextureHandle dst, TextureHandle src) = 0;
 
     // New Phase 3 commands have default no-op bodies so existing test doubles keep compiling.
-    /// Indirect args: DispatchIndirectArguments {x,y,z} (3 x u32) at offset_bytes.
-    virtual void dispatch_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/ = 0) {}
+    /// Indirect args: DispatchIndirectArguments {x,y,z} (3 x u32) at offset_bytes. Timed when named.
+    virtual void dispatch_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/ = 0,
+                                   std::string_view /*debug_name*/ = {}) {}
+    /// Indirect args: 4 x u32 (vertex_count, instance_count, first_vertex, first_instance) at offset_bytes.
+    virtual void draw_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/ = 0) {}
     /// Indirect args: 5 x u32 per draw (index_count, instance_count, first_index, vertex_offset, first_instance).
     virtual void draw_indexed_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/,
                                        u32 /*draw_count*/) {}

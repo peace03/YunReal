@@ -12,6 +12,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(meshlet)
     add_subdirectory(rt_gi)
     add_subdirectory(vfx)
+    add_subdirectory(portrait) # experiment E1, not part of yr::render
 endif()
 
 add_library(yr_render INTERFACE)

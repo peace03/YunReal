@@ -56,6 +56,7 @@ public:
     void draw_indexed(const DrawIndexedDesc& desc) override;
     void draw(const DrawDesc& desc) override;
     void end_render_pass() override;
+    void set_viewport_rect(u32 x, u32 y, u32 width, u32 height) override;
 
     void set_compute_pipeline(ComputePipelineHandle pipeline) override;
     void dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
@@ -64,7 +65,9 @@ public:
     void copy_buffer(BufferHandle src, BufferHandle dst, u64 size_bytes, u64 src_offset_bytes = 0,
                      u64 dst_offset_bytes = 0) override;
 
-    void dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0) override;
+    void dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0,
+                           std::string_view debug_name = {}) override;
+    void draw_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0) override;
     void draw_indexed_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
                                u32 draw_count) override;
     void set_meshlet_pipeline(MeshletPipelineHandle pipeline) override;
@@ -108,7 +111,8 @@ public:
                               std::vector<u8> data,
                               size_t row_pitch,
                               u32 mip_level = 0,
-                              u32 array_slice = 0);
+                              u32 array_slice = 0,
+                              size_t depth_pitch = 0);
     void encode_to_nvrhi();
 
     void resolve_timer_queries();

@@ -11,6 +11,9 @@
 #if YR_HAS_VFX_REVIEW
 #include "vfx_review_sheet.hpp"
 #endif
+#if YR_HAS_PORTRAIT_REVIEW
+#include "portrait_review.hpp"
+#endif
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -105,6 +108,7 @@ void print_usage() {
               << "             [--style realistic|toon] [--camera review|topdown|fps]  (P3 profiles)\n"
               << "                                                        Render a VFX recipe review sheet (stills, GIF, cost)\n"
               << "  vfx-lint  <recipe.json> [--style realistic|toon]      Lint a VFX recipe (fix hints; exit 2 on errors)\n"
+              << "  portrait-review --views <views.json> --out <dir> [...]  Experiment E1: headless portrait stills + cost\n"
               << "  project   new <dir> [--name <name>] [--engine-root <path>]\n"
               << "                                                        Create an external game project\n"
               << "  pak       <keygen|cook|verify|inspect|bench> ...      Signed .pak VFS packaging & GPU GDeflate\n"
@@ -439,6 +443,11 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "vfx-lint") {
             return yr::cli::handle_vfx_lint(sub_args);
+        }
+#endif
+#if YR_HAS_PORTRAIT_REVIEW
+        if (subcommand == "portrait-review") {
+            return yr::cli::handle_portrait_review(sub_args);
         }
 #endif
         if (subcommand == "project") {

@@ -3828,13 +3828,139 @@ SOFTWARE.
 
 - 코드: https://github.com/google/GNM , 가중치: https://huggingface.co/google/gnm-v4 (리비전 `8d61589a34a9d2edbaf29a36bf280421f3aab632`, 게이트 없음)
 - 사용 범위: `tools/uncanny_head/`가 사용자가 직접 받은 `gnm_head.npz`와 `head_sparse_68.txt`를 읽습니다. GNM 코드와 데이터는 저장소에 넣지 않았습니다. 이 도구로 만든 머리는 GNM 파생물이므로 배포할 때 Apache-2.0 사본과 변경 표시를 함께 넣어야 합니다.
+- 멀티뷰 복원 실험(`tools/mv_recon/`)은 GNM의 메시 연결과 평균 머리를 `assets/third_party/nobody/gnm_pool.yhpool`에, 253개 정체성 축으로 맞춘 뒤 변형한 가상 인물의 머리를 `virtual29_gnm.yhuman`에 담습니다. 두 파일은 GNM Head의 **파생물**입니다. 바꾼 점: 피부 표면만 쓰고, UV를 Nobody 배치로 바꾸고, 2단계 세분화·변위·눈꺼풀 패치를 더했습니다. 정체성·표정 축 자체는 들어 있지 않습니다. 라이선스 원문: `assets/third_party/nobody/GNM_LICENSE.txt`(Apache-2.0).
 
 ## microsoft/DAViD 법선 모델 — MIT License (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
 
 - 가중치: `normal-model-vitl16_384.onnx`(SHA-256 `759cdfe092befb0ef3358caa346b581e03d454906c57c21d657022db99e461d3`), 코드와 가중치 모두 MIT. 백본의 사전학습 자료는 확인하지 못했습니다.
-- 사용 범위: `tools/uncanny_head/normals_david.py`가 로컬 CPU에서 사진의 표면 법선을 추정할 때만 씁니다.
+- 전경 마스크 모델 `foreground-segmentation-model-vitl16_384.onnx`(SHA-256 `ff003d3c0dff61a19af4d3721716c4e7eeba3830e70e2b6abc53d6ecde8683bf`, 코드·가중치 MIT)는 `tools/mv_recon/view_inputs.py`가 실루엣을 뽑을 때 씁니다. 법선 모델도 같은 도구가 씁니다.
+- 사용 범위: `tools/uncanny_head/normals_david.py`가 로컬 CPU에서 사진의 표면 법선을 추정할 때만 씁니다. 실험 E3은 그 결과를 `tools/portrait_extract/fit_shape.py`에 넣어 가상 인물의 얼굴 굴곡을 맞췄습니다.
 
 ## google-ai-edge/mediapipe Face Landmarker — Apache License 2.0 (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
 
 - 모델: `face_landmarker.task`(float16, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`)
-- 사용 범위: `tools/uncanny_head/landmarks.py`가 로컬에서 얼굴 기준점을 찾을 때만 씁니다. 신원 식별에는 쓰지 않습니다.
+- 사용 범위: `tools/uncanny_head/landmarks.py`와 실험 E3의 `tools/portrait_extract/landmark_map.py`·`fit_shape.py`가 로컬에서 얼굴 기준점을 찾을 때만 씁니다. 신원 식별에는 쓰지 않습니다.
+- `selfie_multiclass_256x256.tflite`(SHA-256 `c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0`): 모델 카드에 Apache License 2.0으로 적혀 있습니다. `tools/mv_recon/view_inputs.py`가 피부·머리카락·옷을 가를 때만 씁니다.
+
+## black-forest-labs/FLUX.2-klein-4B — Apache License 2.0 (오프라인 초상 생성, 저장소·엔진·배포물 미포함)
+
+- 가중치: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B (리비전 `e7b7dc27f91deacad38e78976d1f2b499d76a294`, 게이트 없음). `LICENSE` 파일은 Apache-2.0 원문이며 모델 카드는 상업적 이용이 가능하다고 적습니다. 출력물에 따로 붙는 제한 조항은 찾지 못했습니다.
+- 라이선스 원문: https://www.apache.org/licenses/LICENSE-2.0
+- 사용 범위: 실험 E3의 가상 인물 초상 네 장을 로컬 GPU에서 만들었습니다. 저장소에는 가중치도 초상도 없고, 초상에서 잰 숫자만 `assets/third_party/nobody/virtual29.yhuman`에 들어 있습니다. 모델의 학습 자료는 확인하지 못했습니다.
+
+## EddizEge/nobody (커밋 285b40c) — MIT License (선택 모듈 `yr::render_portrait`, 기본 꺼짐)
+
+- 저장소: https://github.com/EddizEge/nobody (커밋 `285b40c7970913da2d9d978711de83ea645ffe45`)
+- 저작권: Copyright (c) 2026 Ediz Ege Mercan
+- 사용 범위: 실험 E1 초상 렌더러. `shaders/third_party/nobody/*.slang`(WGSL을 Slang으로 옮기고 공개 식별자를 영어로 바꿈), `engine/render/portrait/src/`(TypeScript 계산을 C++로 옮김), `assets/third_party/nobody/human_pool.yhpool`(모든 인물이 함께 쓰는 메시 연결·중립 템플릿·피부 셀 필드·광학 표 두 개), `adam58.yhuman`(58세 인물의 컨트롤 오프셋·표·생성 필드와, 원작 `src/kil`이 시작할 때 만드는 털 가닥·솜털 표), `virtual29.yhuman`(원작 생성기에 가상 인물의 숫자 표를 넣어 다시 만든 결과), `tools/portrait_extract/`(원작 소스를 고쳐 묶는 도구) 옷·입안·물은 가져오지 않았습니다. 만드는 곳은 `yunreal_cli portrait-review`와 테스트뿐입니다.
+- 원 저장소가 함께 고지한 코드: LTC 적분(Heitz·Dupuy·Hill·Neubelt 2017, BSD 형식, 논문 인용 필요), pcg3d(Jarzynski·Olano 2020, MIT), 노이즈 미분·smooth minimum(Inigo Quilez, MIT). LTC 표는 원작자가 다시 계산한 결과입니다.
+- 원작 README는 얼굴 모양·피부 표를 생성형 AI가 만든 실존하지 않는 인물의 초상에서 쟀다고 밝힙니다. 그 초상과 참고 사진은 저장소에 없고 가져오지도 않았습니다.
+- 털의 빛 계산(`hair.slang`)은 원작 주석에 따르면 Chiang 외 2016과 pbrt-v4 9.9절의 식을 따릅니다. 원 저장소는 이를 방법 인용으로만 적고 코드 고지는 두지 않았습니다. 털 방향·밀도 표도 같은 초상과 참고 사진을 보고 원작자가 정한 숫자이며, 사진은 저장소에 없습니다.
+- 논문: Eric Heitz, Jonathan Dupuy, Stephen Hill, David Neubelt, "Real-Time Polygonal-Light Shading with Linearly Transformed Cosines", ACM Transactions on Graphics 35(4), 2016.
+
+```text
+================================ LICENSE of Nobody ================================
+
+MIT License
+
+Copyright (c) 2026 Ediz Ege Mercan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================ THIRD_PARTY_NOTICES.md of Nobody ================================
+
+Third-party notices
+
+Nobody has no runtime dependencies and ships no third-party files. A few small functions in the source are taken from, or closely follow,
+published code whose licence asks for its notice to be kept. They are listed here with those notices.
+
+Linearly transformed cosines, by Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt
+
+`kenarK` and `kenarN` in `src/cizici/temel.wgsl` follow `IntegrateEdgeVec` of the reference shader. The fitting program in `src/cizici/ltc.ts`
+follows the steps of `fitLTC.cpp`, rewritten in TypeScript. The table in `src/cizici/ltc_tablo.ts` is the output of that program, not the published table.
+Source: https://github.com/selfshadow/ltc_code
+
+    Copyright (c) 2017, Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    * If you use (or adapt) the source code in your own work, please include a
+      reference to the paper:
+
+      Real-Time Polygonal-Light Shading with Linearly Transformed Cosines.
+      Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
+      ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH 2016) 35(4), 2016.
+      Project page: https://eheitzresearch.wordpress.com/415-2/
+
+    * Redistributions of source code must retain the above copyright notice, this
+      list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+pcg3d, by Mark Jarzynski and Marc Olano
+
+The integer hash with the factor `1664525u` in `src/doku/ortak.wgsl`, and its variants in `src/hucre/kubbe.wgsl`,
+`src/goz/goz.wgsl` and `src/fizik/cikis.wgsl`.
+From "Hash Functions for GPU Rendering" (JCGT 2020). Source: https://github.com/markjarzynski/PCG3D
+
+    Copyright 2020 Mark Jarzynski & Marc Olano
+
+MIT License, text below.
+
+Noise with analytic derivatives, by Inigo Quilez
+
+The value noise gradient in `src/agiz/agiz.wgsl`, the gradient noise in `src/doku/ortak.wgsl` and `src/doku/gurkisa.wgsl`, the shorter forms in
+`src/cizici/deri_yer.wgsl`, `src/giysi/giysi.wgsl` and `src/hucre/kubbe.wgsl`, the polynomial smooth minimum in `src/goz/goz.wgsl`, `src/goz/olcu.ts`,
+`src/doku/yuz90.wgsl` and `src/yontu/sdf.ts`, and the ellipsoid bound in `src/yontu/sdf.ts`.
+Source: https://iquilezles.org/articles/morenoise/, https://iquilezles.org/articles/gradientnoise/ and https://iquilezles.org/articles/smin/.
+The code snippets of his articles are published under the MIT License.
+
+    Copyright (c) Inigo Quilez
+
+MIT License, text below.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
