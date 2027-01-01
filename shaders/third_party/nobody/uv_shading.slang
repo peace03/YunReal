@@ -532,6 +532,7 @@ struct SkinSample {
 };
 [[vk::binding(0, 1)]] ConstantBuffer<SkinParams> skin_params;
 #include "skin_maps.slang"
+#include "hair_veil.slang"
 uint skin_node(int2 h) {
     let n = to_int(skin_params.cell_count);
     if (any(h < int2(0)) || any(h >= int2(n))) {
@@ -925,9 +926,10 @@ float4 giren(float2 uv, uint3 id) {
     }
     let V = textureSampleLevel(light_visibility_map, linear_sampler, uv, 0.0);
     let kt = kilTau(uv);
-    var E = textureSampleLevel(bounce_map, linear_sampler, uv, 0.0).rgb * kilOrtam(kt);
+    var E = textureSampleLevel(bounce_map, linear_sampler, uv, 0.0).rgb * kilOrtam(kt) * HAIR_VEIL_ROOM(uv);
     for (var l = 0u; l < 3u; l++) {
-        E += S.lights[l].L * luminance(S.lights[l], P, N) * V[l] * kilIsik(kt, dot(N, normalize(S.lights[l].m - P)));
+        E += S.lights[l].L * luminance(S.lights[l], P, N) * V[l] * kilIsik(kt, dot(N, normalize(S.lights[l].m - P))) *
+            HAIR_VEIL(uv, normalize(S.lights[l].m - P));
     }
     return float4(E, 1.0);
 }

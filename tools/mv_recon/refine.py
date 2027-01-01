@@ -211,6 +211,10 @@ class Problem:
         landmark = (lw * torch.sqrt((err ** 2).sum(1) + 0.02)).sum() / lw.sum()
         return normal, outline, back, landmark
 
+    def more(self, x, normals):
+        """Further terms of the loss, for classes built on this one (tools/trellis_head/register.py)."""
+        return 0
+
     def report(self):
         with torch.no_grad():
             _, _, x = self.surface(self.w, self.e, self.d)
@@ -264,6 +268,7 @@ class Problem:
                     table, edge = self.holes
                     a, b = v.sample(table, at) * v.mm, torch.cdist(edge, at).min(1).values * v.mm
                     total = total + o["nostrils"] * (torch.sqrt(a ** 2 + 0.01).mean() + torch.sqrt(b ** 2 + 0.01).mean())
+                total = total + self.more(x, n)
                 ball = self.eyes(w)
                 for c in ball:  # lids rest on the eyeball
                     gap = (x - c[:3]).norm(dim=1) - c[3]

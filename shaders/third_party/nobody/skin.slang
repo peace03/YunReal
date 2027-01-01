@@ -857,6 +857,7 @@ struct SkinSample {
 };
 [[vk::binding(0, 1)]] ConstantBuffer<SkinParams> skin_params;
 #include "skin_maps.slang"
+#include "hair_veil.slang"
 uint skin_node(int2 h) {
     let n = to_int(skin_params.cell_count);
     if (any(h < int2(0)) || any(h >= int2(n))) {
@@ -2217,7 +2218,7 @@ float3 film_mirror(float3 n, float a, float3 P, float3 N, float3 V, float3 Vh, f
     var p = float3(0.0);
     for (var l = 0u; l < 3u; l++) {
         let q = pick(1.0, 1.0 - 0.6 * terPay * (1.0 - terSer), l == 2u) * arkaP(l, uv) * S.lights[l].L * Vh[l] * kilIsik(kt,
-            dot(N, normalize(S.lights[l].m - P))) * (0.02 * b.x + 0.98 * b.y) * karelerD(S.lights[l], P, M * cw);
+            dot(N, normalize(S.lights[l].m - P))) * HAIR_VEIL(uv, normalize(S.lights[l].m - P)) * (0.02 * b.x + 0.98 * b.y) * karelerD(S.lights[l], P, M * cw);
         var y = 1.0;
         if (l == 0u) {
             y = lerp_w(lerp_w(0.25, 1.35, smooth_w(0.03, 0.14, q.g)), 1.0, terPay);
@@ -2393,7 +2394,7 @@ ShadeResult skin_light(float2 uv, float3 P, float3 N, float3 n0_, float3 n2_, fl
             }
         }
         let fark = pick(Vh[l] - wv / max(w, 1e-9), 0.0, S.portrait > 0.5 || w <= 0.0);
-        let ki = kilIsik(kt, dot(N, normalize(I.m - P)));
+        let ki = kilIsik(kt, dot(N, normalize(I.m - P))) * HAIR_VEIL(uv, normalize(I.m - P));
         let gol = pick(Vh[l], wv / max(w, 1e-9), S.temporal.y > 0.5) * ki;
         let iv = light_visibility(I, P);
         var E0 = 0.0;
@@ -2509,7 +2510,7 @@ ShadeResult skin_light(float2 uv, float3 P, float3 N, float3 n0_, float3 n2_, fl
             smooth_w(0.0, 0.008, Vh.w);
     }
     let E4 = textureSampleLevel(bounce_map, linear_sampler, uv, 0.0);
-    let Es = E4.rgb * kilOrtam(kt);
+    let Es = E4.rgb * kilOrtam(kt) * HAIR_VEIL_ROOM(uv);
     ince += Es * (w0 + w1 + w2);
     let W3 = float3(wr.a.w, wg.a.w, wb.a.w);
     let W4 = float3(wr.b.x, wg.b.x, wb.b.x);
@@ -3312,13 +3313,14 @@ float3 shirt_over_skin(float3 skin, float2 uv, float3 P, float3 N, float3 V) {
     let ty = normalize(V - n * dot(V, n) + float3(1e-6, 0.0, 0.0));
     let M = transpose_w(Mat3x3(ty, cross(n, ty), n));
     let visible = textureSampleLevel(uv_light_layers, linear_sampler, uv, uv_layer_index.x, 0.0);
-    var light = textureSampleLevel(bounce_map, linear_sampler, uv, 0.0).rgb / PI;
+    var light = textureSampleLevel(bounce_map, linear_sampler, uv, 0.0).rgb * HAIR_VEIL_ROOM(uv) / PI;
     for (var l = 0u; l < 3u; l++) {
-        light += S.lights[l].L * visible[l] * max(karelerD(S.lights[l], P, M), 0.0);
+        light += S.lights[l].L * visible[l] * HAIR_VEIL(uv, normalize(S.lights[l].m - P)) * max(karelerD(S.lights[l], P, M), 0.0);
     }
     let graze = 1.0 - saturate(dot(n, V));
     let knit = 0.8 + 0.4 * alaca(p * float2(2.4, 1.6));
-    let cloth = light * float3(0.0125, 0.0125, 0.0135) * knit * (1.0 - 0.45 * seam) * (1.0 + 2.5 * graze * graze * graze);
+    let dye = pick(float3(0.0125, 0.0125, 0.0135), skin_params.person.z * float3(1.0, 0.985, 0.965) - float3(1.0), skin_params.person.z > 1.0);
+    let cloth = light * dye * knit * (1.0 - 0.45 * seam) * (1.0 + 2.5 * graze * graze * graze);
     return lerp_w(shaded, cloth, smooth_w(-piksel, piksel, below));
 }
 struct Backdrop {

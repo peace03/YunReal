@@ -1,5 +1,6 @@
 // Compute hair of "Nobody" (EddizEge/nobody, MIT; src/kil/kil.wgsl): no triangles. Strands are lit, cut into 16-pixel
 // slices and written into three nearest layers plus a coverage sum per pixel; only touched 8x8 tiles are resolved.
+#include "portrait_bake.hpp"
 #include "portrait_renderer_impl.hpp"
 
 namespace yr::render::portrait {
@@ -32,7 +33,14 @@ void PortraitRendererImpl::create_hair(const PortraitPackage& package) {
     t["head_matrix_previous"] = head_previous_ = gpu_.uniform("head_matrix_previous", Mat4(1.0f));
     t["eye_places"] = eye_places_ = gpu_.uniform("eye_places", std::array<Vec4, 4>{});
     t["fine_gain"] = gpu_.uniform("fine_gain", Vec4(0.0f)); // only other ages sharpen
-    hair_.strands = hair_.fuzz = {}; // on the GPU now
+    if (hair_.long_hair[1] != 0) {
+        t["long_hair"] = gpu_.uniform("long_hair", hair_.long_hair);
+        t["hair_guides"] = gpu_.buffer("hair_guides", hair_.guides);
+        t["hair_veil_tex"] = compressed_entry(gpu_, package, "hair_veil", Format::BC7_UNORM);
+        t["hair_veil_head"] = head_matrix_;
+        for (const char* module : {"skin", "uv_shading"}) gpu_.define(module, "YR_LONG_HAIR");
+    }
+    hair_.strands = hair_.fuzz = hair_.guides = {}; // on the GPU now
 }
 
 void PortraitRendererImpl::update_hair_constants(const PortraitView& view, bool cut) {
@@ -73,6 +81,7 @@ rhi::TextureHandle PortraitRendererImpl::hair(rhi::IRhiCommandList& cmd, rhi::Te
     points_listed_ = true;
     gpu_.dispatch(cmd, {"hair_prepare", "copy_roots"}, in, groups(vertices_, 64));
     gpu_.dispatch(cmd, {"hair", "transform_strands"}, in, groups(hair_.strand_count, 64));
+    if (hair_.long_hair[1] != 0) gpu_.dispatch(cmd, {"long_hair", "transform_long_strands"}, in, groups(hair_.long_hair[1], 64));
     if (fuzz_visible_) gpu_.dispatch(cmd, {"hair", "grow_fuzz"}, in, groups(skin_triangles_, 64));
     gpu_.dispatch(cmd, {"hair", "write_dispatch_arguments"}, in, 1);
     gpu_.dispatch_indirect(cmd, {"hair", "raster_thin"}, in, pool_->hair_arguments, kThinArgs);

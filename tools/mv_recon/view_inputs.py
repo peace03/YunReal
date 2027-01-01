@@ -122,7 +122,7 @@ def matte(net, picture):
 
 def classes(path, picture, m):
     """0 backdrop, 1 hair, 2 skin, 3 clothes per pixel. The network is 256 px wide, so its borders are moved to where the
-    colour changes: hair and clothes here are dark, skin is not."""
+    colour changes: hair is dark, skin is not, and clothes are either dark as well or paler than skin."""
     import mediapipe as mp
     from mediapipe.tasks import python as tasks
     from mediapipe.tasks.python import vision
@@ -135,8 +135,17 @@ def classes(path, picture, m):
     p = np.stack([ndimage.gaussian_filter(p[..., k], wide) for k in range(4)], -1)
     luma = ndimage.gaussian_filter(picture.astype("f4") @ [0.299, 0.587, 0.114], 1.5)
     dark = np.clip((95 - luma) / 40, 0.02, 0.98)
-    p *= np.stack([np.ones_like(luma), dark, 1 - dark, dark], -1)
+    worn = luma[c[..., 4] > 0.8]
+    cloth, bare = dark, 1 - dark
+    if len(worn) and np.median(worn) > 140:  # light clothes: skin is redder
+        red = ndimage.gaussian_filter(picture[..., 0].astype("f4") - picture[..., 2], 1.5)
+        warm = np.clip((red - 22) / 20, 0.02, 0.98)
+        cloth, bare = (1 - warm) * (1 - dark), (1 - dark) * np.where(p[..., 3] > 0.2, warm, 1)
+    p *= np.stack([np.ones_like(luma), dark, bare, cloth], -1)
     out = np.where(m > 0.5, 1 + p[..., 1:].argmax(-1), 0)
+    thin = (out == 2) & ~ndimage.binary_opening(out == 2, iterations=3)  # the pale rim of hair against the backdrop is no skin
+    near = ndimage.distance_transform_edt(thin | (out == 0), return_distances=False, return_indices=True)
+    out = np.where(thin, out[tuple(near)], out)
     return out.astype("u1")
 
 

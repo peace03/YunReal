@@ -6,6 +6,7 @@
 namespace yr::render::portrait {
 
 inline constexpr u32 kStrandWords = 12;     ///< struct Strand in hair.slang
+inline constexpr u32 kGuideWords = 6;       ///< one guide point in long_hair.slang
 inline constexpr u32 kMaxFuzz = 24'000;     ///< fuzz hairs one frame can hold (AYVA_SON in hair.slang)
 inline constexpr u32 kMaxSlices = 2'000'000; ///< 16-pixel pieces of strands (DILIM_SON in hair.slang)
 
@@ -18,6 +19,9 @@ struct HairData {
     u32 strand_count = 0, point_count = 0, segment_count = 0;
     u32 first_lash = 0;
     u32 lash_count = 0;
+    /// Long hair (optional entries long_hair, hair_guides): the last rows of `strands`, drawn by long_hair.slang along guide curves.
+    std::array<u32, 4> long_hair{}; ///< first strand, strands, points per guide, most points per strand
+    std::vector<u32> guides;        ///< kGuideWords per guide point
 };
 /// Decodes the hair of a person and rebuilds the point tables the shaders index. Rows that point outside the head fail.
 [[nodiscard]] Result<HairData> load_hair(const PortraitPackage& package, u32 skin_triangles);

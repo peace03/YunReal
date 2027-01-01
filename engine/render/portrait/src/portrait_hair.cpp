@@ -10,7 +10,7 @@ namespace {
 
 constexpr std::array<std::string_view, kStrandWords> kColumns{"triangle", "barycentric", "direction", "angle", "extent", "curve",
                                                               "pigment",  "kind",        "form",      "area",  "rank",   "tuft"};
-constexpr u32 kTriangle = 0, kKind = 7, kForm = 8, kRank = 10;
+constexpr u32 kTriangle = 0, kDirection = 2, kKind = 7, kForm = 8, kRank = 10;
 constexpr u32 kUpperLash = 3, kLowerLash = 4;
 constexpr u32 kPointBits = 21; ///< word 8: number of the first point, close-up form above it
 
@@ -69,6 +69,22 @@ Result<HairData> load_hair(const PortraitPackage& package, u32 skin_triangles) {
         }
     }
     out.point_count = point;
+    if (package.has("long_hair")) {
+        const auto info = package.read("long_hair"), guides = package.read("hair_guides");
+        if (!info) return std::unexpected(info.error());
+        if (!guides) return std::unexpected(guides.error());
+        const auto words = info->as<u32>();
+        if (words.size() != out.long_hair.size()) return bad("long_hair size");
+        std::ranges::copy(words, out.long_hair.begin());
+        out.guides = guides->as<u32>();
+        const auto [first, count, guide_points, most] = out.long_hair;
+        const usize per_guide = usize{guide_points} * kGuideWords;
+        if (guide_points < 2 || out.guides.empty() || out.guides.size() % per_guide != 0) return bad("hair guides");
+        if (most > 63 || first > out.strand_count || count != out.strand_count - first) return bad("long strands are not the last rows");
+        for (u32 i = first; i < out.strand_count; ++i) {
+            if (rows[usize{i} * kStrandWords + kDirection] >= out.guides.size() / per_guide) return bad("strand without a guide");
+        }
+    }
     out.segment_count = static_cast<u32>(out.segments.size());
     // hair.slang finds close-up form k at strands[n - 1 - k].
     for (usize i = near_count; i-- > 0;) {
