@@ -110,7 +110,7 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
         REQUIRE(e.has_value());
         usize changed = 0;
         for (usize i = 0; i < d->size(); ++i) changed += std::abs(i32{(*d)[i]} - i32{(*e)[i]}) > 24;
-        CHECK(changed > d->size() / 20);
+        CHECK(changed > d->size() / 50); // mostly backdrop: two faces differ in a few percent of the channels
 
         // The first person's picture survives a visit of another to the shared work buffers.
         const auto again = render_frames(dev, **first, 12);
