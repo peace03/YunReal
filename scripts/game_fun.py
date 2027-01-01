@@ -22,6 +22,28 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.join(HERE, "..", ".claude", "skills", "game-fun-mechanics")
 SECTIONS = ("Fun mechanics", "Forbidden checklist")
+COMBAT_FEEL_GENRES = ("action",)
+
+
+def combat_feel_preset(genre):
+    """Default combat feel tuning values (yunreal-combat-feel, 60 Hz fixed step)."""
+    return {
+        "schema_version": 1,
+        "genre": genre,
+        "fixed_dt_hz": 60,
+        "hit_stop": {"min_ms": 30, "default_ms": 60, "max_ms": 90, "scale_with_damage": True, "local_actors_only": True, "forbid_during_dodge": True},
+        "screen_shake": {"directional": True, "decay_ms": 150, "respect_camera_comfort": True, "continuous_forbidden": True},
+        "knockback": {"weight_scaled": True, "mass_scale": {"light": 1.0, "medium": 0.45, "heavy": 0.15}, "arc_height_m": 0.35, "wall_impact_sound_and_dust": True},
+        "flash_on_hit": {"enemy_white_min_ms": 30, "enemy_white_ms": 40, "enemy_white_max_ms": 50, "player_red_vignette_ms": 180, "require_sound": True},
+        "damage_numbers": {"style": "pop-scale-fade", "duration_ms": 650, "crit_color": "gold", "crit_scale": 1.35, "crit_jitter": True, "max_active": 12, "pooled": True},
+        "anticipation": {"min_ms": 80, "default_ms": 100, "max_ms": 120, "strike_speed_mult": 2.0},
+        "follow_through": {"overshoot_ratio": 0.15, "easing": "ease-out", "secondary_delay_ms": [60, 100]},
+        "sound_layers": {"layers": ["whoosh", "crack", "thump"], "pitch_jitter_pct": 5, "crit_bgm_duck_db": -2.0, "crit_bgm_duck_ms": 250},
+        "particles": {"cone_deg": 35, "debris_gravity": 1.0, "sparks_gravity": 0.0, "color_by_material": True},
+        "kill_confirm": {"last_enemy_or_boss_only": True, "slowmo_ms": 200, "slowmo_time_scale": 0.25, "bgm_duck_db": -4.0, "low_thud": True, "loot_physics_pop": True},
+        "input_forgiveness": {"coyote_time_ms": 100, "input_buffer_ms": 120},
+        "enemy_tells": {"heavy_tell_ms": 300, "visual_and_audio_required": True, "unique_per_attack": True, "mute_test_required": True},
+    }
 
 _spec = importlib.util.spec_from_file_location("slice_plan", os.path.join(HERE, "slice_plan.py"))
 sp = importlib.util.module_from_spec(_spec)
@@ -107,6 +129,16 @@ def apply(brief_path, out_dir=None, force=False):
         with open(tuning, "w", encoding="utf-8", newline="\n") as f:
             json.dump(cfg, f, ensure_ascii=False, indent=1)
             f.write("\n")
+    if cfg.get("genre") in COMBAT_FEEL_GENRES:
+        cf_path = os.path.join(out_dir, "combat_feel.json")
+        cf_kept = None
+        if os.path.exists(cf_path) and not force:
+            with open(cf_path, encoding="utf-8") as f:
+                cf_kept = json.load(f)
+        if not cf_kept:
+            with open(cf_path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(combat_feel_preset(cfg["genre"]), f, ensure_ascii=False, indent=1)
+                f.write("\n")
     new = fill_brief(text, cfg, force)
     if new != text:
         with open(brief_path, "w", encoding="utf-8", newline="\n") as f:
@@ -153,6 +185,19 @@ def self_test():
             f.write("# Game Brief: T\n**Genre:** action\n")
         apply(p)
         assert os.path.isfile(os.path.join(d, "design", "tuning", "fun_tuning.json"))
+        cf_path = os.path.join(d, "design", "tuning", "combat_feel.json")
+        assert os.path.isfile(cf_path), "action brief must generate combat_feel.json"
+        cf = json.load(open(cf_path, encoding="utf-8"))
+        assert cf["hit_stop"]["default_ms"] == 60 and cf["input_forgiveness"]["coyote_time_ms"] == 100
+        assert cf["input_forgiveness"]["input_buffer_ms"] == 120 and cf["enemy_tells"]["heavy_tell_ms"] == 300
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "design", "brief.md")
+        os.makedirs(os.path.dirname(p))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("# Game Brief: T\n**Genre:** 1인칭 탈출 퍼즐\n")
+        apply(p)
+        assert os.path.isfile(os.path.join(d, "design", "tuning", "fun_tuning.json"))
+        assert not os.path.exists(os.path.join(d, "design", "tuning", "combat_feel.json")), "narrative brief must not generate combat_feel.json"
     print("game_fun self-test OK")
     return 0
 

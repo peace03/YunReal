@@ -228,6 +228,18 @@
    "lang": "ko",
    "q": "만든 슬라이스 장면에 터미널 옆 조명 엔티티 하나 추가해서 저장해 줘",
    "expect": "yunreal-scene"
+  },
+  {
+   "id": 39,
+   "lang": "ko",
+   "q": "전투 타격감을 살리려고 히트스톱이랑 넉백, 피격 플래시 수치를 맞추고 싶어",
+   "expect": "yunreal-combat-feel"
+  },
+  {
+   "id": 40,
+   "lang": "en",
+   "q": "Tune the combat feel with hitstop, directional knockback, and hit flash for our action game",
+   "expect": "yunreal-combat-feel"
   }
  ]
 }

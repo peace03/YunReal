@@ -226,6 +226,28 @@
       "agents_path": ".agents/skills/yunreal-character-anim/SKILL.md"
     },
     {
+      "name": "yunreal-combat-feel",
+      "stage": [
+        "dev",
+        "art"
+      ],
+      "summary": "전투·액션 장르 전용 타격감 12종 정량 기준·구현 절차·금지 게이트",
+      "triggers": [
+        "타격감",
+        "전투",
+        "히트스톱",
+        "넉백",
+        "피격",
+        "손맛",
+        "combat feel"
+      ],
+      "references": [
+        "references/combat-feel-12.md"
+      ],
+      "path": ".claude/skills/yunreal-combat-feel/SKILL.md",
+      "agents_path": ".agents/skills/yunreal-combat-feel/SKILL.md"
+    },
+    {
       "name": "yunreal-expert",
       "stage": [
         "plan",

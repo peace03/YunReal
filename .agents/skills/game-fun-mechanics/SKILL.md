@@ -51,4 +51,4 @@ YunReal은 ECS(Flecs) + 스크립트(TS·Luau) + 60 Hz 고정 스텝(`yr::FixedS
 
 ## 연계
 
-- 브리프·첫 슬라이스: `yunreal-game-brief`. 서사·분기: `story-narrative-spec`. 장면: `yunreal-scene`. 월드·AI: `yunreal-world`. 플레이테스트·게이트: `yunreal-quality-loop`.
+- 브리프·첫 슬라이스: `yunreal-game-brief`. 전투 타격감: `yunreal-combat-feel`. 서사·분기: `story-narrative-spec`. 장면: `yunreal-scene`. 월드·AI: `yunreal-world`. 플레이테스트·게이트: `yunreal-quality-loop`.

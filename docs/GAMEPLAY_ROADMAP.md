@@ -95,6 +95,24 @@ struct Progress { f32 current = 0.0f, best = 0.0f; };               // 0..1
 - 연계: 녹화는 텔레메트리의 고정 주기 훅을 재사용하고, 저장은 `UserStore`, 재시작은 1번 InstantRetry와 함께 0 스텝부터 다시 맞춥니다. 고스트에는 콜라이더를 두지 않습니다.
 - 완료 기준: 5분 트랙(6,000 샘플) 저장·재생, 녹화 중 스텝당 힙 할당 0, 진행률이 실제 값과 일치.
 
+## 6. CombatFeelPrimitives — 액터 국소 히트스톱·질량별 넉백·방향성 셰이크/파티클·막타 슬로모션
+
+- 있는 것: `engine/combat`의 `HitDef::hitstop_ticks`·넉백(C++ 내부, 스크립트 미연결), `camera.impulse`·`camera.comfort`(멀미 방지 접근성), `screen_fx.set`, `audio.mixer`(SoundCue 덕킹), `VfxEffect`(`VfxRecipe`), `setTimeScale`.
+- 빈 곳: 게임 스크립트에서 액터 단위로 히트스톱을 걸고(카메라·배경 유지, 회피 중 제외), 질량별 넉백·포물선·벽 충돌 감지, `camera.comfort` 연동 방향성 셰이크, 힘 벡터 원뿔 방향성 파티클, 마지막 적/보스 막타 전용 200 ms 슬로모션을 한 규격(`design/tuning/combat_feel.json`)으로 구동하는 통합 프리미티브가 없습니다.
+
+```cpp
+struct LocalHitStop { u32 steps = 4; bool skip_if_dodging = true; };                     // 30..90 ms @ 60 Hz
+struct WeightedKnockback { Vec3 impulse; f32 mass_kg = 70.0f; f32 arc_height_m = 0.35f; };
+struct DirectionalImpact { Vec3 dir; f32 shake_trauma = 0.35f; u32 shake_decay_steps = 9; f32 cone_deg = 35.0f; };
+struct KillConfirmDef { u32 slowmo_steps = 12; f32 time_scale = 0.25f; f32 bgm_duck_db = -4.0f; };
+void apply_combat_feel(CombatFeelContext& ctx, Entity attacker, Entity victim,
+                       const LocalHitStop&, const WeightedKnockback&, const DirectionalImpact&);
+void trigger_kill_confirm(CombatFeelContext& ctx, Entity victim, bool is_last_or_boss, const KillConfirmDef&);
+```
+
+- 연계: `yunreal-combat-feel` 스킬과 `design/tuning/combat_feel.json` 키 이름을 그대로 사용합니다. `camera.comfort` 흔들림 0% 설정 시 진동을 건너뛰고, 2번 `TelegraphStateMachine + PerfectWindow`의 `InputBuffer`(120 ms)와 함께 동작합니다.
+- 완료 기준: 국소 히트스톱 중 카메라·배경 정상 갱신, 회피 중 히트스톱 0건, 질량별 넉백 거리 비례·벽 충돌 이벤트 발생, 일반 잡몹 처치 시 슬로모션 0건, 기본 꺼짐 비트 동일.
+
 # 별도 트랙 (등록만, 구현 금지)
 
 아래 두 항목은 재미 메커닉 3계층과 무관한 오너 등록 항목입니다. 0절의 순서 규칙을 적용하지 않고 각자의 착수 조건을 따릅니다. **착수 조건 전에는 구현하지 않습니다.**

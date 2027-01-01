@@ -217,12 +217,15 @@
    "no": 9,
    "name": "Telegraphed Danger",
    "where": "적·함정의 모든 공격",
-   "forbid": "같은 예고로 다른 공격을 하지 않는다",
+   "forbid": "같은 예고로 다른 공격을 하지 않고 강공격 300ms 전 시각+청각 예고와 음소거 테스트를 생략하지 않는다",
    "engine": "tier3",
    "params": {
     "windup_s": 0.6,
+    "heavy_tell_ms": 300,
     "strike_s": 0.1,
-    "recover_s": 0.8
+    "recover_s": 0.8,
+    "visual_and_audio_required": true,
+    "mute_test_required": true
    }
   },
   "power_spike": {
