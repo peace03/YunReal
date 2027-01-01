@@ -2,11 +2,17 @@
 // centimetre; these follow guide curves through the head's space. They are rows of the same strand table with radius 0, so
 // transform_strands (hair.slang) skips them; this pass then writes their points and slices, and the rest of hair.slang draws them.
 // Shading: the lobes of hair.slang. Light lost on its way through the hair comes from depths baked per guide point in six directions,
-// with the scattering split of "Dual Scattering Approximation" (Zinke et al. 2008) that shade_strand uses for short hair.
+// with the scattering split of "Dual Scattering Approximation" (Zinke et al. 2008) that shade_strand uses for short hair. Short hair has
+// the scalp behind it; here the light that the hairs behind a strand send back is added (the idea of the paper's local backscattering, with a plain share instead of its series).
 #include "hair.slang"
 
 static const uint GUIDE_WORDS = 6u;
 static const float SPREAD_MM = 8.0; // range of the offsets in the strand row
+static const float BACK_WIDTH = 0.50; // variance along the strand of light after a turn back and some passes (design value)
+// Design values: light sent back by the hairs behind, as a share of the albedo of a hair, and the room's light. The right amount for dark
+// brown hair (about a twentieth of the skin) ends under the toe of the tone curve in this dark studio, and the hair would be a black shape.
+static const float BACK_SHARE = 0.8;
+static const float ROOM = 2.5;
 
 struct LongHair {
     uint first;        // first long strand in `strands`
@@ -68,6 +74,7 @@ float3 shade_long(float3 P, float3 T, float3 V, float3 N, float3 absorb, Around 
     const float3 Vd = (V - so * T) / co, Y = cross(T, Vd);
     const Array<float3, 2> albedo = albumOku(to, absorb, 0.0);
     const float3 onward = min(albedo[1], float3(0.98));
+    const float3 returned = BACK_SHARE * albedo[0] / PI;
     float3 light = float3(0.0);
     for (uint i = 0; i < hair_frame.lights; i++) {
         const StrandLight q = hair_frame.isiklar[i];
@@ -86,7 +93,8 @@ float3 shade_long(float3 P, float3 T, float3 V, float3 N, float3 absorb, Around 
         const float4 m1 = M3(si, ci, so, co, q.yay, 0.0), m2 = M3(si, ci, so, co, q.yay + (0.1 + way.x) * v0(), 0.0);
         const float3 f1 = float3(dot(m1, tabloOku(fi, to, absorb.x, 0.0)), dot(m1, tabloOku(fi, to, absorb.y, 0.0)), dot(m1, tabloOku(fi, to, absorb.z, 0.0)));
         const float3 f2 = float3(dot(m2, tabloOku(fi, to, absorb.x, 0.0)), dot(m2, tabloOku(fi, to, absorb.y, 0.0)), dot(m2, tabloOku(fi, to, absorb.z, 0.0)));
-        light += E * (e * f1 + (1.0 - e) * pow(onward, float3(way.x)) * f2);
+        const float3 deep = (1.0 - e) * pow(onward, float3(way.x));
+        light += E * (e * f1 + deep * f2 + exp(-0.45 * way.x) * returned * Mp(si, ci, so, co, BACK_WIDTH));
     }
     // The room: one sixth of the sphere per direction.
     float3 room = float3(0.0);
@@ -95,7 +103,7 @@ float3 shade_long(float3 P, float3 T, float3 V, float3 N, float3 absorb, Around 
         room += shE(axis) * around.open_positive[a] * through(around.depth_positive[a], onward);
         room += shE(-axis) * around.open_negative[a] * through(around.depth_negative[a], onward);
     }
-    return light + albedo[0] * room / (6.0 * PI);
+    return light + ROOM * albedo[0] * room / (6.0 * PI);
 }
 
 [shader("compute")]

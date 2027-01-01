@@ -2573,6 +2573,9 @@ ShadeResult skin_light(float2 uv, float3 P, float3 N, float3 n0_, float3 n2_, fl
     dlk *= kna;
     o.diffuse *= (float3(dlk) + dkz) * isl;
     o.specular *= dlk * dpr;
+#ifdef YR_LONG_HAIR
+    o.specular *= HAIR_VEIL_ROOM(uv); // what the skin mirrors under hair is mostly hair
+#endif
     if (sy > 0.0) {
         let W = float3(0.2126, 0.7152, 0.0722);
         let yd = max(dot(o.diffuse, W), 1e-5);
@@ -3296,10 +3299,11 @@ float3 shirt_over_skin(float3 skin, float2 uv, float3 P, float3 N, float3 V) {
     var below = 400.0 * (edge - uv.y) / sqrt(1.0 + slope * slope); // mm of cloth above this point
     if (skin_params.person.z > 1.0) { // the square is stretched over the shoulders: the same in mm of the surface
         let h = edge - uv.y;
-        let px = ddx(P), py = ddy(P);
-        let e = dot(px, px), f = dot(px, py), g = dot(py, py);
-        let hx = ddx(h), hy = ddy(h);
-        let steep = (g * hx * hx - 2.0 * f * hx * hy + e * hy * hy) / max(e * g - f * f, 1e-20); // squared gradient of h along the surface, 1/m
+        const float3 along_x = ddx(P);
+        const float3 along_y = ddy(P);
+        const float2 dh = float2(ddx(h), ddy(h));
+        const float3 m = float3(dot(along_x, along_x), dot(along_x, along_y), dot(along_y, along_y));
+        const float steep = (m.z * dh.x * dh.x - 2.0 * m.y * dh.x * dh.y + m.x * dh.y * dh.y) / max(m.x * m.z - m.y * m.y, 1e-20); // squared gradient of h along the surface, 1/m
         below = 1000.0 * h / sqrt(max(steep, 1e-4));
     }
     if (below < -12.0) {

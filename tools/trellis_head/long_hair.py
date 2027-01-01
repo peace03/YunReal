@@ -7,6 +7,7 @@ then down) gives the sign and fills smooth places. Curves run through that volum
 per texel of the skin.
 `rows`: strands around the guides as rows of Nobody's strand table, for shaders/third_party/nobody/long_hair.slang. The short hair
 and beard of the source person go.
+`dense`: a head has about 100,000 hairs, fewer and thicker ones are drawn; the skin gets the shade of the real number.
 Everything that says how hair looks between the strands is a design value (OPTIONS).
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "mv_recon"), os.path.join(HERE, "..", "nobody_port")]
 
 HAIR, SKIN, CLOTH = 1, 2, 3
-OPTIONS = {"cell": 2.0, "soften": 1.6, "guides": 4096, "points": 24, "deep_mm": 11.0, "scalp_mm": 1.2, "rise_mm": 22.0, "hem_mm": 9.0, "space_mm": 4.5, "longest_mm": 330.0,
+OPTIONS = {"cell": 2.0, "soften": 1.6, "guides": 4096, "points": 24, "deep_mm": 11.0, "scalp_mm": 1.2, "rise_mm": 22.0, "hem_mm": 9.0, "space_mm": 4.5, "plain_mm": [], "dense": 2.0, "longest_mm": 330.0,
            "strands": 42000, "strand_points": 22, "radius_um": 52.0, "pigment": [2.6, 0.35], "side_mm": 3.2, "out_mm": 1.5,
            "close": 0.45, "wave_mm": 0.5, "stray": 0.03, "stray_mm": 7.0, "seed": 11}
 
@@ -96,9 +97,9 @@ def flow_rule(x, n, part):
     return flat(away / np.maximum(far, 0.1) * np.clip(1.3 - far / 90, 0.15, 1.3) + [0, -1.0, 0], n)
 
 
-def strand_flow(grid, x, tri, rule, filled):
+def strand_flow(grid, x, tri, rule, filled, plain):
     """Direction of the hair in every cell. Faces of a lock turn around it, so their normals have no part along it: the smallest axis
-    of the sum of n n^T over the faces of a cell. The sign of a normal does not matter. Smooth sheets say nothing; the rule fills in."""
+    of the sum of n n^T over the faces of a cell. The sign of a normal does not matter. Smooth sheets say nothing; the rule fills in, and round `plain` (x, y, z, radius; mm) where something sits in the hair."""
     p = x[tri]
     m = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
     area = np.linalg.norm(m, axis=1)
@@ -114,6 +115,9 @@ def strand_flow(grid, x, tri, rule, filled):
     clear = np.clip((value[:, 1] - value[:, 0]) / np.maximum(value[:, 2], 1e-9), 0, 1)
     rule = rule[filled]
     clear *= np.clip((np.abs((line * rule).sum(1)) - 0.45) / 0.3, 0, 1)  # cut ends and bands across the fall of the hair
+    where = (np.argwhere(filled) + 0.5) * grid.cell + grid.low
+    for q in plain:
+        clear[np.linalg.norm(where - q[:3], axis=1) < q[3]] = 0
     parts = []
     for i, j in pair:
         f = np.zeros(grid.shape, "f4")
@@ -349,6 +353,11 @@ def grow(model, refined, target, uv_file, out, options="{}"):
     solid = grid.solid(mesh)
     body = grid.solid(skin, r["tris"].astype(np.int64))
     outside = distance(solid | body, o["cell"], o["soften"])
+    for q in o["plain_mm"]:  # no bump where something sat in the hair
+        cells = np.stack(np.meshgrid(*map(np.arange, grid.shape), indexing="ij"), -1)
+        far = np.linalg.norm((cells + 0.5) * o["cell"] + grid.low - q[:3], axis=-1)
+        k = np.clip(1.5 - far / q[3], 0, 1)
+        outside = outside * (1 - k) + k * ndimage.gaussian_filter(outside, 4.5)
     inner = distance(body, o["cell"], 0.8)
     head = (inner, [ndimage.sobel(inner, a) for a in range(3)])
     print("solid %.0f cm3, head in the box %.0f cm3, %.1f s" % (solid.sum() * o["cell"] ** 3 / 1e3, body.sum() * o["cell"] ** 3 / 1e3, time.time() - begin))
@@ -370,7 +379,7 @@ def grow(model, refined, target, uv_file, out, options="{}"):
     slope = unit(np.stack([ndimage.sobel(outside, a_) for a_ in range(3)], -1))
     rule = flow_rule(cells.reshape(-1, 3), slope.reshape(-1, 3), (a, b)).reshape(cells.shape)
     some = np.nonzero(hair[tri].all(1))[0]
-    way = strand_flow(grid, mesh, tri[some], rule, filled)
+    way = strand_flow(grid, mesh, tri[some], rule, filled, o["plain_mm"])
     n = slope[tuple(surface.T)]
     field = (grid, outside, head, way, share)
 
@@ -425,7 +434,7 @@ def grow(model, refined, target, uv_file, out, options="{}"):
     open6 = [1 - ndimage.gaussian_filter(blocked(body, a, side).astype("f4"), 2.0) for a in range(3) for side in (True, False)]
     light = np.stack([grid.read(c, flat_points) for c in open6], 1)
     print("hairs crossed outwards: median %.1f, 90 %% %.1f; %.1f s" % (*np.quantile(depth6.min(1), [0.5, 0.9]), time.time() - begin))
-    np.savez(out, guides=guides, normals=normals, depth=depth6, light=light, veil=veil(grid, crossed, head[1], *skin_square(model, uv_file, r)), options=json.dumps(o), part=np.stack([a, b]),
+    np.savez(out, guides=guides, normals=normals, depth=depth6, light=light, veil=veil(grid, [o["dense"] * c for c in crossed], head[1], *skin_square(model, uv_file, r)), options=json.dumps(o), part=np.stack([a, b]),
              **{f"strand_{k}": v for k, v in s.items()})
     print("%.1f s" % (time.time() - begin))
 

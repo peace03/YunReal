@@ -299,10 +299,10 @@ def refold(x, weld, table, lid, grid, parts):
 
 def main(pool, person, source, human_pool, refined, layout, views, task, out, out_settings, debug=None):
     P, H, d, u = yrnb.read(pool), yrnb.read(person), dict(np.load(refined)), np.load(layout)
-    xv, uv, tri, weld = surface(P, H, welded=True)
-    x = np.zeros((weld.max() + 1, 3))
-    x[weld] = xv
+    _, uv, tri, weld = surface(P, H, welded=True)
     front = Front(d, u, views)
+    x = front.frame[2] * d["x"].astype(float) @ u["turn"].T + u["move"]  # this head; the packed person only lends the layout
+    xv = x[weld]
     picture = np.asarray(Image.open(front.image).convert("RGB"))
     marks, _ = landmarks(detector(task), picture)
     grey = ndimage.gaussian_filter(np.asarray(Image.fromarray(picture).convert("L")).astype(float) / 255, 0.08 * front.px_per_mm)

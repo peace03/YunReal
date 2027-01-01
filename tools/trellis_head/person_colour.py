@@ -31,6 +31,7 @@ N = 512
 HAIR, SKIN, CLOTH = 1, 2, 3
 LIGHTNESS = 70.0  # CIE L* of fair East Asian skin (design value)
 CLOTH_TONE = 0.80  # reflectance of the white shirt (design value)
+NOSE = [2, 97, 98, 326, 327, 48, 278]  # below the nose and its wings
 LIP_OUT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
 LIP_IN = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191]
 blur = ndimage.gaussian_filter
@@ -124,9 +125,10 @@ def delight(c, w, normal, lip):
 
 
 def neckline(kinds, old):
-    """Upper edge of the cloth for 32 steps of u, from every picture that shows it: in front hair hangs over the shoulders."""
-    cloth = np.any([k == CLOTH for k in kinds], 0)
-    skin = np.any([k == SKIN for k in kinds], 0) & ~cloth
+    """Upper edge of the cloth for 32 steps of u: from the front picture, and from the profiles where hair hangs over the shoulders in it."""
+    told = [np.isin(k, (SKIN, CLOTH)) for k in kinds]
+    shown = np.where(told[0], kinds[0], np.maximum.reduce([k * t for k, t in zip(kinds[1:], told[1:])]))
+    cloth, skin = shown == CLOTH, shown == SKIN
     v = (np.arange(N) + 0.5) / N
     line = np.full(32, np.nan)
     for i in range(32):
@@ -140,7 +142,7 @@ def neckline(kinds, old):
     if ok.sum() < 4:
         return old
     line = np.interp(np.arange(-32, 64), np.concatenate([np.nonzero(ok)[0] + 32 * k for k in (-1, 0, 1)]), np.tile(line[ok], 3))
-    return ndimage.gaussian_filter1d(ndimage.median_filter(line, 5), 1.2)[32:64]
+    return ndimage.gaussian_filter1d(ndimage.median_filter(line, 3), 1.0)[32:64]
 
 
 def iris_gain(im, lm, colour):
@@ -227,7 +229,9 @@ def main(model, landmarks, uv_file, refined, folder, config, checkout, source, s
     J = np.concatenate([np.ones((3, 1)), skin.log(p0)[1]], 1)
     K = np.linalg.solve(J.T @ J / 0.012 ** 2 + np.diag([1 / 0.06 ** 2, 1 / 0.14 ** 2, 1 / 0.10 ** 2]), J.T / 0.012 ** 2)
     part = (fine @ K.T)[..., 1:] * np.clip(W.max(0) * 1.5, 0, 1)[..., None]
-    dark = -fine.mean(-1) * ndimage.binary_erosion(ndimage.binary_closing(W[0] > 0.3, iterations=2), iterations=10) * ~ndimage.binary_dilation(lip, iterations=4)
+    yy, xx = np.indices((N, N))
+    nose = np.min([np.hypot(xx - q[0], yy - q[1]) for q in marks[NOSE]], 0) < 11 * N / 400  # nostrils are dark as well
+    dark = -fine.mean(-1) * ~nose * ndimage.binary_erosion(ndimage.binary_closing(W[0] > 0.3, iterations=2), iterations=10) * ~ndimage.binary_dilation(lip, iterations=4)
     spot = np.clip((dark - 0.22) / 0.2, 0, 1)  # an isolated dark point is pigment whatever the split says
     lab_, count = ndimage.label(spot > 0)
     size = ndimage.sum(spot > 0, lab_, np.arange(count + 1))

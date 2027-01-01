@@ -325,6 +325,32 @@ class Wrap(refine.Problem):
                 "normal_deg": [round(float(torch.quantile(deg, q)), 2) for q in (0.5, 0.9)]}
 
 
+def closed_lips(head, x, tri):
+    """Lips that touch along the whole line: where the seam landmarks end, beside the corners, the mouth would show as two dark holes."""
+    from lid_shape import follow
+    sock = head.skin_group("mouth_sock")
+    q = head.skin_quads
+    ring = np.zeros(len(sock), bool)
+    ring[q[sock[q].any(1) & (~sock[q]).any(1)]] = True
+    ring = np.nonzero(ring & sock)[0]  # cage vertices come first in the subdivided mesh
+    mm = 1e3 * x.astype(float)
+    p = mm[ring]
+    ends = p[:, 0].min(), p[:, 0].max()
+    inner = (p[:, 0] > ends[0] + 0.3) & (p[:, 0] < ends[1] - 0.3)
+    level = np.array([p[np.abs(p[:, 0] - a) < 1.6, 1].mean() for a in p[:, 0]])
+    sides = [np.nonzero(inner & side)[0] for side in (p[:, 1] > level, p[:, 1] <= level)]
+    sides = [i[np.argsort(p[i, 0])] for i in sides]
+    line = lambda i, k: np.interp(p[:, 0], p[i, 0], p[i, k])  # noqa: E731
+    goal = np.stack([p[:, 0]] + [(line(sides[0], k) + line(sides[1], k)) / 2 for k in (1, 2)], 1)
+    share = np.clip(np.minimum(p[:, 0] - ends[0], ends[1] - p[:, 0]) / 2.0, 0, 1)[:, None]
+    shift = (goal - p) * share
+    part, move = follow(mm, tri, ring, shift, p.mean(0))
+    print("lips closed: edges moved %.2f mm (largest)" % np.linalg.norm(shift, axis=1).max())
+    out = x.copy()
+    out[part] += (1e-3 * move).astype(x.dtype)
+    return out
+
+
 def wrap(model, map_path, folder, config, place, out, options="{}"):
     o = {**refine.OPTIONS, **OPTIONS, **json.loads(options), "target": f"{place}/target.npz"}
     begin = time.time()
@@ -344,7 +370,7 @@ def wrap(model, map_path, folder, config, place, out, options="{}"):
         x0, x = (q + torch.tensor(c, dtype=torch.float32).cuda() for q, c in ((x0, p.extra[0]), (x, p.extra[2])))
         e = np.zeros(len(p.head.expression_names))
         e[p.keep] = p.e.cpu().numpy()
-        np.savez(out, x=x.cpu().numpy(), x0=x0.cpu().numpy(), plain=plain.cpu().numpy(), identity=p.w.cpu().numpy(), expression=e, cams=p.cams.cpu().numpy(), sizes=p.sizes,
+        np.savez(out, x=closed_lips(p.head, x.cpu().numpy(), p.tris[2].cpu().numpy()), x0=x0.cpu().numpy(), plain=plain.cpu().numpy(), identity=p.w.cpu().numpy(), expression=e, cams=p.cams.cpu().numpy(), sizes=p.sizes,
                  names=[v.name for v in p.views], scale=p.scale, eyes=p.eyes(p.w).cpu().numpy(), tris=p.tris[2].cpu().numpy(),
                  **{f"d{k}": d.cpu().numpy() for k, d in enumerate(p.d)}, report=json.dumps(report))
     print(json.dumps(report))
