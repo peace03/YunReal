@@ -94,9 +94,12 @@ def apply(brief_path, out_dir=None, force=False):
     out_dir = out_dir or os.path.dirname(os.path.abspath(brief_path))
     os.makedirs(out_dir, exist_ok=True)
     tuning = os.path.join(out_dir, "fun_tuning.json")
+    kept = None
     if os.path.exists(tuning) and not force:
         with open(tuning, encoding="utf-8") as f:
-            cfg = json.load(f)
+            kept = json.load(f)
+    if kept:  # "{}" from `project new` is filled like a missing file
+        cfg = kept
     else:
         with open(tuning, "w", encoding="utf-8", newline="\n") as f:
             json.dump(cfg, f, ensure_ascii=False, indent=1)

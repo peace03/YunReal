@@ -95,7 +95,7 @@ constexpr std::string_view kSceneJson = R"JSON({
         },
         "MeshRenderer": {
           "mesh": "procedural://cube",
-          "material": "../materials/ground.yun.mat.json",
+          "material": "../art/materials/ground.yun.mat.json",
           "cast_shadows": false,
           "visible": true
         }
@@ -113,7 +113,7 @@ constexpr std::string_view kSceneJson = R"JSON({
         },
         "MeshRenderer": {
           "mesh": "procedural://cube",
-          "material": "../materials/hero.yun.mat.json",
+          "material": "../art/materials/hero.yun.mat.json",
           "cast_shadows": true,
           "visible": true
         },
@@ -246,13 +246,44 @@ constexpr std::string_view kAgentsMd = R"MD(# @NAME@ — YunReal 외부 게임 �
 
 ## 구성
 
-- `yunreal.project.json` — 프로젝트 매니페스트 (엔진 경로, 기본 씬, 해상도, RT-GI 기본값)
-- `scenes/main.yun.scene.json` — 기본 씬 (`schemas/yun.scene.schema.json` 준수)
-- `materials/*.yun.mat.json` — 머티리얼
+- `yunreal.project.json` — 프로젝트 매니페스트 (엔진 경로, `default_scene`, `active_scene`, 해상도, RT-GI 기본값)
+- `design/` — `brief.md`, `core-loop.md`, `world-story.md`, `ui-spec.md`, `changes.md`, `tuning/*.json`
+- `art/` — `look-dev.md`, `assets/`(임포트한 애셋), `materials/*.yun.mat.json`
+- `scenes/` — 씬 (`schemas/yun.scene.schema.json` 준수). 실행되는 씬은 `active_scene`(없으면 `default_scene`)
 - `scripts/main.ts` — TypeScript 게임플레이 (`@yunreal/sdk`, WASD 이동)
 - `scripts/play.luau`, `play.strings.json` — 게임 흐름(타이틀·일시정지·엔딩)과 화면 문구
-- `assets/` — 임포트한 애셋(prefab 등)
-- `.claude/skills` — 엔진 스킬 폴더로 가는 링크(junction), `.mcp.json` — 엔진·game-assets·opengame-gcd MCP 설정
+- `qa/` — `gates/`(품질 게이트 설정·보고), `playtests/`(플레이 기록)
+- `.claude/skills`, `.agents/skills` — 엔진 스킬 폴더로 가는 링크(junction), `.mcp.json` — 엔진·game-assets·opengame-gcd MCP 설정
+
+## 작업 단계와 스킬 찾기
+
+작업은 plan → art → dev → qa 순서입니다. 각 단계를 시작할 때 `@ENGINE@/skills/INDEX.json`을 읽고
+`stage` 값이 지금 단계(`plan`|`art`|`dev`|`qa`)인 스킬만 골라 읽습니다. 색인이 없으면 `.claude/skills`의 설명으로 고릅니다.
+
+| stage | 하는 일 | 주로 쓰는 곳 |
+|---|---|---|
+| plan | 브리프·핵심 루프·스토리·UI 기획 | `design/` |
+| art | 룩, 애셋, 머티리얼 | `art/` |
+| dev | 첫 슬라이스, 게임 스크립트 | `scenes/`, `scripts/` |
+| qa | 품질 게이트, 플레이 테스트 | `qa/` |
+
+## 첫 슬라이스 (brief_to_slice)
+
+`design/brief.md`를 채운 뒤 **엔진 루트(@ENGINE@)에서** 실행합니다(릴리스 플레이어와 GPU 필요).
+
+```powershell
+. .\scripts\vulkan_env.ps1
+python -P scripts/brief_to_slice.py --brief <이 폴더>/design/brief.md --out <이 폴더>/scenes/slice01
+```
+
+씬은 `--out`에, 수치는 `design/tuning/fun_tuning.json`, 게이트 설정·보고는 `qa/gates/slice01/`에 쓰고
+매니페스트의 `active_scene`을 새 씬으로 바꿉니다. 그래서 `PlayGame.bat`이 바로 그 씬을 실행합니다.
+
+## 진행 중 기획 수정 규칙
+
+- **수치 변경**: `design/tuning/*.json`만 고칩니다.
+- **규칙·레벨 변경**: 해당하는 `design/*.md` 파일 하나를 고치고 `design/changes.md`에 영향 범위를 한 줄 적은 뒤, 그 부분만 수정합니다.
+- 전체를 다시 생성하지 않습니다.
 
 ## 실행
 
@@ -273,8 +304,8 @@ yunreal_player --project <이 폴더> --headless --frames 5
 
 ## 주의: 링크를 먼저 끊고 삭제
 
-`.claude/skills`는 엔진 폴더를 가리킵니다. 이 폴더를 재귀 삭제(`Remove-Item -Recurse`, `rm -rf`,
-`git clean -x`)하기 전에 `cmd /c rmdir .claude\skills`로 링크만 먼저 끊으십시오.
+`.claude/skills`와 `.agents/skills`는 엔진 폴더를 가리킵니다. 이 폴더를 재귀 삭제(`Remove-Item -Recurse`, `rm -rf`,
+`git clean -x`)하기 전에 `cmd /c rmdir .claude\skills`와 `cmd /c rmdir .agents\skills`로 링크만 먼저 끊으십시오.
 
 ## MCP (AI 에이전트 연동)
 
@@ -283,17 +314,17 @@ yunreal_player --project <이 폴더> --headless --frames 5
 
 ## 게임 재미 메커닉
 
-새 게임 기획은 `yunreal-game-brief` 스킬로 `game-brief.md`를 쓴 뒤 아래 명령을 실행합니다(`game-fun-mechanics` 스킬).
+새 게임 기획은 `yunreal-game-brief` 스킬로 `design/brief.md`를 쓴 뒤 아래 명령을 실행합니다(`game-fun-mechanics` 스킬).
 장르별 핵심 메커닉 3~5개, 금지 체크리스트, 초기 수치 `fun_tuning.json`이 만들어집니다.
 
 ```powershell
-python -P @ENGINE@/scripts/game_fun.py --brief <이 폴더>/game-brief.md
+python -P @ENGINE@/scripts/game_fun.py --brief <이 폴더>/design/brief.md --out <이 폴더>/design/tuning
 ```
 
 ## 스토리
 
 시나리오·퀘스트·NPC 대사·분기·컷신은 `story-narrative-spec` 스킬을 따릅니다.
-`STORY_RULES.md`·`CHARACTERS.md`를 두고, 비트 시트를 먼저 쓴 뒤 검수 게이트 4개를 통과시킵니다.
+`design/world-story.md`에서 시작해 `design/STORY_RULES.md`·`design/CHARACTERS.md`를 두고, 비트 시트를 먼저 쓴 뒤 검수 게이트 4개를 통과시킵니다.
 
 ## 에셋 (game-assets MCP)
 
@@ -309,7 +340,7 @@ python -P @ENGINE@/scripts/game_fun.py --brief <이 폴더>/game-brief.md
 
 - 환경·소품·텍스처: `game-assets` / 리깅된 NPC·적군·메카·프로토타입 캐릭터: `opengame-gcd` → Character Conditioner / 실사 주인공: GNM 파이프라인(엔진에 아직 없음).
 - 현재 `character.condition`은 GCD GLB를 직접 받지 않습니다. `asset.import`·`anim.import`를 쓰고, 라이선스 값을 다른 SPDX로 꾸미지 않습니다.
-- 받은 파일과 변환본은 `assets/opengame_gcd/`에만 둡니다. 게임 빌드에 넣어 배포·판매할 수 있지만, 파일 자체는 커밋·업로드·공유하지 않고 에셋 팩·템플릿·라이브러리에 넣지 않습니다(표기 의무 없음).
+- 받은 파일과 변환본은 `art/assets/opengame_gcd/`에만 둡니다. 게임 빌드에 넣어 배포·판매할 수 있지만, 파일 자체는 커밋·업로드·공유하지 않고 에셋 팩·템플릿·라이브러리에 넣지 않습니다(표기 의무 없음).
 - 커밋 전 검사: `python -P @ENGINE@/scripts/check_opengame_gcd.py .`
 )MD";
 
@@ -322,8 +353,31 @@ constexpr std::string_view kGitignore = "# build and package output\n"
                                         "opengame_gcd/\n"
                                         "# engine link and machine-local engine settings (yunreal sync-project)\n"
                                         ".claude/skills\n"
+                                        ".agents/skills\n"
                                         ".mcp.json\n"
                                         "yunreal.local.json\n";
+
+struct ProjectFile {
+    const char* path;
+    std::string_view text;
+};
+
+// Planning / art / QA starting points. brief.md keeps the headings brief_to_slice.py reads;
+// fun_tuning.json stays "{}" until game_fun.py fills it.
+constexpr ProjectFile kDocFiles[] = {
+    {"design/brief.md", "# Game Brief: @NAME@\n\n## In your words\n\n## First minute\n\n## Core loop\n\n"
+                        "## Goal & fail state\n\n## Fun mechanics\n\n## Forbidden checklist\n\n## Slice scope\n\n"
+                        "## Avoid\n\n## Build hints\n"},
+    {"design/core-loop.md", "# 핵심 루프\n"},
+    {"design/world-story.md", "# 세계관·스토리\n"},
+    {"design/ui-spec.md", "# UI 사양\n"},
+    {"design/changes.md", "# 변경 기록\n\n<!-- 날짜 · 고친 파일 · 영향 범위 (한 줄) -->\n"},
+    {"design/tuning/fun_tuning.json", "{}\n"},
+    {"art/look-dev.md", "# 룩 개발\n"},
+    {"art/assets/.gitkeep", ""},
+    {"qa/gates/.gitkeep", ""},
+    {"qa/playtests/.gitkeep", ""},
+};
 
 /// Marker line of the generated .bat files; `project sync` rewrites only files it generated.
 constexpr std::string_view kBatMarker = "rem yunreal-thin-wrapper";

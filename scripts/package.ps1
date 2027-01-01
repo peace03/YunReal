@@ -166,9 +166,19 @@ if ($Project) {
     # BOM 없는 UTF-8 JSON
     [System.IO.File]::WriteAllText((Join-Path $OutDir "yunreal.project.json"),
         (($manifest | ConvertTo-Json -Depth 8) + "`n"), (New-Object System.Text.UTF8Encoding($false)))
-    foreach ($d in @("scenes", "materials", "scripts", "assets")) {
+    # materials·assets 는 이전 구조, art·design/tuning 은 새 구조. active_scene 이 다른 폴더(slices/ 등)면 그 폴더도 싣는다.
+    $dirs = @("scenes", "materials", "scripts", "assets", "art", "design\tuning")
+    if ($manifest.active_scene) {
+        $top = ([string]$manifest.active_scene -split '[\\/]')[0]
+        if ($top -and $top -notin @(".", "..") -and $dirs -notcontains $top) { $dirs += $top }
+    }
+    foreach ($d in $dirs) {
         $src = Join-Path $Project $d
-        if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $OutDir $d) -Recurse -Force }
+        $dst = Join-Path $OutDir $d
+        if (Test-Path -LiteralPath $src) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
+            Copy-Item -LiteralPath $src -Destination $dst -Recurse -Force
+        }
     }
     Initialize-ShaderCache
     $sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)

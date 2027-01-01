@@ -255,6 +255,43 @@ TEST_CASE("NewProject smoke: Korean path, thin launchers, play.luau + frontend, 
     CHECK(fs::is_regular_file(engine / ".claude/skills/yunreal-expert/SKILL.md"));
 }
 
+TEST_CASE("NewProject layout: folders, both skill junctions, active_scene, sync and unlink (no GPU)",
+          "[integration][external_project][layout]") {
+    const fs::path cli = fs::path(YR_EXTPROJ_CLI_EXE);
+    const fs::path engine = fs::path(YR_EXTPROJ_ENGINE_ROOT);
+    TempDir tmp;
+    const fs::path proj = tmp.dir / "LayoutGame";
+    const auto created = run(cli, L"project new " + quoted(proj) + L" --name LayoutGame --engine-root " + quoted(engine));
+    INFO("stdout: " << created.out << " stderr: " << created.err);
+    REQUIRE(created.exit_code == 0u);
+    for (const char* rel : {"design/brief.md", "design/core-loop.md", "design/world-story.md", "design/ui-spec.md",
+                            "design/changes.md", "design/tuning/fun_tuning.json", "art/look-dev.md",
+                            "art/assets/.gitkeep", "art/materials/ground.yun.mat.json", "scenes/main.yun.scene.json",
+                            "scripts/main.ts", "qa/gates/.gitkeep", "qa/playtests/.gitkeep"}) {
+        INFO(rel);
+        CHECK(fs::is_regular_file(proj / rel));
+    }
+    CHECK(slurp(proj / "yunreal.project.json").find("\"active_scene\"") != std::string::npos);
+    CHECK(slurp(proj / "scenes/main.yun.scene.json").find("../art/materials/hero.yun.mat.json") != std::string::npos);
+    CHECK(slurp(proj / "AGENTS.md").find(utf8(engine) + "/skills/INDEX.json") != std::string::npos);
+    const fs::path claude = proj / ".claude" / "skills";
+    const fs::path agents = proj / ".agents" / "skills";
+    const auto is_junction = [](const fs::path& p) {
+        const DWORD a = GetFileAttributesW(p.c_str());
+        return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+    };
+    for (const fs::path& link : {claude, agents}) {
+        CHECK(is_junction(link));
+        CHECK(fs::is_regular_file(link / "yunreal-expert" / "SKILL.md"));
+    }
+    REQUIRE(run(cli, L"project sync " + quoted(proj) + L" --engine-root " + quoted(engine)).exit_code == 0u);
+    CHECK(is_junction(agents));
+    REQUIRE(run(cli, L"project unlink " + quoted(proj)).exit_code == 0u);
+    CHECK_FALSE(fs::exists(claude));
+    CHECK_FALSE(fs::exists(agents));
+    CHECK(fs::is_regular_file(engine / ".agents/skills/yunreal-expert/SKILL.md"));
+}
+
 TEST_CASE("External project: cli project new + player --project headless",
           "[integration][external_project][gpu]") {
     const fs::path cli = fs::path(YR_EXTPROJ_CLI_EXE);
@@ -273,7 +310,7 @@ TEST_CASE("External project: cli project new + player --project headless",
     CHECK(created.out.find("\"name\":\"TestExternalGame\"") != std::string::npos);
 
     for (const char* rel : {"yunreal.project.json", "scenes/main.yun.scene.json",
-                            "materials/ground.yun.mat.json", "materials/hero.yun.mat.json",
+                            "art/materials/ground.yun.mat.json", "art/materials/hero.yun.mat.json",
                             "tsconfig.json"}) {
         require_valid_json_no_bom(proj / rel);
     }
@@ -282,7 +319,7 @@ TEST_CASE("External project: cli project new + player --project headless",
     CHECK(fs::is_regular_file(proj / "OpenEditor.bat"));
     CHECK(fs::is_regular_file(proj / "PlayGame.bat"));
     CHECK(fs::is_regular_file(proj / "PackageGame.bat"));
-    CHECK(fs::is_directory(proj / "assets"));
+    CHECK(fs::is_directory(proj / "art/assets"));
 
     const std::string manifest_text = slurp(proj / "yunreal.project.json");
     CHECK(manifest_text.find("TestExternalGame") != std::string::npos);
@@ -313,7 +350,7 @@ TEST_CASE("External project: cli project new + player --project headless",
     {
         std::string m = slurp(esc / "yunreal.project.json");
         const std::string from = "scenes/main.yun.scene.json";
-        m.replace(m.find(from), from.size(), "../outside.yun.scene.json");
+        m.replace(m.rfind(from), from.size(), "../outside.yun.scene.json"); // the last one is active_scene
         std::ofstream(esc / "yunreal.project.json", std::ios::binary) << m;
     }
     const auto esc_res = run(player, L"--project \"" + esc.wstring() + L"\" --headless --frames 1");

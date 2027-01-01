@@ -15,7 +15,8 @@
 5. refine  if the gate fails: scripts/refine_loop.py; accepted fixes are patched into the scene and
            saved (scene.save). --seed-defect also runs the loop on a seeded defect (objective collider
            removed + a crate stack on the last sightline) to show the loop on this slice.
-Writes <out>/report.json (seconds per stage, scores). Exit 0 = final gate passes, 1 = not, 2 = could not run.
+Writes <out>/report.json (seconds per stage, scores). In a game project it also sets the manifest's active_scene;
+when the project has design/, fun_tuning.json goes to design/tuning/ and gate.json/report.json to qa/gates/<out name>/. Exit 0 = final gate passes, 1 = not, 2 = could not run.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,6 +78,27 @@ def out_project(out_dir):
         raise RuntimeError("--out must be inside the engine repository or inside a game project "
                            "(a folder with yunreal.project.json): " + os.path.abspath(out_dir))
     return root
+
+
+def qa_dirs(project, out_dir):
+    """(fun tuning folder, gate/report folder). Projects with design/ keep them there, else in out_dir."""
+    if project and os.path.isdir(os.path.join(project, "design")):
+        name = os.path.basename(os.path.normpath(out_dir))
+        return os.path.join(project, "design", "tuning"), os.path.join(project, "qa", "gates", name)
+    return out_dir, out_dir
+
+
+def set_active_scene(project, scene_path):
+    """Points the project manifest (PlayGame.bat) at the new scene; other keys are kept."""
+    manifest_path = os.path.join(project, "yunreal.project.json")
+    with open(manifest_path, encoding="utf-8-sig") as f:
+        manifest = json.load(f)
+    manifest["active_scene"] = os.path.relpath(os.path.join(REPO, scene_path), project).replace("\\", "/")
+    with open(manifest_path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=3)
+        f.write("\n")
+    os.replace(manifest_path + ".tmp", manifest_path)
+    return manifest["active_scene"]
 
 
 def build_scene(plan, out_dir, exe, log_dir):
@@ -177,7 +200,9 @@ def brief_to_slice(brief_path, out_dir, exe, seed_defect=False, max_iter=3, gpu_
     rep.update({k: plan[k] for k in ("name", "title", "archetype", "hints", "guessed", "mood", "palette", "zones", "objectives")})
     rep["entity_count"] = len(plan["entities"])
     os.makedirs(out_dir, exist_ok=True)
-    cfg = fun.apply(brief_path, out_dir)  # fun mechanics -> brief sections + <out>/fun_tuning.json
+    tuning_dir, gate_dir = qa_dirs(project, out_dir)
+    os.makedirs(gate_dir, exist_ok=True)
+    cfg = fun.apply(brief_path, tuning_dir)  # fun mechanics -> brief sections + fun_tuning.json
     rep["fun"] = {"genre": cfg["genre"], "mechanics": [m["id"] for m in cfg["mechanics"]]}
     t = time.perf_counter()
     scene_rel, build_errs = build_scene(plan, out_dir, exe, log_dir)
@@ -186,7 +211,7 @@ def brief_to_slice(brief_path, out_dir, exe, seed_defect=False, max_iter=3, gpu_
     t = time.perf_counter()
     rep["walk"] = walk_check(scene_rel, exe, log_dir)
     timings["walk_s"] = round(time.perf_counter() - t, 3)
-    cfg_path = os.path.join(out_dir, "gate.json")
+    cfg_path = os.path.join(gate_dir, "gate.json")
     with open(cfg_path, "w", encoding="utf-8") as f:
         json.dump(gate_config(plan, scene_rel, gpu_budget_ms), f, indent=1)
     t = time.perf_counter()
@@ -219,12 +244,14 @@ def brief_to_slice(brief_path, out_dir, exe, seed_defect=False, max_iter=3, gpu_
                          "final": r["final"], "fixed": r["fixed"], "steps": r["steps"]}
     rep["timings"] = timings
     rep["pass"] = final["pass"]
+    if project:
+        rep["active_scene"] = set_active_scene(project, scene_rel)
     text = json.dumps(rep, indent=1, ensure_ascii=False)  # repo-relative paths only (no user folders)
     bases = ([project] if project else []) + [REPO]
     roots = [r for b in bases for r in (json.dumps(b + os.sep)[1:-1], (b + "/").replace("\\", "/"))]
     for root in roots:
         text = text.replace(root, "")
-    with open(os.path.join(out_dir, "report.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(gate_dir, "report.json"), "w", encoding="utf-8") as f:
         f.write(text)
     return rep
 
@@ -247,6 +274,25 @@ def self_test():
     assert ext["mood"]["weather"] == "fog" and "archetype" in ext["guessed"]
     d = seeded_defect(p1)
     assert d[-1]["value"]["parent"] == "SeedStack"
+    with tempfile.TemporaryDirectory() as d:
+        manifest = os.path.join(d, "yunreal.project.json")
+        with open(manifest, "w", encoding="utf-8") as f:
+            json.dump({"name": "T", "default_scene": "scenes/main.yun.scene.json", "x": 1}, f)
+        out = os.path.join(d, "scenes", "slice01")
+        assert qa_dirs(d, out) == (out, out), "a project without design/ keeps the old layout"
+        os.makedirs(os.path.join(d, "design", "tuning"))
+        assert qa_dirs(d, out) == (os.path.join(d, "design", "tuning"), os.path.join(d, "qa", "gates", "slice01"))
+        assert set_active_scene(d, rel(out) + "/s.yun.scene.json") == "scenes/slice01/s.yun.scene.json"
+        with open(manifest, encoding="utf-8") as f:
+            m = json.load(f)
+        assert m["active_scene"] == "scenes/slice01/s.yun.scene.json" and m["x"] == 1, m
+        brief = os.path.join(d, "design", "brief.md")
+        with open(brief, "w", encoding="utf-8") as f:
+            f.write("# Game Brief: T\n\n## Fun mechanics\n\n## Build hints\n")
+        tuning = os.path.join(d, "design", "tuning")
+        with open(os.path.join(tuning, "fun_tuning.json"), "w", encoding="utf-8") as f:
+            f.write("{}\n")
+        assert fun.apply(brief, tuning)["mechanics"], "the {} placeholder must be filled"
     fun.self_test()
     print("brief_to_slice self-test OK")
     return 0

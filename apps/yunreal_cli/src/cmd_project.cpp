@@ -31,6 +31,7 @@ struct ProjectManifest {
     std::string name;
     std::string engine_root;
     std::string default_scene = "scenes/main.yun.scene.json";
+    std::string active_scene = "scenes/main.yun.scene.json"; ///< what Play/Editor open; empty: default_scene
     int width = 1280;
     int height = 720;
     bool rt_gi = false;
@@ -57,6 +58,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
+constexpr const char* kSkillDirs[] = {".claude", ".agents"}; ///< <dir>/skills is a junction to the engine
 constexpr std::string_view kManifestName = "yunreal.project.json";
 constexpr std::string_view kEngineMarker = "shaders/rdg/default_pbr.yun.rdg.json";
 
@@ -197,7 +199,7 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
 }
 
 /// Points everything that depends on the engine location at `engine_root`: bats, .mcp.json, the
-/// .claude/skills junction and .gitignore. `report` lists what changed and what was left alone.
+/// .claude/skills and .agents/skills junctions and .gitignore. `report` lists what changed and what was left alone.
 [[nodiscard]] bool apply_engine_links(const fs::path& dir, const fs::path& engine_root,
                                       SyncProjectReport& report) {
     std::error_code ec;
@@ -224,21 +226,24 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
         report.skipped.emplace_back(".mcp.json (not a JSON object; left as is)");
     }
 
-    const fs::path skills = dir / ".claude" / "skills";
-    const fs::path target = engine_root / ".claude" / "skills";
-    if (is_link(skills)) {
-        ok = remove_link(skills) && ok;
-    }
-    if (fs::exists(skills, ec)) {
-        report.skipped.emplace_back(".claude/skills (a real folder; left as is)");
-    } else if (!fs::is_directory(target, ec)) {
-        report.skipped.emplace_back(".claude/skills (the engine has no skills folder)");
-    } else {
-        fs::create_directories(skills.parent_path(), ec);
-        if (create_junction(skills, target)) {
-            report.updated.emplace_back(".claude/skills");
+    for (const char* agent : kSkillDirs) {
+        const fs::path skills = dir / agent / "skills";
+        const fs::path target = engine_root / agent / "skills";
+        const std::string label = std::string(agent) + "/skills";
+        if (is_link(skills)) {
+            ok = remove_link(skills) && ok;
+        }
+        if (fs::exists(skills, ec)) {
+            report.skipped.push_back(label + " (a real folder; left as is)");
+        } else if (!fs::is_directory(target, ec)) {
+            report.skipped.push_back(label + " (the engine has no skills folder)");
         } else {
-            report.skipped.emplace_back(".claude/skills (junction could not be created)");
+            fs::create_directories(skills.parent_path(), ec);
+            if (create_junction(skills, target)) {
+                report.updated.push_back(label);
+            } else {
+                report.skipped.push_back(label + " (junction could not be created)");
+            }
         }
     }
 
@@ -249,7 +254,7 @@ constexpr Bat kBats[] = {{"OpenEditor.bat", "editor", templates::kPauseOnError},
         report.updated.emplace_back(".gitignore");
     } else {
         bool changed = false;
-        for (const char* line : {"dist/", "opengame_gcd/", ".claude/skills", ".mcp.json"}) {
+        for (const char* line : {"dist/", "opengame_gcd/", ".claude/skills", ".agents/skills", ".mcp.json"}) {
             if (("\n" + replace_all(ignore, "\r", "") + "\n").find("\n" + std::string(line) + "\n") ==
                 std::string::npos) {
                 if (!ignore.ends_with('\n')) ignore.push_back('\n');
@@ -322,17 +327,19 @@ int new_project(const fs::path& dir, const std::string& name_arg, const std::str
 
     bool ok = write_file(manifest_path, manifest_json) &&
               write_file(dir / "scenes/main.yun.scene.json", templates::kSceneJson) &&
-              write_file(dir / "materials/ground.yun.mat.json", templates::kGroundMat) &&
-              write_file(dir / "materials/hero.yun.mat.json", templates::kHeroMat) &&
+              write_file(dir / "art/materials/ground.yun.mat.json", templates::kGroundMat) &&
+              write_file(dir / "art/materials/hero.yun.mat.json", templates::kHeroMat) &&
               write_file(dir / "scripts/main.ts", templates::kMainTs) &&
               write_file(dir / "scripts/play.luau", fill(templates::kPlayLuau, name, engine_utf8)) &&
               write_file(dir / "scripts/play.strings.json", fill(templates::kPlayStrings, name, engine_utf8)) &&
               write_file(dir / "tsconfig.json", fill(templates::kTsconfig, name, engine_utf8)) &&
               write_file(dir / "AGENTS.md", fill(templates::kAgentsMd, name, engine_utf8)) &&
               write_file(dir / "CLAUDE.md", "@AGENTS.md\n");
-    fs::create_directories(dir / "assets", ec);
+    for (const templates::ProjectFile& file : templates::kDocFiles) {
+        ok = ok && write_file(dir / file.path, fill(file.text, name, engine_utf8));
+    }
     SyncProjectReport links{};
-    ok = ok && !ec && apply_engine_links(dir, engine_root, links);
+    ok = ok && apply_engine_links(dir, engine_root, links);
     if (!ok) {
         return fail("failed to write project files under " + to_utf8(dir));
     }
@@ -435,9 +442,11 @@ int handle_project(std::span<std::string_view> args) {
     if (!dir.has_filename()) dir = dir.parent_path();
     if (command == "new") return new_project(dir, name_arg, engine_arg);
     if (command == "sync") return sync_project(dir, engine_arg);
-    const fs::path skills = dir / ".claude" / "skills";
-    if (is_link(skills) && !remove_link(skills)) {
-        return fail("cannot remove the link " + to_utf8(skills));
+    for (const char* agent : kSkillDirs) {
+        const fs::path skills = dir / agent / "skills";
+        if (is_link(skills) && !remove_link(skills)) {
+            return fail("cannot remove the link " + to_utf8(skills));
+        }
     }
     SyncProjectReport report{.project_dir = to_utf8(dir)};
     return print_report(report);

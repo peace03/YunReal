@@ -25,6 +25,7 @@ struct ProjectManifest {
     std::string name;
     std::string engine_root;
     std::string default_scene;
+    std::string active_scene; ///< optional; overrides default_scene (scripts/run.ps1 reads it the same way)
     u32 width = 1280;
     u32 height = 720;
     bool rt_gi = false;
@@ -56,10 +57,8 @@ namespace {
                           "Invalid project manifest " + path_to_utf8(manifest_path) + ": " +
                               glz::format_error(err, text));
     }
-    if (manifest.default_scene.empty()) {
-        return make_error(ErrorCode::InvalidArgument,
-                          "Project manifest has no default_scene: " + path_to_utf8(manifest_path));
-    }
+    if (manifest.active_scene.empty()) manifest.active_scene = manifest.default_scene;
+    if (manifest.active_scene.empty()) manifest.active_scene = "scenes/main.yun.scene.json";
     return manifest;
 }
 
@@ -198,7 +197,7 @@ void print_player_usage() {
         << "Usage: yunreal_player [options]\n\n"
         << "Options:\n"
         << "  --scene <path>       Scene file to load (default: samples/03_vertical_slice/scenes/arena.yun.scene.json)\n"
-        << "  --project <path>     Project folder or yunreal.project.json (loads default_scene, size, rt-gi;\n"
+        << "  --project <path>     Project folder or yunreal.project.json (loads active_scene or default_scene, size, rt-gi;\n"
         << "                       explicit flags win; auto-detected next to the exe when no --scene)\n"
         << "  --headless           Run offscreen headless Vulkan simulation and rendering\n"
         << "  --frames <N>         Number of simulation/render frames in headless mode (default: 10)\n"
@@ -479,11 +478,11 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (!scene_set) {
             const std::array<std::filesystem::path, 1> roots{project_dir};
-            auto scene = validate_path_within_roots(path_from_utf8(manifest->default_scene), roots, project_dir);
+            auto scene = validate_path_within_roots(path_from_utf8(manifest->active_scene), roots, project_dir);
             if (!scene) {
                 return make_error(ErrorCode::InvalidArgument,
-                                  "Project default_scene must be an existing file inside the project directory: " +
-                                      manifest->default_scene + " (" + scene.error().message + ")");
+                                  "Project active_scene/default_scene must be an existing file inside the project directory: " +
+                                      manifest->active_scene + " (" + scene.error().message + ")");
             }
             opts.scene_path = path_to_utf8(*scene);
         }

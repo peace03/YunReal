@@ -45,6 +45,8 @@ if ($Project) {
     if (-not (Test-Path -LiteralPath $manifestPath)) { throw "프로젝트 매니페스트가 없습니다: $manifestPath" }
     $manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath $manifestPath | ConvertFrom-Json
 }
+# 실행할 씬: active_scene, 없으면 default_scene, 둘 다 없으면 scenes/main (플레이어의 매니페스트 읽기와 같다).
+$sceneRel = @($manifest.active_scene, $manifest.default_scene, "scenes/main.yun.scene.json") | Where-Object { $_ } | Select-Object -First 1
 
 # TypeScript 게임플레이는 sdk/ts/node_modules 의 esbuild 가 없으면 조용히 실행되지 않는다. 먼저 확인한다.
 # (git 워크트리는 플레이어처럼 원래 저장소의 sdk/ts 도 본다.)
@@ -81,7 +83,7 @@ if ($Launch) {
         $Preset = "windows-msvc-release"
         if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot "build\$Preset\apps\yunreal_$App\yunreal_$App.exe"))) { $Preset = "windows-msvc-debug" }
     }
-    $scene = Join-Path $projectDir $manifest.default_scene
+    $scene = Join-Path $projectDir $sceneRel
     if ($Launch -eq "editor") {
         Assert-ScriptToolchain
         $AppArgs = @("--scene", $scene) + $AppArgs
@@ -102,7 +104,7 @@ if (-not (Test-Path -LiteralPath $exe) -and -not $PrintCommand) {
     throw "실행 파일이 없습니다: $exe (먼저 scripts/build.ps1 -Preset $Preset 실행)"
 }
 if (-not $Launch -and $projectDir -and $App -ne "cli" -and $AppArgs -notcontains "--scene") {
-    $AppArgs = @("--scene", (Join-Path $projectDir $manifest.default_scene)) + $AppArgs
+    $AppArgs = @("--scene", (Join-Path $projectDir $sceneRel)) + $AppArgs
 }
 if ($BgInput) { $AppArgs = @("--bg-input") + $AppArgs }
 if ($PrintCommand) { ConvertTo-Json @{ exe = $exe; args = @($AppArgs) } -Compress; exit 0 }
