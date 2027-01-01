@@ -138,7 +138,11 @@ try {
 
         if ($Test) {
             Write-Host "==> Testing preset: $Preset"
-            & ctest --preset $Preset --output-on-failure
+            # 이 셸이 강제로 끊겨도 ctest 가 혼자 남지 않게 한다.
+            . (Join-Path $PSScriptRoot "kill_on_close_job.ps1")
+            Enter-KillOnCloseJob
+            try { & ctest --preset $Preset --output-on-failure }
+            finally { Exit-KillOnCloseJob }
             if ($LASTEXITCODE -ne 0) { $exitCode = $LASTEXITCODE; break steps }
         }
     } while ($false)
