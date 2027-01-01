@@ -43,6 +43,7 @@ Result<void> PortraitRendererImpl::initialize(const PortraitPackage& package, co
     create_skin(package, *person);
     create_mesh(*mesh);
     create_eyes(package);
+    create_extra(package, *mesh);
     create_light_maps();
     if (desc.hair) create_hair(package);
     gpu_.check(pool_->gpu.status());

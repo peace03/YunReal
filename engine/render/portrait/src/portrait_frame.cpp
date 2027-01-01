@@ -42,7 +42,9 @@ Result<void> PortraitRendererImpl::record(rhi::IRhiCommandList& cmd, const Portr
         geometry_ready_ = zones_drawn_ = points_listed_ = false;
     }
     const bool cut = clock_.frame == 0;
-    const bool moved = !geometry_ready_ || view.head_pose != last_view_.head_pose;
+    const bool mouth_moved = view.mouth_open != mouth_open_;
+    if (mouth_moved) set_mouth(view.mouth_open);
+    const bool moved = !geometry_ready_ || mouth_moved || view.head_pose != last_view_.head_pose;
     const bool camera_still = !cut && view.eye == last_view_.eye && view.forward == last_view_.forward && view.tan_half_fov == last_view_.tan_half_fov;
     const bool lights_still = !cut && view.forward == last_view_.forward && view.head_pose == last_view_.head_pose;
     clock_.camera_age = camera_still ? clock_.camera_age + 1 : 0;
@@ -246,6 +248,7 @@ void PortraitRendererImpl::eyes(rhi::IRhiCommandList& cmd) {
         mesh(eye, "lid_margin_vs", "lid_margin_fs", false, kTearIndices, kMarginIndices);
     }
     for (const Eye& eye : eyes_) mesh(eye, "lid_mesh_vs", "tear_fs", false, 0, kTearIndices);
+    draw_extra(cmd);
     cmd.end_render_pass();
 }
 

@@ -1,0 +1,12 @@
+{
+  "version": "1.0",
+  "entities": [
+    {
+      "id": "sun",
+      "components": {
+        "Transform": { "position": [0.0, 3.0, 0.0], "rotation_euler_deg": [-15.0, -70.0, 0.0] },
+        "DirectionalLight": { "color": [0.8, 0.86, 1.0], "intensity_lux": 70000.0 }
+      }
+    }
+  ]
+}

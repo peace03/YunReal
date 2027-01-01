@@ -185,6 +185,16 @@ Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package) {
         for (usize k = 0; k < 8; ++k) m.zones[i * 8 + k] = zones[w * 8 + k];
         for (usize k = 0; k < 2; ++k) m.uvs[i * 2 + k] = static_cast<f32>(chart.values[i * 2 + k]);
     }
+    if (package.has("mouth_open_shift")) {
+        const auto entry = package.read("mouth_open_shift");
+        if (!entry) return std::unexpected(entry.error());
+        const auto shift = entry->as<f32>();
+        if (shift.size() != usize{shape.vertices} * 3) return make_error(ErrorCode::ParseError, "Portrait package: mouth_open_shift.");
+        m.mouth_shift.resize(usize{m.skin_vertices} * 3);
+        for (usize i = 0; i < m.skin_vertices; ++i) {
+            for (usize k = 0; k < 3; ++k) m.mouth_shift[i * 3 + k] = shift[usize{place[i]} * 3 + k];
+        }
+    }
     const auto balls = d.at("eye_ball_positions").as<f32>();
     std::ranges::copy(balls, m.positions.begin() + static_cast<std::ptrdiff_t>(usize{m.skin_vertices} * 3));
     for (usize i = 0; i < balls.size() / 3; ++i) {

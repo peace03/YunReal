@@ -93,25 +93,31 @@ TEST_CASE("Portrait renders headless without validation errors", "[portrait][gpu
         CHECK(covered < bald - 6.0);
         CHECK(std::abs(redness(*a, 4, 4, 40, 40) - redness(*c, 4, 4, 40, 40)) < 0.5);
 
-        // Another person of the same pool, with a black shirt instead of bare shoulders and compact maps.
-        const u64 pool_before = (*pool)->memory_bytes();
-        auto other = render::PortraitRenderer::create(*pool, {.person = people + "virtual29.yhuman", .hair = true});
-        if (!other) FAIL(describe(other.error()));
-        CHECK((*other)->memory_bytes() + (*pool)->memory_bytes() - pool_before < u64{125} << 20);
-        CHECK((*other)->memory_bytes() * 2 < (*haired)->memory_bytes());
-        const auto d = render_frames(dev, **other, 12);
+
+        // Persons of the GNM topology share their own pool; the second one costs little beyond its own tables.
+        auto gnm_pool = render::PortraitPool::create(dev, {.package = people + "gnm_pool.yhpool", .shader_dir = YR_REPO_ROOT "/shaders/third_party/nobody",
+                                                           .width = kWidth, .height = kHeight});
+        if (!gnm_pool) FAIL(describe(gnm_pool.error()));
+        auto first = render::PortraitRenderer::create(*gnm_pool, {.person = people + "seorin.yhuman", .hair = true});
+        if (!first) FAIL(describe(first.error()));
+        const u64 pool_before = (*gnm_pool)->memory_bytes();
+        auto second = render::PortraitRenderer::create(*gnm_pool, {.person = people + "kian.yhuman", .hair = true});
+        if (!second) FAIL(describe(second.error()));
+        CHECK((*second)->memory_bytes() + (*gnm_pool)->memory_bytes() - pool_before < u64{160} << 20);
+        const auto d = render_frames(dev, **first, 12);
         REQUIRE(d.has_value());
-        CHECK(redness(*d, 138, 80, 148, 90) > 20.0);
+        const auto e = render_frames(dev, **second, 12);
+        REQUIRE(e.has_value());
         usize changed = 0;
-        for (usize i = 0; i < d->size(); ++i) changed += std::abs(i32{(*c)[i]} - i32{(*d)[i]}) > 24;
+        for (usize i = 0; i < d->size(); ++i) changed += std::abs(i32{(*d)[i]} - i32{(*e)[i]}) > 24;
         CHECK(changed > d->size() / 20);
 
-        // The first person's picture survives a visit of the other to the shared work buffers.
-        const auto again = render_frames(dev, **haired, 12);
+        // The first person's picture survives a visit of another to the shared work buffers.
+        const auto again = render_frames(dev, **first, 12);
         REQUIRE(again.has_value());
         usize moved = 0;
-        for (usize i = 0; i < c->size(); ++i) moved += std::abs(i32{(*c)[i]} - i32{(*again)[i]}) > 24;
-        CHECK(moved < c->size() / 1000);
+        for (usize i = 0; i < d->size(); ++i) moved += std::abs(i32{(*d)[i]} - i32{(*again)[i]}) > 24;
+        CHECK(moved < d->size() / 1000);
     }
     dev.wait_idle();
     const auto after = dev.resource_stats();

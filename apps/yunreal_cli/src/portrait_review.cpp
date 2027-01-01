@@ -1,6 +1,10 @@
 #include "portrait_review.hpp"
 
 #include "yunreal/asset/image_io.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/ecs/transform_math.hpp"
+#include "yunreal/ecs/world.hpp"
 #include "yunreal/render/portrait/portrait_renderer.hpp"
 
 #include <algorithm>
@@ -16,6 +20,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <optional>
 
 namespace yr::cli {
 
@@ -30,6 +35,7 @@ struct PortraitViewFile {
     f32 backdrop = 1.0f;
     f32 key_yaw = -44.0f, key_pitch = 43.0f, key_level = 1.0f, fill_level = 1.0f, rim_level = 1.0f;
     f32 fill_yaw = 87.0f, fill_pitch = 15.0f;
+    f32 mouth_open = 0.0f;
     std::array<f32, 16> head_pose{}; ///< column-major; all zero = the pose of the package
 };
 
@@ -98,13 +104,21 @@ using Clock = std::chrono::steady_clock;
     return {.p50 = rank(0.5), .p99 = rank(0.99), .mean = sum / static_cast<f64>(v.size()), .max = v.back()};
 }
 
+struct SceneSun {
+    Vec3 to_light{0.0f, 0.0f, 1.0f};
+    Vec3 colour{1.0f};
+    f32 lux = 0.0f;
+};
+
 struct Options {
+    std::optional<SceneSun> sun;
     std::filesystem::path pool = "assets/third_party/nobody/human_pool.yhpool";
     std::filesystem::path shaders = "shaders/third_party/nobody";
     std::vector<std::filesystem::path> persons; ///< the views show the first; the others are loaded and drawn once
     bool hair = false;
     render::PortraitMaps maps = render::PortraitMaps::AsPackaged;
     std::filesystem::path views, out;
+    std::filesystem::path scene; ///< its DirectionalLight replaces the key, fill and rim of the views
     std::string only;
     u32 width = 1920, height = 1080;
     u32 settle = 96;
@@ -133,6 +147,21 @@ struct Options {
     return {};
 }
 
+/// Direction, colour and illuminance of the scene's DirectionalLight.
+[[nodiscard]] Result<SceneSun> scene_sun(const std::filesystem::path& path) {
+    ecs::World world;
+    if (auto loaded = ecs::load_scene_file(world, path); !loaded) return std::unexpected(loaded.error());
+    std::optional<SceneSun> sun;
+    world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::DirectionalLight& light) {
+        const Mat4 turn = ecs::euler_yxz_deg_to_mat4(tr.rotation_euler_deg);
+        // A directional light shines along the -Z of its entity.
+        sun = SceneSun{.to_light = Vec3(turn * Vec4(0.0f, 0.0f, 1.0f, 0.0f)),
+                       .colour = {light.color[0], light.color[1], light.color[2]}, .lux = light.intensity_lux};
+    });
+    if (!sun) return make_error(ErrorCode::InvalidArgument, "The scene has no DirectionalLight with a Transform.");
+    return *sun;
+}
+
 [[nodiscard]] Result<PortraitViewReport> review(rhi::IRhiDevice& device, render::PortraitRenderer& portrait, const PortraitViewFile& file,
                                                 const Options& opts) {
     render::PortraitView view{.eye = {file.eye[0], file.eye[1], file.eye[2]},
@@ -148,7 +177,9 @@ struct Options {
                               .fill_level = file.fill_level,
                               .rim_level = file.rim_level,
                               .fill_yaw = file.fill_yaw,
-                              .fill_pitch = file.fill_pitch};
+                              .fill_pitch = file.fill_pitch,
+                              .mouth_open = file.mouth_open};
+    if (opts.sun) render::set_main_light(view, opts.sun->to_light, opts.sun->colour, opts.sun->lux);
     Mat4 pose = portrait.rest_pose();
     if (file.head_pose[15] != 0.0f) std::memcpy(&pose, file.head_pose.data(), sizeof(pose));
 
@@ -282,7 +313,8 @@ int handle_portrait_review(std::span<std::string_view> args) {
     const auto usage = [] {
         std::cerr << "Usage: yunreal_cli portrait-review --views <views.json> --out <dir> [--person <file.yhuman>]... [--pool <file.yhpool>]\n"
                      "       [--only <view>] [--width 1920] [--height 1080] [--settle 96] [--measure <frames>] [--move-head] [--hair]\n"
-                     "       [--maps packaged|compact|exact] [--shaders <dir>] [--no-validation]\n"
+                     "       [--maps packaged|compact|exact] [--shaders <dir>] [--no-validation] [--scene <file.yun.scene.json>]\n"
+                     "--scene takes the first DirectionalLight of the scene as the main light.\n"
                      "The views show the first person; further ones are loaded and drawn once, to measure their memory.\n";
         return 1;
     };
@@ -315,6 +347,7 @@ int handle_portrait_review(std::span<std::string_view> args) {
         else if (key == "--maps" && value == "exact") opts.maps = render::PortraitMaps::Exact;
         else if (key == "--shaders") opts.shaders = utf8_path(value);
         else if (key == "--only") opts.only = std::string(value);
+        else if (key == "--scene") opts.scene = utf8_path(value);
         else if (key == "--width") ok = number(opts.width) && opts.width >= 64 && opts.width <= 4096;
         else if (key == "--height") ok = number(opts.height) && opts.height >= 64 && opts.height <= 4096;
         else if (key == "--settle") ok = number(opts.settle) && opts.settle > 0 && opts.settle <= 10000;
@@ -326,6 +359,14 @@ int handle_portrait_review(std::span<std::string_view> args) {
     if (opts.persons.empty()) opts.persons.emplace_back("assets/third_party/nobody/adam58.yhuman");
     std::error_code ec;
     std::filesystem::create_directories(opts.out, ec);
+    if (!opts.scene.empty()) {
+        auto sun = scene_sun(opts.scene);
+        if (!sun) {
+            std::cerr << "Error: " << describe(sun.error()) << '\n';
+            return 1;
+        }
+        opts.sun = *sun;
+    }
     auto report = run(opts);
     if (!report) {
         std::cerr << "Error: " << describe(report.error()) << '\n';

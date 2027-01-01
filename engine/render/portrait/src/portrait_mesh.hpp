@@ -66,6 +66,7 @@ struct PortraitMesh {
     std::vector<u32> patch_nodes;
     std::vector<u32> patch_cover_bits;
     std::array<Vec3, 2> eye_centres{};
+    std::vector<f32> mouth_shift; ///< xyz per skin vertex at mouth_open = 1; empty without "mouth_open_shift"
 };
 
 [[nodiscard]] Result<PortraitMesh> build_portrait_mesh(const PortraitPackage& package);

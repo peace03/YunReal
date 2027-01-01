@@ -1,6 +1,6 @@
 """Pore, furrow and gloss statistics of a new person, without the regional table of the original person.
 
-usage: python -I skin_stats.py <gnm_head.npz> <mp_gnm.npz> <uv .npz> <refined .npz> <source.yhuman> <out person .npz> <out pool .npz>
+usage: python -I skin_stats.py <gnm_head.npz> <mp_gnm.json> <uv .npz> <refined .npz> <source.yhuman> <out person .npz> <out pool .npz>
 
 Portraits do not resolve pores, so these are design values, not measurements: one row per region below, blended with weights that
 come from the distance to landmarks of the reconstructed head. What is known from the literature only fixes the order: most openings
@@ -8,6 +8,7 @@ on the forehead, the widest visible ones on nose and forehead, few and small one
 adult skin. Marks measured on the portraits (folds, strokes, colour) are kept. Everything the original drew for its own
 person at four ages is emptied: `skin_constants`, the second parameter layer, blotch and dome shares per region.
 """
+import json
 import os
 import sys
 
@@ -16,12 +17,8 @@ from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-os.environ.setdefault("MV_CPU", "1")
-import torch  # noqa: E402
-
-import raster  # noqa: E402
 import yrnb  # noqa: E402
-from pack_gnm import Target  # noqa: E402
+from pack_gnm import Chart, Target  # noqa: E402
 
 N = 512
 # landmarks, reach in mm | openings per cm2, visible ones per cm2, their width and depth in mm | furrow spacing and depth in mm,
@@ -64,8 +61,9 @@ class Square:
     def __init__(self, t, x):
         tri = np.concatenate([t.uv_quads[:, [0, 1, 2]], t.uv_quads[:, [0, 2, 3]]])
         p, q = 1e3 * x[t.weld[tri]], 400 * t.uv[tri]
-        xy = torch.tensor(t.uv * N, dtype=torch.float32)
-        hit = raster.rasterize(xy, torch.ones(len(xy), device=xy.device), torch.tensor(tri, device=xy.device), N, N).cpu().numpy().reshape(N, N)
+        centre = (np.stack(np.meshgrid(np.arange(N), np.arange(N)), -1).reshape(-1, 2) + 0.5) / N
+        row, _, miss = Chart(t.uv, tri)(centre)
+        hit = np.where(miss < 1e-6, row, -1).reshape(N, N)
         self.on = hit >= 0
         k = np.maximum(hit, 0)
         e, f = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
@@ -193,7 +191,7 @@ def main(model, landmarks, uv, refined, source, out, out_pool):
     t = Target(model, uv)
     d = np.load(refined)
     x = t.place(d["x"].astype(float))
-    lm = np.load(landmarks)
+    lm = {k: np.array(v) for k, v in json.loads(open(landmarks, encoding="utf-8").read()).items()}
     v0 = t.place(d["x0"].astype(float)) * 1e3
     number = np.full(len(t.head.v), 0)
     number[t.head.skin_ids] = np.arange(len(t.head.skin_ids))

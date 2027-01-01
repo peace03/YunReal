@@ -28,7 +28,14 @@ struct PortraitView {
     f32 rim_level = 1.0f;
     f32 fill_yaw = 87.0f; ///< direction of the fill box, as for the key
     f32 fill_pitch = 15.0f;
+    Vec3 key_tint{1.0f}; ///< multiplies the colour of the key soft box
+    f32 mouth_open = 0.0f; ///< 0 = closed, 1 = the packaged open mouth (persons with "mouth_open_shift")
 };
+
+/// Puts the key soft box where a directional light of a scene is, fixed in the world whatever the camera does, and drops
+/// the studio rim. `to_light` points from the head to the light, `colour` is linear, `lux` its illuminance: 95 000 lux
+/// (a clear sun) gives the studio key level. The fill stands in for the light of the sky and the surroundings.
+void set_main_light(PortraitView& view, const Vec3& to_light, const Vec3& colour, f32 lux);
 
 struct PortraitPoolDesc {
     std::filesystem::path package;    ///< assets/third_party/nobody/human_pool.yhpool

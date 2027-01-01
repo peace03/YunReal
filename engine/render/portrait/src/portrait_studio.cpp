@@ -108,12 +108,34 @@ std::array<AreaLight, 3> studio_lights(const PortraitView& view) {
     orbit(lights[0], 0.8 * yaw, 0.2 * pitch);
     orbit(lights[1], 0.85 * yaw, 0.5 * pitch);
     orbit(lights[2], yaw > 0.0 ? yaw - 20.0 * std::min(1.0, yaw / 30.0) : 0.825 * yaw + 0.35 * std::min(0.0, yaw + 60.0), pitch);
+    lights[0].radiance *= D3(view.key_tint);
     // The rim gobo keeps its place on the face when the head turns.
     const glm::dmat4 pose(view.head_pose);
     const D3 moved = D3(pose * glm::dvec4(glm::transpose(rest_rotation()) * kHeadCentre, 1.0)) - kHeadCentre;
     lights[2].gobo = 0.052 + 0.0008 * std::max(0.0, -yaw) - glm::dot(glm::normalize(lights[2].half_u), moved);
     return lights;
 }
+
+} // namespace yr::render::portrait
+
+namespace yr::render {
+
+void set_main_light(PortraitView& view, const Vec3& to_light, const Vec3& colour, f32 lux) {
+    const Vec3 d = glm::normalize(to_light);
+    const Vec3 back = -glm::normalize(view.forward);
+    const auto yaw = [](const Vec3& v) { return glm::degrees(std::atan2(v.x, v.z)); };
+    const auto pitch = [](const Vec3& v) { return glm::degrees(std::asin(std::clamp(v.y, -1.0f, 1.0f))); };
+    // studio_lights() turns the key box by 0.8 of the camera's yaw and 0.2 of its pitch; taken out here.
+    view.key_yaw = yaw(d) - 0.8f * yaw(back);
+    view.key_pitch = pitch(d) - 0.2f * pitch(back);
+    view.key_level = std::clamp(lux / 95000.0f, 0.0f, 4.0f);
+    view.key_tint = colour;
+    view.rim_level = 0.0f;
+}
+
+} // namespace yr::render
+
+namespace yr::render::portrait {
 
 void update_scene_constants(SceneConstants& s, const PortraitView& view, const FrameClock& clock, u32 width, u32 height) {
     const f64 aspect = static_cast<f64>(width) / height;

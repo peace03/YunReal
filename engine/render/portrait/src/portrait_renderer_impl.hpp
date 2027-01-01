@@ -38,6 +38,11 @@ private:
     void create_eyes(const PortraitPackage& package);
     void create_light_maps();
 
+    // portrait_extra.cpp: open mouth, teeth, tongue, body and clothes, only for persons that carry them
+    void create_extra(const PortraitPackage& package, const PortraitMesh& mesh);
+    void set_mouth(f32 open);
+    void draw_extra(rhi::IRhiCommandList& cmd);
+
     // portrait_frame.cpp
     void update_geometry(rhi::IRhiCommandList& cmd, bool moved);
     void eyelid_patch(rhi::IRhiCommandList& cmd);
@@ -83,6 +88,12 @@ private:
     HairData hair_{}; ///< counts only once the tables are on the GPU
     bool fuzz_visible_ = false;
     rhi::BufferHandle hair_frame_, lash_range_, scene_still_, head_previous_, eye_places_;
+
+    // Mouth and extra mesh
+    std::vector<f32> mouth_shift_, extra_stream_, extra_shift_;
+    rhi::BufferHandle shift_vectors_, extra_vertices_, extra_indices_;
+    u32 extra_index_count_ = 0;
+    f32 mouth_open_ = 0.0f;
 
     // State
     SceneConstants scene_data_{};
