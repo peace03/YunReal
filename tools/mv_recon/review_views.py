@@ -10,6 +10,11 @@ import sys
 import numpy as np
 
 FLIP = np.diag([1.0, -1.0, -1.0])  # picture axes (x right, y down, z ahead) to the axes of the renderer
+# Balance of the studio views (the _soft views keep their own light). Design values: the key and the fill stand 45 degrees to either
+# side, where the cells of the cheeks beside the nose mirror them. The older balance was key -44/43, fill 87/15, all levels 1,
+# backdrop 1 and exposure 1.85.
+STUDIO = dict(key_yaw=45.0, key_pitch=30.0, key_level=0.9, fill_yaw=-48.0, fill_pitch=20.0, fill_level=2.2, rim_level=1.5,
+              backdrop=2.0, exposure=1.1)
 
 
 def rotation(w):
@@ -51,7 +56,8 @@ def main(refined, layout, older, views_out, crops_out):
             along = x @ a
             near = np.linalg.norm(x - along[:, None] * a, axis=1) < 0.004
             focus = float(along[near].min()) if near.any() else focus
-        views.append(v | dict(eye=eye.tolist(), forward=a.tolist(), tan_half_fov=float(r / f * -a[2]), focus_distance=focus, head_pose=pose.T.ravel().tolist()))
+        light = {} if v["name"].endswith("_soft") else STUDIO
+        views.append(v | light | dict(eye=eye.tolist(), forward=a.tolist(), tan_half_fov=float(r / f * -a[2]), focus_distance=focus, head_pose=pose.T.ravel().tolist()))
     with open(views_out, "w", encoding="utf-8", newline="\n") as file:
         json.dump(views, file, indent=1)
     with open(crops_out, "w", encoding="utf-8", newline="\n") as file:

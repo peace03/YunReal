@@ -1,7 +1,8 @@
 """Eyeballs, lid curves, tear film, lid shelf and caruncle for the eyelids of a packed head.
 
-usage: python -I eye_parts.py <pool .yhpool> <person .yhuman> <source person .yhuman> <human_pool.yhpool> <eyes .json> <kapak.ts of Nobody> <temporary folder> <out .npz>
+usage: python -I eye_parts.py <pool .yhpool> <person .yhuman> <source person .yhuman> <human_pool.yhpool> <eyes .json> <kapak.ts of Nobody> <temporary folder> <out .npz> [gaze .npz]
 <eyes .json>: {"left": [x, y, z], "right": [...]} centres in mm in the frame of the renderer, or {} to keep those of the source.
+<gaze .npz>: centres and directions of the eyes from gaze.py; without it they keep the rotation they had on the source head.
 Front edges of the lids are the first row of the sample lines of the lid patch; the wet inner edges come through the texture
 place of the same ring of the source head. The meshes are made by the original functions (eye_parts.mjs, run with node).
 """
@@ -23,10 +24,12 @@ from pack_gnm import Chart  # noqa: E402
 COUNT = 96
 CURVES = 48 + 4 * 14 + 64  # floats before the packed curves in struct EyeData
 CORNERS = 948 + 2  # x of both corners in its last rows
+# Design values: dark brown iris (the map of the source is a bright brown one), pupil radius in mm of a young adult in studio light.
+PUPIL, IRIS_TINT = 2.1, (0.46, 0.43, 0.42)
 
 
-def surface(pool, person):
-    """Drawn vertices (mm), texture places and triangles of a head on the GNM control mesh."""
+def surface(pool, person, welded=False):
+    """Drawn vertices (mm), texture places and triangles of a head on the GNM control mesh; `welded`: also the shape vertex of each."""
     levels = int(pool["cage_levels"].reshape(-1)[0])
     q, uq = pool["cage_quads"].astype(int), pool["cage_uv_quads"].astype(int)
     x, uv = (pool["base_cage"] + person["control_offset"]).astype(float), pool["cage_uvs"].astype(float) / 65535
@@ -37,7 +40,7 @@ def surface(pool, person):
     weld = np.zeros(len(uv), int)
     weld[b[-1].fine_q.reshape(-1)] = a[-1].fine_q.reshape(-1)
     bits = np.unpackbits(pool["quad_diagonals"].reshape(-1), bitorder="little")[:len(b[-1].fine_q)]
-    return x[weld], uv, gnm.cage.triangles(b[-1].fine_q, bits)
+    return (x[weld], uv, gnm.cage.triangles(b[-1].fine_q, bits)) + ((weld,) if welded else ())
 
 
 def nodes(x, triangles, person):
@@ -50,6 +53,18 @@ def even(p, count=COUNT):
     """Points at equal steps along a line."""
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
     return np.stack([np.interp(np.linspace(0, s[-1], count), s, p[:, k]) for k in range(3)], 1)
+
+
+def wet_edges(src, chart, x, tri):
+    """Inner edges of the lid margins, left eye first: the texture places of the same rings of the source head."""
+    drawn = np.full(len(src.x), -1)
+    drawn[src.weld] = np.arange(len(src.weld))
+    back = []
+    for a in "LR":
+        t, w, miss = chart(src.uv[drawn[src.curve("goz", "B", a)]])
+        back.append((x[tri[t]] * np.c_[1 - w.sum(1), w][..., None]).sum(1))
+        print("wet edge: farthest from the layout %.4f" % miss.max())
+    return back
 
 
 def halves(ring, inner, outer):
@@ -90,7 +105,14 @@ def build(curve, frames, kapak, folder):
     return both("positions", 3), both("normals", 3), both("params", 4), [read(s, "packed", 4) for s in ("left", "right")]
 
 
-def main(pool, person, source, human_pool, eyes, kapak, folder, out):
+def looking(axis):
+    """Rotation without roll whose third row is the direction of the eye (rows: axes of the eyeball in the head)."""
+    x, y, z = axis
+    k = 1 / (1 + z)
+    return np.array([[1 - k * x * x, -k * x * y, -x], [-k * x * y, 1 - k * y * y, -y], [x, y, z]])
+
+
+def main(pool, person, source, human_pool, eyes, kapak, folder, out, gaze=None):
     src = Nobody(human_pool, source)
     s = src.person
     balls = s["eye_ball_positions"].astype(float)
@@ -102,8 +124,6 @@ def main(pool, person, source, human_pool, eyes, kapak, folder, out):
     # The same way on the source head must give what its file holds.
     x = src.x[src.weld]
     ring = [src.curve("goz", "B", a) for a in "LR"]
-    drawn = np.full(len(src.x), -1)
-    drawn[src.weld] = np.arange(len(src.weld))
     line = nodes(x, src.triangles, s)
     p, n, e, packed = build(curves(line, [src.x[r] for r in ring], old_c), frames, kapak, Path(folder) / "check")
     far = np.linalg.norm(p - s["eye_mesh_positions"], axis=1)
@@ -115,11 +135,11 @@ def main(pool, person, source, human_pool, eyes, kapak, folder, out):
     chart = Chart(uv, tri)
     c = json.loads(Path(eyes).read_text(encoding="utf-8"))
     centres = np.array([c.get("left", old_c[0]), c.get("right", old_c[1])], float)
-    back = []
-    for r in ring:
-        t, w, miss = chart(src.uv[drawn[r]])
-        back.append((x[tri[t]] * np.c_[1 - w.sum(1), w][..., None]).sum(1))
-        print("wet edge: farthest from the layout %.4f" % miss.max())
+    back = wet_edges(src, chart, x, tri)
+    if gaze:
+        with np.load(gaze) as g:
+            frames = {side: (looking(g["axis_" + side]).tolist(), wet) for side, (_, wet) in frames.items()}
+            centres = np.array([g["centre_left"], g["centre_right"]])
     curve = curves(nodes(x, tri, H), back, centres)
     for side, k in curve.items():
         away = np.linalg.norm(k["ustArka"], axis=1), np.linalg.norm(k["altArka"], axis=1)
@@ -134,6 +154,10 @@ def main(pool, person, source, human_pool, eyes, kapak, folder, out):
         d = s["eye_" + side].copy()
         f = d.view(np.float32).reshape(-1)
         f[CURVES:CURVES + 384] = packed[k].reshape(-1)
+        for first in (52, 64):  # now and in the previous frame
+            f[first:first + 12].reshape(3, 4)[:, :3] = frames[side][0]
+        f[76:78] = PUPIL
+        f[944:947] = IRIS_TINT
         sign = 1 if k == 0 else -1
         f[CORNERS], f[CORNERS + 1] = curve[side]["ustOn"][0, 0] * sign, curve[side]["ustOn"][-1, 0] * sign
         out_arrays["eye_" + side] = d
@@ -145,4 +169,4 @@ def main(pool, person, source, human_pool, eyes, kapak, folder, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:9])
+    main(*sys.argv[1:])

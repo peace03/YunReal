@@ -14,6 +14,7 @@ zone values (uv_raster) and the ray tree's corner numbers (bvh_refit), and gave 
 The multi-view reconstruction (option 2) took the age columns out of new persons: person_look.slang holds their neutral strengths, the
 macros LOOK, LOOK_AT, LOOK_OR, NEW_PERSON and NO_PORTRAIT_MARKS (nobody_common; used in skin, uv_shading, hair) choose between those and the
 columns of the original person, and what was painted after the original portrait stands behind them.
+The surface pass after it put skKat (skin) behind NEW_PERSON and the shade of the upper lid margin behind YR_PERSON (eye).
 """
 import re
 import sys

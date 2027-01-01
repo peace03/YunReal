@@ -10,6 +10,8 @@ import os
 import torch
 
 GPU = torch.cuda.is_available() and not os.environ.get("MV_CPU")
+if not torch.cuda.is_available():  # the tools that only draw pictures work without a graphics card too
+    torch.Tensor.cuda = lambda self, *_, **__: self
 SIZES = (2, 4, 8, 16, 32, 64, 128, 256, 512)
 
 

@@ -1772,7 +1772,7 @@ SkinSample sample_skin(float2 uv, float2 fpx, float2 fpy, float3 gerinim) {
         kbKis = kbSiyir(uv);
         o.sacil = (YAS_ISIK * AGE_WEIGHTS).y;
     }
-    if (uv.x > 0.58 && uv.y > 0.63) {
+    if (!NEW_PERSON && uv.x > 0.58 && uv.y > 0.63) {
         o.specular *= exp(skKat(400.0 * uv, AGE_WEIGHTS));
     }
     if (abs(kpPay) > 0.0) {

@@ -29,6 +29,7 @@ struct PortraitViewFile {
     f32 exposure = 1.85f;
     f32 backdrop = 1.0f;
     f32 key_yaw = -44.0f, key_pitch = 43.0f, key_level = 1.0f, fill_level = 1.0f, rim_level = 1.0f;
+    f32 fill_yaw = 87.0f, fill_pitch = 15.0f;
     std::array<f32, 16> head_pose{}; ///< column-major; all zero = the pose of the package
 };
 
@@ -145,7 +146,9 @@ struct Options {
                               .key_pitch = file.key_pitch,
                               .key_level = file.key_level,
                               .fill_level = file.fill_level,
-                              .rim_level = file.rim_level};
+                              .rim_level = file.rim_level,
+                              .fill_yaw = file.fill_yaw,
+                              .fill_pitch = file.fill_pitch};
     Mat4 pose = portrait.rest_pose();
     if (file.head_pose[15] != 0.0f) std::memcpy(&pose, file.head_pose.data(), sizeof(pose));
 

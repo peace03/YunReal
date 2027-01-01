@@ -1738,6 +1738,9 @@ EyeLayerOutput lid_margin_fs(EyeVarying v) {
     }
 #ifdef YR_PERSON
     A = person_flesh(A, skin_params.eye.wz);
+    if (v.ek.y > 0.5) { // the margin of the upper lid lies in the shade of the roots of its lashes
+        A *= exp(-0.45 * skin_params.lid_line.w);
+    }
 #endif
     let pa = v.p * 1.02 + float3(0.0, pick(1.2, -1.2, v.ek.y > 0.5), 0.6);
     let kk = v.ek.y * (1.0 - kos);

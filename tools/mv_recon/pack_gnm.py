@@ -27,7 +27,7 @@ import strand_roots  # noqa: E402
 from nobody_head import Nobody  # noqa: E402
 
 LEVELS = 2
-FUZZ = 0.4  # fuzz per area against the source, which has as much as a grown man; the portraits show none (a design value)
+FUZZ = 0.15  # fuzz per area against the source, which has as much as a grown man; the portraits show none (a design value)
 LINING = ["goz/I1", "goz/I2", "agiz/i3", "agiz/ic", "agiz/g1", "agiz/g2", "agiz/g3", "agiz/g4", "agiz/b1", "agiz/b2"]
 
 
@@ -166,7 +166,7 @@ def write_pool(a):
 
 
 def lid_tables(t, src, old, x):
-    """Eyelid patch: every drawn triangle near a lid cut into 16, rounded by its normals, with the lid coordinates of Nobody."""
+    """Eyelid patch: every drawn triangle near a lid cut into 4, rounded by its normals, with the lid coordinates of Nobody."""
     tri_n = len(t.triangles)
     # Lid coordinates (column, mm from the edge, curve number) of the Nobody vertices that have them.
     table = src.person["lid_patch_coarse"]
@@ -196,7 +196,7 @@ def lid_tables(t, src, old, x):
     rim = np.zeros(t.shape[-1].fine_n, bool)
     rim[u[count == 1]] = True
     rim_edge = {(int(a), int(b)) for a, b in u[count == 1]}
-    N = 4
+    N = 2  # 4 costs 7.7 MiB more per person and looks the same
     grid = [(i, j) for j in range(N + 1) for i in range(N + 1 - j)]
     number = {g: i for i, g in enumerate(grid)}
     small = []

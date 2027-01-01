@@ -8,8 +8,8 @@ import torch
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import raster  # noqa: E402 (first: it sends everything to the processor if MV_CPU is set)
 import cameras  # noqa: E402
-import raster  # noqa: E402
 
 
 def shade(x, t, cam, box, height, width, eyes=None):

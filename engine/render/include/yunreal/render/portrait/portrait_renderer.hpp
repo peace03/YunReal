@@ -26,6 +26,8 @@ struct PortraitView {
     f32 key_level = 1.0f; ///< multipliers of the three soft boxes
     f32 fill_level = 1.0f;
     f32 rim_level = 1.0f;
+    f32 fill_yaw = 87.0f; ///< direction of the fill box, as for the key
+    f32 fill_pitch = 15.0f;
 };
 
 struct PortraitPoolDesc {

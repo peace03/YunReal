@@ -27,20 +27,22 @@ N = 512
 # landmarks, reach in mm | openings per cm2, visible ones per cm2, their width and depth in mm | furrow spacing and depth in mm,
 # directedness | gloss, oil film, share of light with openings, diffuse redness
 REGIONS = {
-    "rest": ((), 0, 120, 6, 0.14, 0.018, 0.50, 0.013, 1.3, 1.0, 0.00, 1.0, 0.00),
-    "forehead": ((10, 151, 109, 338, 67, 297), 22, 290, 22, 0.17, 0.030, 0.45, 0.012, 1.4, 1.35, 0.36, 1.0, 0.02),
-    "brow": ((8, 9), 9, 250, 24, 0.18, 0.030, 0.45, 0.012, 1.3, 1.3, 0.30, 1.0, 0.02),
-    "bridge": ((6, 197, 195, 5), 9, 230, 32, 0.18, 0.032, 0.42, 0.007, 1.1, 1.4, 0.40, 1.0, 0.06),
-    "tip": ((1, 4, 44, 274), 9, 220, 42, 0.22, 0.042, 0.40, 0.006, 1.0, 1.5, 0.48, 1.0, 0.10),
-    "wing": ((48, 278, 64, 294), 7, 220, 40, 0.22, 0.042, 0.40, 0.007, 1.1, 1.25, 0.22, 1.0, 0.10),
-    "inner_cheek": ((36, 266, 203, 423), 10, 200, 32, 0.20, 0.036, 0.46, 0.012, 1.3, 1.2, 0.22, 1.0, 0.08),
-    "apple": ((50, 280, 117, 346), 14, 190, 18, 0.18, 0.028, 0.48, 0.013, 1.3, 1.35, 0.34, 1.0, 0.09),
-    "cheek": ((187, 411, 213, 433, 147, 376), 20, 170, 12, 0.16, 0.024, 0.50, 0.014, 1.3, 1.15, 0.14, 1.0, 0.05),
-    "lip_skin": ((164, 0, 37, 267, 18), 7, 200, 14, 0.15, 0.022, 0.45, 0.013, 1.4, 1.1, 0.10, 1.0, 0.02),
-    "chin": ((199, 152, 175, 200), 13, 220, 22, 0.17, 0.028, 0.46, 0.012, 1.1, 1.25, 0.24, 1.0, 0.03),
-    "lids": ((159, 145, 386, 374, 27, 257, 23, 253, 119, 348), 8, 70, 0, 0.10, 0.008, 0.45, 0.010, 1.6, 1.15, 0.20, 0.3, 0.00),
-    "corner": ((33, 263, 130, 359), 8, 110, 4, 0.13, 0.016, 0.48, 0.013, 1.7, 1.1, 0.12, 0.7, 0.00),
+    "rest": ((), 0, 120, 6, 0.14, 0.018, 0.50, 0.014, 1.30, 1.20, 0.10, 1.0, 0.00),
+    "forehead": ((10, 151, 109, 338, 67, 297), 22, 290, 22, 0.17, 0.030, 0.50, 0.011, 1.80, 2.10, 0.62, 1.0, 0.02),
+    "brow": ((8, 9), 9, 250, 24, 0.18, 0.030, 0.45, 0.017, 1.30, 1.80, 0.50, 1.0, 0.02),
+    "bridge": ((6, 197, 195, 5), 9, 230, 32, 0.18, 0.032, 0.45, 0.010, 1.30, 2.00, 0.65, 1.0, 0.06),
+    "tip": ((1, 4, 44, 274), 9, 220, 42, 0.22, 0.042, 0.40, 0.009, 1.00, 2.10, 0.75, 1.0, 0.10),
+    "wing": ((48, 278, 64, 294), 7, 220, 40, 0.22, 0.042, 0.40, 0.010, 1.10, 1.70, 0.45, 1.0, 0.10),
+    "inner_cheek": ((36, 266, 203, 423), 10, 200, 32, 0.20, 0.036, 0.55, 0.009, 1.70, 2.10, 0.58, 1.0, 0.08),
+    "apple": ((50, 280, 117, 346), 14, 190, 18, 0.18, 0.028, 0.58, 0.010, 1.70, 2.30, 0.70, 1.0, 0.09),
+    "cheek": ((187, 411, 213, 433, 147, 376), 20, 170, 12, 0.16, 0.024, 0.58, 0.008, 1.70, 1.80, 0.45, 1.0, 0.05),
+    "lip_skin": ((164, 0, 37, 267, 18), 7, 200, 14, 0.15, 0.022, 0.45, 0.018, 1.40, 1.50, 0.30, 1.0, 0.02),
+    "chin": ((199, 152, 175, 200), 13, 220, 22, 0.17, 0.028, 0.46, 0.017, 1.10, 1.70, 0.45, 1.0, 0.03),
+    "lids": ((159, 145, 386, 374, 27, 257, 23, 253, 119, 348), 8, 70, 0, 0.10, 0.008, 0.45, 0.014, 1.60, 1.90, 0.50, 0.3, 0.00),
+    "corner": ((33, 263, 130, 359), 8, 110, 4, 0.13, 0.016, 0.48, 0.016, 1.70, 1.60, 0.40, 0.7, 0.00),
 }
+SMOOTH = 0.7  # how much smoother skin with a full film is (design value)
+DOME, DOME_STRETCH = 0.009, 1.9  # height (mm) and length against width of the islands between the furrows (design values)
 RANGE = [([-1, -1, 0.5, 0.5], [1, 1, 1, 1], [2, 2, 2, 2]), ([0] * 4, [1] * 4, [0.7, 0.03, 300, 1]), ([0] * 4, [1, 0.5, 1, 0.5], [2.5, 2, 10, 2]),
          ([0] * 4, [1] * 4, [100, 0.5, 0.15, 1]), ([0, -1.5, 0, 0], [1] * 4, [3, 3, 3, 1]), ([0] * 4, [1] * 4, [2.4, 2, 1, 1]),
          ([0] * 4, [1] * 4, [4, 2, 4, 1]), ([0] * 4, [1] * 4, [8, 2, 1, 1])]  # how the shader unpacks the 8-bit copy
@@ -94,10 +96,11 @@ def regions(place, marks):
     return w @ table, w
 
 
-def statistics(P, field, metric):
+def statistics(P, field, metric, cover):
     """Layers of `skin_fields` with the regional numbers replaced; `P` as floats."""
     P = P.copy()
     n, seen, width, depth, spacing, furrow, way, gloss, oil, share, red = np.moveaxis(field, -1, 0)
+    gloss, oil = gloss * (1 - 0.9 * cover), oil * (1 - cover)  # the skin under the hair is in its shade: no shine between the strands
     lips = P[1, ..., 2] < 1  # no follicles: the lips and the inside of the mouth
     lip = ndimage.gaussian_filter(lips.astype(float), 0.8)
     mix = lambda a, b: a * (1 - lip) + b * lip  # noqa: E731
@@ -110,6 +113,7 @@ def statistics(P, field, metric):
     P[4, ..., :3] = metric
     for k in (6, 7):
         P[k, ..., 0], P[k, ..., 1] = mix(gloss, 1.2), mix(oil, 0.25)
+    P[5, ..., 1] = mix(1 - SMOOTH * np.minimum(oil, 1), 1)  # factor on the roughness: a film of oil and water fills the finest relief
     P[6, ..., 2], P[7, ..., 3] = 1, mix(share, 0)
     return P, red
 
@@ -128,6 +132,22 @@ def packed(P, tiles):
     return out
 
 
+def calm_domes(table):
+    """The raised islands between the furrows: 256 x 256 places with a place in mm (3 floats), then height, strength, stretch, tilt and four
+    numbers round the nose as bytes. The source holds what was measured on a man of 58 by regions with hard borders; that relief reads
+    as leather. A new person gets one low height and longer islands, and the other numbers without the borders."""
+    t = np.ascontiguousarray(table).copy()
+    b = t.reshape(256, 256, -1).view(np.uint8).reshape(256, 256, -1)
+    on = b[..., 13] > 0
+    share = np.maximum(ndimage.gaussian_filter(on.astype(float), 5), 1e-3)
+    for c in range(12, 20):
+        soft = ndimage.gaussian_filter(b[..., c] * on.astype(float), 5) / share
+        b[..., c] = np.where(on, np.round(soft), b[..., c])
+    b[..., 12] = np.where(on, round(255 * DOME / 0.12), b[..., 12])
+    b[..., 14] = np.where(on, round(255 * DOME_STRETCH / 3.0), b[..., 14])
+    return t
+
+
 LID_EDGE = (159, 145, 386, 374, 33, 263, 133, 362, 158, 385, 153, 380, 161, 388, 163, 390)
 
 
@@ -143,6 +163,8 @@ def calm_lids(C, G, place, marks):
     for layer, c in ((1, 0), (1, 1), (4, 0), (4, 1)):
         whole = C[layer, ..., c] + (coarse[c] if layer == 4 else 0)
         soft = ndimage.gaussian_filter(whole * skin, 9) / np.maximum(ndimage.gaussian_filter(skin, 9), 1e-3)
+        if (layer, c) == (4, 1):  # redness: what a blur of 7 mm leaves is still a patch. The skin 18 to 28 mm away gives the level; lids are thinner.
+            soft = 0.25 * soft + 0.75 * (np.median(whole[(far > 18) & (far < 28) & (skin > 0)]) + 0.08)
         C[layer, ..., c] += near * skin * (soft - whole)
     print("skin round the eyes smoothed: %.1f %% of the square" % (100 * (near * skin > 0.5).mean()))
 
@@ -180,7 +202,7 @@ def main(model, landmarks, uv, refined, source, out, out_pool):
     P = s["skin_fields"].view(np.float16).astype(float)
     own = Square(t, x)
     field, w = regions(own.place, marks)
-    P1, red = statistics(P, field, own.metric)
+    P1, red = statistics(P, field, own.metric, s["hair_shadow"][0, ::2, ::2, 0] / 255)
     layers = s["param_layers"].copy()
     old = packed(P, layers[0])
     tile = 1024
@@ -193,13 +215,13 @@ def main(model, landmarks, uv, refined, source, out, out_pool):
     small = lambda a: ndimage.map_coordinates(ndimage.gaussian_filter(a, 2), np.meshgrid(at, at, indexing="ij"), order=1, mode="nearest")  # noqa: E731
     G[3, ..., 2] = small(red)
     C = s["skin_colour_fields"].view(np.float16).astype(float)
-    C[2, ..., 1], C[2, ..., 2], C[2, ..., 3] = 0, 0.6, 0.7  # freckles, blotches, domes: the same everywhere
+    C[2, ..., 1], C[2, ..., 2], C[2, ..., 3] = 0, 0.6, 0.25  # freckles, blotches, domes: the same everywhere
     C[4, ..., 2] = 0  # weight of the coarse lumps and brown marks the generator keeps for ears: they are skin like the rest
     calm_lids(C, G, own.place, marks)
     C[3, ..., :3] = own.place  # where the noise is taken
     iris, relief = calm_iris(s["iris_colour"], s["iris_height"])
     np.savez(out, iris_colour=iris, iris_height=relief, skin_fields=half(P1), param_layers=layers, learned_grids=half(G), skin_colour_fields=half(C),
-             skin_constants=np.zeros_like(s["skin_constants"]))
+             dome_table=calm_domes(s["dome_table"]), skin_constants=np.zeros_like(s["skin_constants"]))
     # Cells of the pool: the same regions on the mean head, no folds, no direction measured on anybody.
     mean = t.place(t.head.v[t.head.skin_ids] * float(d["scale"]))
     for level in t.shape:
