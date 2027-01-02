@@ -1,6 +1,6 @@
 # 캐릭터 정합·접지·의복 QA 점검법
 
-출처: azakhary/humanoit(MIT, 커밋 `95906574`)의 `skills/` 텍스트와 `docs/foot-contact.md`·`face-chroma.md`·`face-fidelity.md`·`garment-fit.md`. 텍스트의 판정 방법만 YunReal 절차로 다시 썼다. 그 저장소의 캐릭터·리그·DNA(UE EULA)·헤어 모델·텍스처·GPL 도구는 반입하지 않는다. 원본의 `humanoit_*` MCP 도구는 YunReal에 없다.
+출처: azakhary/humanoit(MIT, 커밋 `95906574`)의 `skills/` 텍스트와 원본 문서 폴더의 foot-contact·face-chroma·face-fidelity·garment-fit. 텍스트의 판정 방법만 YunReal 절차로 다시 썼다. 그 저장소의 캐릭터·리그·DNA(UE EULA)·헤어 모델·텍스처·GPL 도구는 반입하지 않는다. 원본의 `humanoit_*` MCP 도구는 YunReal에 없다.
 
 ## 1. 비교는 한 가지만 바꾼다
 

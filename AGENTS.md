@@ -49,6 +49,12 @@ python -P scripts/perf_gate.py --self-test                                    # 
 - 창 모드 프레임 로그: `YR_FRAME_LOG=<csv>`(선택 `YR_FRAME_LOG_FRAMES=<n>`이면 n프레임 뒤 종료)로 플레이어를 띄우면 프레임별 입력·시뮬·핫 리로드·렌더·표시 시간과 힙 할당·파이프라인 생성을 CSV로 남깁니다.
 - 스터터 대책: 플레이어 로딩 화면은 프리로드(식생 종 메시 포함) 뒤 `EngineRuntime::prewarm_frames(2)`로 지연 빌드와 파이프라인을 미리 만듭니다(`--no-prewarm`으로 끔, MCP는 `scene.prewarm`). 파이프라인은 디스크 캐시(`YR_PIPELINE_CACHE_DIR`, 문서 02 5절)에 남습니다.
 
+### 워커 자가검증·회귀 차단 (`tools/nanolize_guard/`)
+
+- 제출 전 정적 점검: `python -P tools/nanolize_guard/author_selfcheck.py <변경 경로>`(구문·비전달 경로·긴 줄·로컬 경로/비밀키 패턴 검사).
+- 기준선 회귀 차단: `python -P tools/nanolize_guard/baseline_guard.py check --baseline <기준.json> --current <현재.json>`(`perf_gate`·`quality_gate` 출력 JSON 연계, 기준선보다 나빠지면 종료 코드 1).
+- 실패 로그 압축: 긴 테스트 로그는 `python -P tools/nanolize_guard/assertion_feedback.py <로그> --format text`로 최대 5건 비교 단언만 추출합니다.
+
 ## 3. 핵심 엔지니어링 제약 사항
 
 - **단방향 의존성 규칙 (Layer 4 -> Layer 0)**: 하위 레이어는 상위 레이어의 헤더를 포함하거나 링크 타깃으로 참조해서는 안 됩니다 (`yr_core`: Layer 0; `yr_platform`, `yr_rhi`, `yr_ecs`, `yr_camera`: Layer 1; `yr_asset`, `yr_render`, `yr_physics`, `yr_physics_interact`, `yr_animation`, `yr_audio`, `yr_audio_gen`, `yr_world_stream`, `yr_sequencer`: Layer 2; `yr_scene`, `yr_script`: Layer 3; `yr_ai_bridge`, `yr_runtime`, `apps/*`: Layer 4).

@@ -1,6 +1,6 @@
 # LOD 시각 QA와 GPU 비용 추정
 
-출처: Rare-Works/game-assets(MIT, 커밋 `95e644cd`)의 `docs/lod-quality·scene-budgets·texture-memory·web-instancing`. YunReal용 도구 `tools/lod_qa/`로 다시 구현했다.
+출처: Rare-Works/game-assets(MIT, 커밋 `95e644cd`) 문서 폴더의 lod-quality·scene-budgets·texture-memory·web-instancing. YunReal용 도구 `tools/lod_qa/`로 다시 구현했다.
 
 ## 절차
 

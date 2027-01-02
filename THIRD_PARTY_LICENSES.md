@@ -216,12 +216,18 @@ YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합
    limitations under the License.
 ```
 
-## NVlabs/nanolize — nano-code2video (커밋 3622910) — Apache License 2.0 (설계 참고, 코드 미포함)
+## NVlabs/nanolize — Apache License 2.0 (선별 파생 구현 및 설계 참고)
 
-- 저작권: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. 라이선스: <https://github.com/NVlabs/nanolize/blob/main/LICENSE>(2026-12-26 확인).
-- 사용 범위: 코드·프롬프트·에셋을 복사하지 않았습니다. 다음 아이디어만 참고해 새로 썼습니다: 라벨 붙은 컨택트 시트로 컷을 리뷰(`scripts/contact_sheet.py`), SHOTS·PROPS 선언 표와 공용 팩토리(`tools/long_qa/props.py`, `.claude/skills/yunreal-asset-mesh/blender_shots.py`), Blender headless 실행 규칙(`yunreal-asset-mesh` 스킬).
-- 분할 비교(커밋 b922c40d 확인): 클레이 화면과 최종 렌더를 슬라이더로 나눠 보는 아이디어만 참고해 `apps/yunreal_editor/src/editor_split_view.cpp`와 `engine/asset/src/split_compare.cpp`를 새로 썼습니다. 루트 `LICENSE`와 `nano-code2video/harness/LICENSE`·`NOTICE` 모두 Apache License 2.0입니다.
-- 그 저장소에 함께 있는 모션 캡처·글꼴·인체·사진 자산은 받지 않았습니다.
+- 저장소: https://github.com/NVlabs/nanolize (최신 확인 커밋 `7971439b6313599fa9c301d46d97ddc61fea6276`, 기존 설계 참고 커밋 `3622910`·`b922c40d`)
+- 저작권: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. 라이선스: <https://github.com/NVlabs/nanolize/blob/main/LICENSE>(Apache License 2.0, 전문 사본 `tools/nanolize_guard/LICENSE` 및 본 문서 상단 `elalish/manifold` 항목과 동일).
+- 선별 파생 구현(수정 사실 표기, Apache-2.0 Section 4(b)):
+  - `tools/nanolize_guard/baseline_guard.py`: 원본 `nanolize/baseline_guard.py`의 입력 지문(`complete`/`unmeasured`) 패턴을 YunReal `perf_gate`/`quality_gate` JSON 회귀 차단용으로 수정·경량 구현(원본 job/interpreter probe 제거).
+  - `tools/nanolize_guard/assertion_feedback.py`: 원본 `nanolize/assertion_feedback.py`의 4대 상한(`MAX_CASES`/`MAX_LINE`/`MAX_DETAIL`) 및 정화·`from_difference` 패턴을 pytest/unittest/Catch2 로그용으로 수정·경량 구현.
+  - `tools/nanolize_guard/author_selfcheck.py`: 원본 `nanolize/author_selfcheck.py`의 정적 구문·비전달 경로·긴 줄 경고 패턴을 수정·경량 구현하고 공개 저장소 로컬 경로/비밀키 점검을 추가(원본 `subprocess`/Node `tsc`/파일 삭제 로직 제거).
+  - 상세 변경 내역은 `tools/nanolize_guard/SOURCE.md`에 기록했습니다.
+- 스킬 레퍼런스 압축 참고: `nano-code2video/skill/references/{cpp.md,blender.md,audio.md}`에서 YunReal 규칙과 충돌하지 않는 항목만 압축 반영(`.agents/skills/yunreal-expert/references/cpp-batch-rules.md`, `yunreal-asset-mesh/references/asset-sources-and-blender.md`, `yunreal-audio/references/audio-details.md`, `yunreal-quality-loop/references/nanolize-guard.md`).
+- 기존 설계 참고(코드 미포함): 라벨 붙은 컨택트 시트(`scripts/contact_sheet.py`), SHOTS·PROPS 선언 표와 공용 팩토리(`tools/long_qa/props.py`, `.claude/skills/yunreal-asset-mesh/blender_shots.py`), 분할 비교(`apps/yunreal_editor/src/editor_split_view.cpp`, `engine/asset/src/split_compare.cpp`).
+- NOTICE 및 미도입 자산: 루트에는 `NOTICE` 파일이 없습니다. `nano-code2video/harness/NOTICE`에 기재된 제3자 모션 캡처(CMU)·글꼴(Barlow, SIL OFL)·인체(MakeHuman, CC0)·사진(Poly Haven, CC0) 자산은 가져오지 않았습니다.
 
 ## Pluh Inc. Godot 4 VFX 애드온(2026) — MIT License (설계 참고, 코드 미포함)
 
@@ -3922,3 +3928,34 @@ SOFTWARE.
 - Copyright (c) 2026 ぱせりいぬ (paseriINU)
 - [원본 MIT 라이선스](https://github.com/paseriINU/reference-score/blob/377e1a7c1068c4adbd468542b9ea42e24543e771/LICENSE) 사본을 [tools/reference_score/LICENSE](tools/reference_score/LICENSE)에 포함합니다.
 - 사용 범위는 오프라인 시각 QA 채점기와 영역 편집 도구입니다.
+
+## EL4CTEO/blender-skills (커밋 b41afe28b202d88502666979493aaf093e3fccef) — MIT License
+
+- 저장소: https://github.com/EL4CTEO/blender-skills (커밋 `b41afe28b202d88502666979493aaf093e3fccef`)
+- 저작권: Copyright (c) 2026 EL4CTEO
+- [원본 MIT 라이선스](https://github.com/EL4CTEO/blender-skills/blob/b41afe28b202d88502666979493aaf093e3fccef/LICENSE) 사본을 [tools/blender_qa/LICENSE](tools/blender_qa/LICENSE)에 포함합니다.
+- 사용 범위: `tools/blender_qa/`의 오프라인 Blender QA 스크립트 10종(`qa_check.py`, `review_shots.py`, `make_lods.py`, `mesh_stats.py`, `texel_density.py`, `uv_pack.py`, `rig_check.py`, `stress_poses.py`, `loop_check.py`, `retarget.py`)과 최소 공통 헬퍼 `_bpyx.py`, 및 스킬 레퍼런스의 물리·조명·날씨·검증 기준값 정리. 엔진 바이너리에는 링크되지 않습니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 EL4CTEO
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

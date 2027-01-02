@@ -37,6 +37,8 @@ EXTRA_REQUIRED = [
     ("soft-porcelain", "azakhary/humanoit"),  # Phase J-3: three skin maps, modified, samples/skyline42/skin
     ("wobble-fx", "dxu/wobble-fx"),  # Interactive water: wave grid and bed light adapted in water_ripple.*
     ("reference-score", "paseriinu/reference-score"),  # Phase 1: vendored visual QA tool
+    ("blender-skills", "el4cteo/blender-skills"),  # Offline Blender QA scripts in tools/blender_qa/
+    ("nanolize", "nvlabs/nanolize"),  # Selective guard/selfcheck/feedback tools in tools/nanolize_guard/
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -46,7 +48,6 @@ ALLOWED_ORPHANS = [
     "microsoft/david",  # tools/uncanny_head: offline normal model, never committed or shipped
     "google-ai-edge/mediapipe",  # tools/uncanny_head: offline landmark model, never committed or shipped
     "pluh inc. godot 4 vfx",
-    "nvlabs/nanolize",  # nano-code2video: design reference only (contact sheet, SHOTS/PROPS tables, split view)
     "makehuman mpfb2",
     "tokisangames/terrain3d",
     "zylann/godot_voxel",
@@ -178,6 +179,8 @@ def self_test() -> int:
         "## azakhary/humanoit — MIT\n\nhttps://x\n"
         "## dxu/wobble-fx — MIT\n\nhttps://x\n"
         "## paseriINU/reference-score — MIT\n\nhttps://x\n"
+        "## EL4CTEO/blender-skills — MIT\n\nhttps://x\n"
+        "## NVlabs/nanolize — Apache\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [
