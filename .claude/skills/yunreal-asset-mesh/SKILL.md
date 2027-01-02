@@ -3,7 +3,7 @@ name: yunreal-asset-mesh
 stage: [art]
 triggers: [에셋, asset, import, 가져오기, glb, gltf, 메시, mesh, lod, 폴리곤, triangle, 압축, meshlet, conditioner, 다양체, manifold, 메시 린트, 생성 메시, trellis, game-assets, opengame-gcd, blender]
 summary: 외부 에셋 가져오기·Conditioner·메시 생성·LOD·압축·다양체 린트와 무료 에셋 규칙
-references: [blender_shots.py, references/asset-sources-and-blender.md, references/foliage-impostor.md]
+references: [blender_shots.py, references/asset-sources-and-blender.md, references/foliage-impostor.md, references/blender-qa-delivery.md]
 description: YunReal 에셋 파이프라인 — glTF/GLB 가져오기, Asset Conditioner(콜라이더 프록시·provenance), 생성 메시 변환(TRELLIS 등), 절차 메시, meshoptimizer LOD·압축·meshlet, mesh.lint 다양체 검사. Use for importing assets, generating or optimizing meshes, LODs, compression and mesh lint.
 ---
 
@@ -11,6 +11,7 @@ description: YunReal 에셋 파이프라인 — glTF/GLB 가져오기, Asset Con
 
 외부 에셋 MCP(`game-assets`, `opengame-gcd`)·Blender headless·E1 정량 교훈 상세는 [`references/asset-sources-and-blender.md`](references/asset-sources-and-blender.md), Blender 템플릿은 [`blender_shots.py`](blender_shots.py)를 읽는다.
 원경용 반팔면체 아틀라스는 [`references/foliage-impostor.md`](references/foliage-impostor.md)를 따른다.
+Asset Conditioner 앞단 `tools/blender_qa/` 호출과 납품 검증 체크리스트는 [`references/blender-qa-delivery.md`](references/blender-qa-delivery.md)를 읽는다.
 
 ## 언제
 

@@ -37,6 +37,7 @@ EXTRA_REQUIRED = [
     ("soft-porcelain", "azakhary/humanoit"),  # Phase J-3: three skin maps, modified, samples/skyline42/skin
     ("wobble-fx", "dxu/wobble-fx"),  # Interactive water: wave grid and bed light adapted in water_ripple.*
     ("reference-score", "paseriinu/reference-score"),  # Phase 1: vendored visual QA tool
+    ("blender-skills", "el4cteo/blender-skills"),  # Offline Blender QA scripts in tools/blender_qa/
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -177,6 +178,7 @@ def self_test() -> int:
         "## azakhary/humanoit — MIT\n\nhttps://x\n"
         "## dxu/wobble-fx — MIT\n\nhttps://x\n"
         "## paseriINU/reference-score — MIT\n\nhttps://x\n"
+        "## EL4CTEO/blender-skills — MIT\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

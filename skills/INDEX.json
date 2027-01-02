@@ -142,7 +142,8 @@
       "references": [
         "blender_shots.py",
         "references/asset-sources-and-blender.md",
-        "references/foliage-impostor.md"
+        "references/foliage-impostor.md",
+        "references/blender-qa-delivery.md"
       ],
       "path": ".claude/skills/yunreal-asset-mesh/SKILL.md",
       "agents_path": ".agents/skills/yunreal-asset-mesh/SKILL.md"
@@ -222,7 +223,8 @@
         "sequence"
       ],
       "references": [
-        "references/character-pipelines.md"
+        "references/character-pipelines.md",
+        "references/blender-rig-anim-qa.md"
       ],
       "path": ".claude/skills/yunreal-character-anim/SKILL.md",
       "agents_path": ".agents/skills/yunreal-character-anim/SKILL.md"
@@ -422,7 +424,8 @@
       ],
       "references": [
         "references/indirect-control-and-focus.md",
-        "references/depth-composition-6.md"
+        "references/depth-composition-6.md",
+        "references/lighting-fog-moods.md"
       ],
       "path": ".claude/skills/yunreal-render-look/SKILL.md",
       "agents_path": ".agents/skills/yunreal-render-look/SKILL.md"
@@ -497,7 +500,8 @@
         "shockwave"
       ],
       "references": [
-        "references/shader-fx-details.md"
+        "references/shader-fx-details.md",
+        "references/pbr-and-trims.md"
       ],
       "path": ".claude/skills/yunreal-vfx-material/SKILL.md",
       "agents_path": ".agents/skills/yunreal-vfx-material/SKILL.md"
@@ -543,7 +547,8 @@
       ],
       "references": [
         "references/indirect-control-world.md",
-        "references/foliage-impostor-lod.md"
+        "references/foliage-impostor-lod.md",
+        "references/weather-physical-values.md"
       ],
       "path": ".claude/skills/yunreal-world/SKILL.md",
       "agents_path": ".agents/skills/yunreal-world/SKILL.md"
