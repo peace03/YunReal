@@ -7,27 +7,40 @@
         "sun_elevation_deg": -14.0,
         "sun_azimuth_deg": 210.0,
         "directional_light": {
-          "color": [0.58, 0.72, 1.0],
-          "intensity_lux": 1800.0,
+          "color": [
+            0.58,
+            0.72,
+            1.0
+          ],
+          "intensity_lux": 50000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 6.0,
-          "moon_intensity": 0.08,
-          "sky_intensity": 0.55,
-          "sky_tint": [0.68, 0.8, 1.0],
-          "ibl_intensity": 0.65,
+          "moon_intensity": 0.28,
+          "sky_intensity": 0.75,
+          "sky_tint": [
+            0.68,
+            0.8,
+            1.0
+          ],
+          "ibl_intensity": 0.75,
           "cloud_enabled": true,
           "cloud_coverage": 0.75,
-          "cloud_type": 0.35
+          "cloud_type": 0.35,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.16,
           "tonemap_saturation": 0.92,
-          "exposure_ev": -0.9,
-          "white_balance": [0.92, 0.98, 1.08],
+          "exposure_ev": -0.35,
+          "white_balance": [
+            0.92,
+            0.98,
+            1.08
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.18,
           "bloom_threshold": 0.8,
@@ -53,26 +66,39 @@
         "sun_elevation_deg": -18.0,
         "sun_azimuth_deg": 195.0,
         "directional_light": {
-          "color": [1.0, 0.64, 0.24],
-          "intensity_lux": 1400.0,
+          "color": [
+            1.0,
+            0.64,
+            0.24
+          ],
+          "intensity_lux": 45000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 4.0,
-          "moon_intensity": 0.03,
-          "sky_intensity": 0.35,
-          "sky_tint": [0.85, 0.62, 0.4],
-          "ibl_intensity": 0.45,
+          "moon_intensity": 0.22,
+          "sky_intensity": 0.6,
+          "sky_tint": [
+            0.85,
+            0.62,
+            0.4
+          ],
+          "ibl_intensity": 0.65,
           "cloud_enabled": true,
-          "cloud_coverage": 0.65
+          "cloud_coverage": 0.65,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.14,
           "tonemap_saturation": 0.78,
-          "exposure_ev": -1.1,
-          "white_balance": [1.14, 0.94, 0.74],
+          "exposure_ev": -0.45,
+          "white_balance": [
+            1.14,
+            0.94,
+            0.74
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.16,
           "bloom_threshold": 0.82,
@@ -94,27 +120,40 @@
         "sun_elevation_deg": -10.0,
         "sun_azimuth_deg": 180.0,
         "directional_light": {
-          "color": [0.66, 0.78, 1.0],
-          "intensity_lux": 2400.0,
+          "color": [
+            0.66,
+            0.78,
+            1.0
+          ],
+          "intensity_lux": 55000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 8.0,
-          "moon_intensity": 0.12,
-          "sky_intensity": 0.7,
-          "sky_tint": [0.7, 0.82, 1.0],
-          "ibl_intensity": 0.4,
+          "moon_intensity": 0.35,
+          "sky_intensity": 0.85,
+          "sky_tint": [
+            0.7,
+            0.82,
+            1.0
+          ],
+          "ibl_intensity": 0.6,
           "cloud_enabled": true,
           "cloud_coverage": 0.3,
-          "cloud_type": 0.25
+          "cloud_type": 0.25,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.2,
           "tonemap_saturation": 0.74,
-          "exposure_ev": -1.2,
-          "white_balance": [0.88, 0.96, 1.12],
+          "exposure_ev": -0.35,
+          "white_balance": [
+            0.88,
+            0.96,
+            1.12
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.14,
           "bloom_threshold": 0.85,
@@ -136,26 +175,39 @@
         "sun_elevation_deg": -16.0,
         "sun_azimuth_deg": 230.0,
         "directional_light": {
-          "color": [0.52, 0.76, 0.96],
-          "intensity_lux": 1600.0,
+          "color": [
+            0.52,
+            0.76,
+            0.96
+          ],
+          "intensity_lux": 48000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 5.0,
-          "moon_intensity": 0.05,
-          "sky_intensity": 0.45,
-          "sky_tint": [0.65, 0.75, 1.0],
-          "ibl_intensity": 0.55,
+          "moon_intensity": 0.25,
+          "sky_intensity": 0.7,
+          "sky_tint": [
+            0.65,
+            0.75,
+            1.0
+          ],
+          "ibl_intensity": 0.75,
           "cloud_enabled": true,
-          "cloud_coverage": 0.8
+          "cloud_coverage": 0.8,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.18,
           "tonemap_saturation": 1.22,
-          "exposure_ev": -0.85,
-          "white_balance": [0.95, 0.96, 1.08],
+          "exposure_ev": -0.3,
+          "white_balance": [
+            0.95,
+            0.96,
+            1.08
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.22,
           "bloom_threshold": 0.72,
@@ -179,7 +231,11 @@
         "sun_elevation_deg": 24.0,
         "sun_azimuth_deg": 125.0,
         "directional_light": {
-          "color": [1.0, 0.91, 0.76],
+          "color": [
+            1.0,
+            0.91,
+            0.76
+          ],
           "intensity_lux": 110000.0,
           "cast_shadows": true,
           "shadow_max_distance": 100.0
@@ -188,14 +244,19 @@
           "dynamic_sky": true,
           "sun_intensity": 24.0,
           "cloud_enabled": false,
-          "ibl_intensity": 0.85
+          "ibl_intensity": 0.85,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.14,
           "tonemap_saturation": 1.08,
           "exposure_ev": -0.15,
-          "white_balance": [1.05, 1.0, 0.93],
+          "white_balance": [
+            1.05,
+            1.0,
+            0.93
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.07,
           "bloom_threshold": 1.1,
@@ -215,7 +276,11 @@
         "sun_elevation_deg": 32.0,
         "sun_azimuth_deg": 145.0,
         "directional_light": {
-          "color": [1.0, 0.93, 0.8],
+          "color": [
+            1.0,
+            0.93,
+            0.8
+          ],
           "intensity_lux": 82000.0,
           "cast_shadows": true
         },
@@ -224,14 +289,19 @@
           "sun_intensity": 20.0,
           "cloud_enabled": true,
           "cloud_coverage": 0.35,
-          "cloud_type": 0.45
+          "cloud_type": 0.45,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 0,
           "tonemap_contrast": 1.02,
           "tonemap_saturation": 1.04,
           "exposure_ev": 0.1,
-          "white_balance": [1.04, 1.01, 0.94],
+          "white_balance": [
+            1.04,
+            1.01,
+            0.94
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.1,
           "bloom_threshold": 0.95,
@@ -253,7 +323,11 @@
         "sun_elevation_deg": 10.0,
         "sun_azimuth_deg": 245.0,
         "directional_light": {
-          "color": [1.0, 0.72, 0.4],
+          "color": [
+            1.0,
+            0.72,
+            0.4
+          ],
           "intensity_lux": 58000.0,
           "cast_shadows": true
         },
@@ -263,14 +337,19 @@
           "cloud_enabled": true,
           "cloud_coverage": 0.45,
           "cloud_type": 0.55,
-          "cloud_shadow_strength": 0.9
+          "cloud_shadow_strength": 0.9,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.08,
           "tonemap_saturation": 1.12,
           "exposure_ev": 0.15,
-          "white_balance": [1.09, 1.0, 0.88],
+          "white_balance": [
+            1.09,
+            1.0,
+            0.88
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.16,
           "bloom_threshold": 0.85,
@@ -296,7 +375,11 @@
         "sun_elevation_deg": 12.0,
         "sun_azimuth_deg": 190.0,
         "directional_light": {
-          "color": [1.0, 0.84, 0.68],
+          "color": [
+            1.0,
+            0.84,
+            0.68
+          ],
           "intensity_lux": 72000.0,
           "cast_shadows": true
         },
@@ -306,14 +389,23 @@
           "cloud_enabled": true,
           "cloud_coverage": 0.4,
           "cloud_type": 0.35,
-          "sky_tint": [0.9, 0.96, 1.06]
+          "sky_tint": [
+            0.9,
+            0.96,
+            1.06
+          ],
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.1,
           "tonemap_saturation": 0.92,
           "exposure_ev": -0.35,
-          "white_balance": [0.96, 0.99, 1.06],
+          "white_balance": [
+            0.96,
+            0.99,
+            1.06
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.14,
           "bloom_threshold": 0.92,
@@ -335,7 +427,11 @@
         "sun_elevation_deg": 42.0,
         "sun_azimuth_deg": 155.0,
         "directional_light": {
-          "color": [0.98, 0.97, 0.95],
+          "color": [
+            0.98,
+            0.97,
+            0.95
+          ],
           "intensity_lux": 78000.0,
           "cast_shadows": true
         },
@@ -344,14 +440,19 @@
           "sun_intensity": 18.0,
           "cloud_enabled": true,
           "cloud_coverage": 0.55,
-          "cloud_type": 0.4
+          "cloud_type": 0.4,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 0,
           "tonemap_contrast": 0.98,
           "tonemap_saturation": 0.94,
           "exposure_ev": 0.0,
-          "white_balance": [1.0, 1.0, 1.0],
+          "white_balance": [
+            1.0,
+            1.0,
+            1.0
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.05,
           "bloom_threshold": 1.15,
@@ -371,27 +472,40 @@
         "sun_elevation_deg": -12.0,
         "sun_azimuth_deg": 200.0,
         "directional_light": {
-          "color": [0.68, 0.8, 0.94],
-          "intensity_lux": 2200.0,
+          "color": [
+            0.68,
+            0.8,
+            0.94
+          ],
+          "intensity_lux": 52000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 6.0,
-          "moon_intensity": 0.09,
-          "sky_intensity": 0.5,
-          "sky_tint": [0.74, 0.84, 0.96],
-          "ibl_intensity": 0.6,
+          "moon_intensity": 0.32,
+          "sky_intensity": 0.75,
+          "sky_tint": [
+            0.74,
+            0.84,
+            0.96
+          ],
+          "ibl_intensity": 0.75,
           "cloud_enabled": true,
           "cloud_coverage": 0.9,
-          "cloud_type": 0.2
+          "cloud_type": 0.2,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.08,
           "tonemap_saturation": 0.72,
-          "exposure_ev": -0.75,
-          "white_balance": [0.92, 0.98, 1.08],
+          "exposure_ev": -0.3,
+          "white_balance": [
+            0.92,
+            0.98,
+            1.08
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.16,
           "bloom_threshold": 0.8,
@@ -415,25 +529,34 @@
         "sun_elevation_deg": 18.0,
         "sun_azimuth_deg": 235.0,
         "directional_light": {
-          "color": [1.0, 0.86, 0.68],
+          "color": [
+            1.0,
+            0.86,
+            0.68
+          ],
           "intensity_lux": 64000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 20.0,
-          "mie_scattering": 0.000008,
+          "mie_scattering": 8e-06,
           "mie_anisotropy": 0.84,
           "cloud_enabled": true,
           "cloud_coverage": 0.3,
-          "cloud_type": 0.3
+          "cloud_type": 0.3,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 0,
           "tonemap_contrast": 0.96,
           "tonemap_saturation": 0.9,
           "exposure_ev": 0.1,
-          "white_balance": [1.05, 1.0, 0.94],
+          "white_balance": [
+            1.05,
+            1.0,
+            0.94
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.11,
           "bloom_threshold": 0.9,
@@ -455,7 +578,11 @@
         "sun_elevation_deg": 7.0,
         "sun_azimuth_deg": 260.0,
         "directional_light": {
-          "color": [0.7, 0.78, 0.92],
+          "color": [
+            0.7,
+            0.78,
+            0.92
+          ],
           "intensity_lux": 14000.0,
           "cast_shadows": true
         },
@@ -467,14 +594,23 @@
           "cloud_type": 0.88,
           "cloud_density": 1.6,
           "cloud_shadow_strength": 1.0,
-          "sky_tint": [0.75, 0.82, 0.94]
+          "sky_tint": [
+            0.75,
+            0.82,
+            0.94
+          ],
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.18,
           "tonemap_saturation": 0.7,
           "exposure_ev": -0.65,
-          "white_balance": [0.91, 0.97, 1.09],
+          "white_balance": [
+            0.91,
+            0.97,
+            1.09
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.08,
           "bloom_threshold": 0.95,
@@ -495,7 +631,11 @@
         "sun_elevation_deg": 48.0,
         "sun_azimuth_deg": 135.0,
         "directional_light": {
-          "color": [1.0, 0.96, 0.9],
+          "color": [
+            1.0,
+            0.96,
+            0.9
+          ],
           "intensity_lux": 96000.0,
           "cast_shadows": true
         },
@@ -507,14 +647,19 @@
           "cloud_type": 0.92,
           "cloud_density": 1.35,
           "cloud_thickness_m": 3400.0,
-          "cloud_shadow_strength": 1.0
+          "cloud_shadow_strength": 1.0,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.06,
           "tonemap_saturation": 1.04,
           "exposure_ev": -0.1,
-          "white_balance": [0.99, 1.0, 1.02],
+          "white_balance": [
+            0.99,
+            1.0,
+            1.02
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.08,
           "bloom_threshold": 1.05,
@@ -533,24 +678,37 @@
         "sun_elevation_deg": -8.0,
         "sun_azimuth_deg": 220.0,
         "directional_light": {
-          "color": [0.55, 0.72, 1.0],
-          "intensity_lux": 2600.0,
+          "color": [
+            0.55,
+            0.72,
+            1.0
+          ],
+          "intensity_lux": 50000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 7.0,
-          "moon_intensity": 0.07,
-          "sky_intensity": 0.6,
-          "sky_tint": [0.64, 0.78, 1.0],
-          "ibl_intensity": 0.55
+          "moon_intensity": 0.28,
+          "sky_intensity": 0.75,
+          "sky_tint": [
+            0.64,
+            0.78,
+            1.0
+          ],
+          "ibl_intensity": 0.7,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.12,
           "tonemap_saturation": 0.96,
-          "exposure_ev": -0.7,
-          "white_balance": [0.9, 0.98, 1.12],
+          "exposure_ev": -0.35,
+          "white_balance": [
+            0.9,
+            0.98,
+            1.12
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.16,
           "bloom_threshold": 0.82,
@@ -570,7 +728,11 @@
         "sun_elevation_deg": 30.0,
         "sun_azimuth_deg": 170.0,
         "directional_light": {
-          "color": [0.92, 0.95, 0.98],
+          "color": [
+            0.92,
+            0.95,
+            0.98
+          ],
           "intensity_lux": 62000.0,
           "cast_shadows": true
         },
@@ -579,14 +741,19 @@
           "sun_intensity": 16.0,
           "cloud_enabled": true,
           "cloud_coverage": 0.78,
-          "cloud_type": 0.3
+          "cloud_type": 0.3,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.28,
           "tonemap_saturation": 0.42,
           "exposure_ev": -0.25,
-          "white_balance": [0.96, 1.0, 1.04],
+          "white_balance": [
+            0.96,
+            1.0,
+            1.04
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.09,
           "bloom_threshold": 0.95,
@@ -607,7 +774,11 @@
         "sun_elevation_deg": 22.0,
         "sun_azimuth_deg": 160.0,
         "directional_light": {
-          "color": [1.0, 1.0, 1.0],
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ],
           "intensity_lux": 55000.0,
           "cast_shadows": true
         },
@@ -616,7 +787,11 @@
           "tonemap_contrast": 1.32,
           "tonemap_saturation": 0.0,
           "exposure_ev": -0.35,
-          "white_balance": [1.0, 1.0, 1.0],
+          "white_balance": [
+            1.0,
+            1.0,
+            1.0
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.1,
           "bloom_threshold": 0.92,
@@ -625,6 +800,9 @@
           "volumetric_fog_enabled": false,
           "contact_shadows_enabled": true,
           "film_grain": 0.48
+        },
+        "sky_atmosphere": {
+          "time_of_day_h": -1.0
         }
       }
     },
@@ -635,23 +813,32 @@
         "sun_elevation_deg": -15.0,
         "sun_azimuth_deg": 205.0,
         "directional_light": {
-          "color": [0.76, 0.84, 1.0],
-          "intensity_lux": 2000.0,
+          "color": [
+            0.76,
+            0.84,
+            1.0
+          ],
+          "intensity_lux": 48000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 6.0,
-          "moon_intensity": 0.06,
-          "sky_intensity": 0.5,
-          "ibl_intensity": 0.55
+          "moon_intensity": 0.26,
+          "sky_intensity": 0.7,
+          "ibl_intensity": 0.7,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.14,
           "tonemap_saturation": 0.98,
-          "exposure_ev": -0.7,
-          "white_balance": [0.96, 0.99, 1.06],
+          "exposure_ev": -0.35,
+          "white_balance": [
+            0.96,
+            0.99,
+            1.06
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.18,
           "bloom_threshold": 0.78,
@@ -674,7 +861,11 @@
         "sun_elevation_deg": 15.0,
         "sun_azimuth_deg": 280.0,
         "directional_light": {
-          "color": [0.95, 0.97, 1.0],
+          "color": [
+            0.95,
+            0.97,
+            1.0
+          ],
           "intensity_lux": 28000.0,
           "cast_shadows": true,
           "shadow_max_distance": 60.0
@@ -683,14 +874,19 @@
           "dynamic_sky": true,
           "sun_intensity": 5.0,
           "sky_intensity": 0.25,
-          "ibl_intensity": 0.22
+          "ibl_intensity": 0.22,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.38,
           "tonemap_saturation": 0.0,
           "exposure_ev": -0.95,
-          "white_balance": [1.0, 1.0, 1.0],
+          "white_balance": [
+            1.0,
+            1.0,
+            1.0
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.1,
           "bloom_threshold": 0.88,
@@ -711,21 +907,30 @@
         "sun_elevation_deg": -20.0,
         "sun_azimuth_deg": 180.0,
         "directional_light": {
-          "color": [1.0, 0.78, 0.52],
+          "color": [
+            1.0,
+            0.78,
+            0.52
+          ],
           "intensity_lux": 800.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": false,
           "sky_intensity": 0.18,
-          "ibl_intensity": 0.25
+          "ibl_intensity": 0.25,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.18,
           "tonemap_saturation": 0.94,
           "exposure_ev": -0.8,
-          "white_balance": [1.08, 0.98, 0.86],
+          "white_balance": [
+            1.08,
+            0.98,
+            0.86
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.14,
           "bloom_threshold": 0.84,
@@ -747,7 +952,11 @@
         "sun_elevation_deg": 18.0,
         "sun_azimuth_deg": 165.0,
         "directional_light": {
-          "color": [0.92, 0.96, 1.0],
+          "color": [
+            0.92,
+            0.96,
+            1.0
+          ],
           "intensity_lux": 36000.0,
           "cast_shadows": true,
           "shadow_max_distance": 40.0
@@ -755,14 +964,19 @@
         "sky_atmosphere": {
           "dynamic_sky": false,
           "sky_intensity": 0.12,
-          "ibl_intensity": 0.2
+          "ibl_intensity": 0.2,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 1,
           "tonemap_contrast": 1.22,
           "tonemap_saturation": 0.88,
           "exposure_ev": -0.85,
-          "white_balance": [0.97, 0.99, 1.04],
+          "white_balance": [
+            0.97,
+            0.99,
+            1.04
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.08,
           "bloom_threshold": 1.0,
@@ -782,7 +996,11 @@
         "sun_elevation_deg": 28.0,
         "sun_azimuth_deg": 130.0,
         "directional_light": {
-          "color": [0.96, 0.98, 1.0],
+          "color": [
+            0.96,
+            0.98,
+            1.0
+          ],
           "intensity_lux": 48000.0,
           "cast_shadows": true,
           "shadow_max_distance": 60.0
@@ -793,14 +1011,19 @@
           "cloud_enabled": true,
           "cloud_coverage": 0.72,
           "cloud_type": 0.25,
-          "ibl_intensity": 1.1
+          "ibl_intensity": 1.1,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 0,
           "tonemap_contrast": 0.95,
           "tonemap_saturation": 0.88,
           "exposure_ev": 0.25,
-          "white_balance": [0.99, 1.0, 1.02],
+          "white_balance": [
+            0.99,
+            1.0,
+            1.02
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.06,
           "bloom_threshold": 1.15,
@@ -822,22 +1045,35 @@
         "sun_elevation_deg": 68.0,
         "sun_azimuth_deg": 160.0,
         "directional_light": {
-          "color": [0.46, 0.88, 0.92],
+          "color": [
+            0.46,
+            0.88,
+            0.92
+          ],
           "intensity_lux": 42000.0,
           "cast_shadows": true
         },
         "sky_atmosphere": {
           "dynamic_sky": true,
           "sun_intensity": 16.0,
-          "sky_tint": [0.35, 0.78, 0.86],
-          "ibl_intensity": 0.75
+          "sky_tint": [
+            0.35,
+            0.78,
+            0.86
+          ],
+          "ibl_intensity": 0.75,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 0,
           "tonemap_contrast": 1.04,
           "tonemap_saturation": 0.95,
           "exposure_ev": -0.25,
-          "white_balance": [0.78, 1.04, 1.14],
+          "white_balance": [
+            0.78,
+            1.04,
+            1.14
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.14,
           "bloom_threshold": 0.86,
@@ -860,21 +1096,30 @@
         "sun_elevation_deg": 40.0,
         "sun_azimuth_deg": 55.0,
         "directional_light": {
-          "color": [1.0, 0.97, 0.92],
+          "color": [
+            1.0,
+            0.97,
+            0.92
+          ],
           "intensity_lux": 68000.0,
           "cast_shadows": true,
           "shadow_max_distance": 25.0
         },
         "sky_atmosphere": {
           "dynamic_sky": false,
-          "ibl_intensity": 0.9
+          "ibl_intensity": 0.9,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 0,
           "tonemap_contrast": 1.06,
           "tonemap_saturation": 1.02,
           "exposure_ev": 0.0,
-          "white_balance": [1.02, 1.0, 0.98],
+          "white_balance": [
+            1.02,
+            1.0,
+            0.98
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.05,
           "bloom_threshold": 1.1,
@@ -900,7 +1145,11 @@
         "sun_elevation_deg": 52.0,
         "sun_azimuth_deg": 180.0,
         "directional_light": {
-          "color": [0.96, 0.98, 1.0],
+          "color": [
+            0.96,
+            0.98,
+            1.0
+          ],
           "intensity_lux": 54000.0,
           "cast_shadows": true
         },
@@ -911,14 +1160,19 @@
           "cloud_coverage": 0.9,
           "cloud_type": 0.2,
           "sky_intensity": 1.35,
-          "ibl_intensity": 1.2
+          "ibl_intensity": 1.2,
+          "time_of_day_h": -1.0
         },
         "post_process_volume": {
           "tonemap_look": 0,
           "tonemap_contrast": 0.92,
           "tonemap_saturation": 0.0,
           "exposure_ev": 0.65,
-          "white_balance": [1.0, 1.0, 1.0],
+          "white_balance": [
+            1.0,
+            1.0,
+            1.0
+          ],
           "bloom_enabled": true,
           "bloom_intensity": 0.12,
           "bloom_threshold": 0.95,

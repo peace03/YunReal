@@ -14,7 +14,7 @@ python -P tools/look_presets/look_query.py show wet_street_night
 python -P tools/look_presets/look_query.py related wet_street_night
 ```
 
-엔진 MCP 적용 시 중복 체계 없이 기존 `look.list_presets`와 `scene.apply_look_preset`의 `look_pack_path`를 그대로 사용합니다.
+엔진 MCP 적용 시 중복 체계 없이 기존 `look.list_presets`와 `scene.apply_look_preset`의 `look_pack_path`를 그대로 사용합니다. `look_pack_path`는 **현재 로드된 씬 파일 폴더 기준 상대 경로**(예: 씬이 `scenes/main.yun.scene.json`이면 프로젝트 내 팩 경로, 엔진 씬이면 `../../../../tools/look_presets/cinematic_looks.pack.json`)로 넘깁니다.
 
 ```json
 {

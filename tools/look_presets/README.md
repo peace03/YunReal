@@ -27,6 +27,8 @@ python -P tools/look_presets/look_query.py validate
 
 ## 엔진 MCP 적용
 
+`look_pack_path`는 현재 로드된 **씬 파일이 있는 폴더 기준 상대 경로**로 해석됩니다(프로젝트 안에 팩을 복사해 두거나 씬 폴더 기준 상대 경로를 전달).
+
 ```json
 {
   "tool": "scene.apply_look_preset",
