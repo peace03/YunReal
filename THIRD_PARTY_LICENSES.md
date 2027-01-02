@@ -3761,6 +3761,84 @@ by any of these companies.
    See the License for the specific language governing permissions and
    limitations under the License.
 
+## Prithvi-Web/cinematic-city-blender (커밋 2ccee28e) — MIT License
+
+- 저장소: https://github.com/Prithvi-Web/cinematic-city-blender (커밋 `2ccee28e9e1f2a609a56d9a3f1ad071a34b1f010`)
+- 저작권: Copyright (c) 2026 the Cinematic City Blender contributors
+- 사용 범위: `tools/matchmove/photo_match.py`(lens·level·sun 계산법을 numpy로 재작성)와 `yunreal-quality-loop`의 `references/photo-match.md`(3·8·9·14장 요점). 원본 파일·미디어·장면 데이터는 포함하지 않으며 엔진 바이너리에 링크되지 않습니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 the Cinematic City Blender contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## Rare-Works/game-assets — LOD 검사·텍스처 추정 (커밋 95e644cd) — MIT License
+
+- 저장소: https://github.com/Rare-Works/game-assets (커밋 `95e644cd25d22a3aa1d060efeed2322267bb769b`)
+- 저작권: Copyright (c) 2026 RareWorks
+- 사용 범위: `tools/lod_qa/`(LOD 색·실루엣 경고 기준과 텍스처 밉 추정을 재구현)와 `yunreal-asset-mesh`의 `references/lod-budgets.md`. 업스트림 코드·자산은 포함하지 않습니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 RareWorks
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## azakhary/humanoit — 스킬·문서 텍스트 (커밋 95906574) — MIT License
+
+- 저장소: https://github.com/azakhary/humanoit (커밋 `959065747c8c8a414a30b73dd648870ffa357086`)
+- 저작권: Copyright (c) 2026 Avetis Zakharyan and Humanoit contributors
+- 사용 범위: `yunreal-character-anim`의 `references/humanoit-character-qa.md`(점검 방법을 한국어로 재작성). 캐릭터·리그·DNA·모델·텍스처·도구는 포함하지 않습니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 Avetis Zakharyan and Humanoit contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## azakhary/humanoit — Soft Porcelain v1 피부 지도 3장 (커밋 31ebd492) — MIT License (Phase J-3)
 
 - 출처: https://github.com/azakhary/humanoit (커밋 `31ebd492d41543327421d4ff33850549b15a675b`), 파일은 프로젝트 공개 라이브러리에서 SHA-256 고정으로 받습니다.

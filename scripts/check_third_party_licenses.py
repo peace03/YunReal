@@ -41,6 +41,7 @@ EXTRA_REQUIRED = [
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
 ALLOWED_ORPHANS = [
+    "prithvi-web/cinematic-city-blender",  # tools/matchmove: rewritten photo solve and lighting notes
     "google/gnm head v4",  # tools/uncanny_head: offline input, never committed or shipped
     "microsoft/david",  # tools/uncanny_head: offline normal model, never committed or shipped
     "google-ai-edge/mediapipe",  # tools/uncanny_head: offline landmark model, never committed or shipped
