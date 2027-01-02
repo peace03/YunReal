@@ -971,6 +971,15 @@ void transform_strands(uint3 g : SV_DispatchThreadID) {
 #endif
     let k = max(length(KK), 1e-3);
     let U = KK / k;
+    // Not in the original: the hair of a new person stops curving where its arc points furthest down and falls straight
+    // from there. One arc of constant curvature cannot both follow the skull and hang.
+    var hang = 1e9;
+#ifdef YR_PERSON
+    if (tur == 0u) {
+        let down = -normalize(head_matrix()[1].xyz);
+        hang = max(atan2(dot(U, down), dot(T0, down)), 0.0) / k;
+    }
+#endif
     let V0 = normalize(hair_frame.eye - kok);
     let zk = dot(kok - hair_frame.eye, hair_frame.forward);
     let dpx = 2.0 * r0 * hair_frame.focus_distance / zk;
@@ -1070,10 +1079,10 @@ void transform_strands(uint3 g : SV_DispatchThreadID) {
     for (var j = 0u; j < mk; j++) {
         let t = (yA + float(j)) / bol;
         let s = pick(L * t, -0.0003 * clamp(1.33 - hair_frame.mm / 0.3, 0.0, 1.0), j == 0u && yA == 0.0);
-        let c = cos(k * s);
-        let sn = sin(k * s);
-        var P = kok + sn / k * T0 + (1.0 - c) / k * U;
+        let c = cos(k * min(s, hang));
+        let sn = sin(k * min(s, hang));
         var T = normalize(c * T0 + sn * U);
+        var P = kok + sn / k * T0 + (1.0 - c) / k * U + max(s - hang, 0.0) * T;
         if (esk && t > 0.45) {
             let a1 = k * 0.45 * L;
             let a2 = 1.25 * k * (t - 0.45) * L;
@@ -1202,7 +1211,9 @@ void transform_strands(uint3 g : SV_DispatchThreadID) {
     if (iz > 0.004) {
         for (var j = 0u; j < md; j++) {
             let s = pick(mb * L * float(j) / float(md - 1u), -0.0003 * clamp(1.33 - hair_frame.mm / 0.3, 0.0, 1.0), j == 0u);
-            let P = kok + sin(k * s) / k * T0 + (1.0 - cos(k * s)) / k * U;
+            let c = cos(k * min(s, hang));
+            let sn = sin(k * min(s, hang));
+            let P = kok + sn / k * T0 + (1.0 - c) / k * U + max(s - hang, 0.0) * (c * T0 + sn * U);
             let r = r0 * yaricapi(tur, float(j) / float(md - 1u));
             let yuk = max(dot(P - kok0, N), 0.0);
             let G = P - w0 * min(yuk / nw, 0.004);

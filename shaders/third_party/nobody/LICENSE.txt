@@ -4,6 +4,7 @@ Changed for YunReal: WGSL translated to Slang, public names in English, clothing
 left out; tables, control mesh, generated fields, hair strands and the fuzz table the original grows at start-up
 (src/kil) repacked into human_pool.yhpool (what every head shares: topology, the neutral template, skin cell fields, two
 optics tables) and adam58.yhuman (the original's own person). yr_extra.slang is new YunReal code.
+hair.slang also lets a new person's hair fall straight after its arc  (transform_strands).
 gnm_pool.yhpool, seorin.yhuman and kian.yhuman are made by tools/gnm_human from google/GNM and Meta MHR (both
 Apache-2.0) with the surface layer, strand and eye generators of Nobody.
 The C++ in engine/render/portrait/src follows the same source.

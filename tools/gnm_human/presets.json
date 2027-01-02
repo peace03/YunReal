@@ -2,11 +2,11 @@
   "seorin": {
     "gender": "female",
     "ethnicity": "asian",
-    "seed": 311,
-    "variety": 0.8,
+    "seed": 101,
+    "variety": 0.65,
     "age": 27,
-    "melanin": 0.75,
-    "blood": 0.85,
+    "melanin": 0.65,
+    "blood": 0.7,
     "iris": [
       0.4,
       0.36,
@@ -14,10 +14,6 @@
     ],
     "lid_fold_mm": 3.6,
     "lid_line": 0.35,
-    "hair_length": 5.0,
-    "hair_melanin": 1.6,
-    "brow_length": 0.75,
-    "beard": 0.0,
     "height": 1.64,
     "build": -0.3,
     "shirt": [
@@ -34,13 +30,46 @@
       "surprise": 2.4
     },
     "stubble": 0.0,
-    "smooth": true
+    "smooth": true,
+    "groom": {
+      "colour": [
+        1.25,
+        0.05
+      ],
+      "hair": {
+        "style": "bob",
+        "count": 45000,
+        "radius": 32,
+        "length": 320,
+        "cut": -118,
+        "parting": 24,
+        "shade": 1.0
+      },
+      "brow": {
+        "count": 1700,
+        "width": 0.75,
+        "length": 7.5,
+        "radius": 38,
+        "colour": [
+          2.2,
+          0.05
+        ]
+      },
+      "lash": [
+        1.15,
+        1.15
+      ]
+    },
+    "age_marks": 0.03,
+    "neck_marks": 0.15,
+    "mottle": 0.35,
+    "gloss": 0.65
   },
   "kian": {
     "gender": "male",
     "ethnicity": "white",
     "seed": 742,
-    "variety": 0.9,
+    "variety": 0.6,
     "age": 38,
     "melanin": 1.15,
     "blood": 0.85,
@@ -51,10 +80,6 @@
     ],
     "lid_fold_mm": 2.6,
     "lid_line": 0.45,
-    "hair_length": 1.3,
-    "hair_melanin": 0.7,
-    "brow_length": 1.0,
-    "beard": 0.7,
     "height": 1.8,
     "build": 0.2,
     "shirt": [
@@ -70,6 +95,47 @@
     "mouth": {
       "surprise": 2.4
     },
-    "stubble": 1.0
+    "stubble": 1.0,
+    "groom": {
+      "colour": [
+        0.62,
+        0.12
+      ],
+      "hair": {
+        "style": "crop",
+        "count": 90000,
+        "radius": 30,
+        "top": 32,
+        "sides": 7,
+        "shade": 0.85
+      },
+      "brow": {
+        "count": 1600,
+        "width": 0.95,
+        "length": 8,
+        "radius": 36,
+        "colour": [
+          0.95,
+          0.1
+        ]
+      },
+      "beard": {
+        "count": 5000,
+        "length": 1.1,
+        "radius": 38,
+        "colour": [
+          0.75,
+          0.1
+        ]
+      },
+      "lash": [
+        1.0,
+        1.0
+      ]
+    },
+    "age_marks": 0.4,
+    "neck_marks": 0.55,
+    "mottle": 0.75,
+    "gloss": 0.8
   }
 }

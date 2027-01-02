@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -100,6 +101,43 @@ def run(script, *args):
     subprocess.run([sys.executable, "-P", str(HERE / script), *map(str, args)], check=True, stdin=subprocess.DEVNULL)
 
 
+def age_marks(source, skin, preset):
+    """The marks of age of the source person (a man of 58) that skin_stats.py does not replace, at the preset's strength: the
+    atoms and tables of the skin round the eyes (named `ear_*` for historical reasons), the fine crinkle and the rough neck."""
+    face, neck = preset["age_marks"], preset["neck_marks"]
+    old = yrnb.read(source)
+    for name in ("ear_relief_atoms", "ear_colour_atoms"):
+        atoms = old[name].view(np.float32).copy()
+        atoms[:, 6:8] *= face  # amplitudes
+        skin[name] = atoms.view(np.uint32)
+    table = old["ear_map"].view(np.float32).copy().reshape(-1)
+    table[:384 * 4:4] *= face  # depth of the fine wrinkles round the eyes
+    table[3458 * 4:(3458 + 384) * 4:4] *= face
+    skin["ear_map"] = table.view(np.uint32).reshape(old["ear_map"].shape)
+    colours = skin["skin_colour_fields"].view(np.float16).copy()
+    colours[0, ..., 1] *= 0.3 + 0.7 * face  # crinkle
+    colours[1, ..., 3] *= neck
+    # Colour patches measured on him: keep `mottle` of their difference from the local mean.
+    mottle = preset["mottle"]
+    for layer in (1, 4):
+        for c in (0, 1):
+            even(colours[layer, ..., c], mottle, 20)
+    skin["skin_colour_fields"] = colours.view(np.uint16)
+    grids = skin["learned_grids"].view(np.float16).copy()
+    for c in (0, 1):
+        even(grids[0, ..., c], mottle, 5)
+    skin["learned_grids"] = grids.view(np.uint16)
+    fields = skin["skin_fields"].view(np.float16).copy()
+    fields[6:8, ..., :2] *= preset["gloss"]  # gloss and oil film
+    skin["skin_fields"] = fields.view(np.uint16)
+
+
+def even(a, keep, sigma):
+    """Keeps the share `keep` of what differs from the blurred map (in place)."""
+    flat = ndimage.gaussian_filter(np.nan_to_num(a.astype(np.float32)), sigma)
+    a[...] = flat + keep * (np.nan_to_num(a.astype(np.float32)) - flat)
+
+
 def person_settings(preset):
     """The 84 words of PersonSettings. `portrait_marks` 0 switches the constants of the 58-year-old off."""
     words = np.zeros(84, np.float32)
@@ -169,6 +207,7 @@ def main():
         old = yrnb.read(source)
         skin.update({name: np.zeros_like(old[name]) for name in (
             "crease_grid", "spot_grid", "groove_strokes", "dictionary_strokes", "relief_atoms", "colour_atoms")})
+    age_marks(source, skin, preset)
     skin["head_pose"] = np.eye(4, dtype=np.float32).view(np.uint32)
     np.savez(work / "skin.npz", **skin)
     np.savez(work / "settings.npz", person_settings=person_settings(preset))
@@ -181,7 +220,8 @@ def main():
     eye_parts.IRIS_TINT = tuple(preset["iris"])
     eye_parts.main(str(gnm_pool), str(work / "first.yhuman"), str(source), str(human_pool), str(work / "eyes.json"),
                    str(a.nobody / "src/goz/kapak.ts"), str(work / "eyes"), str(work / "eyes.npz"))
-    hair(work / "first.yhuman", preset, work / "hair.npz")
+    (work / "preset.json").write_text(json.dumps(preset), encoding="utf-8")
+    run("groom.py", model, work, gnm_pool, work / "first.yhuman", work / "preset.json", work / "hair.npz")
     final = work / "packed.yhuman"
     run("pack_gnm.py", *pack, final, "--eyes", work / "eyes.npz", "--hair", work / "hair.npz", *extra)
 
@@ -202,27 +242,6 @@ def main():
     header["person"] = {"name": a.name, "age": preset["age"],
                         "source": "parametric: google/GNM (Apache-2.0), Nobody surface layer (MIT), Meta MHR (Apache-2.0)"}
     w.write(ASSETS / f"{a.name}.yhuman", yhuman.HUMAN_MAGIC, header)
-
-
-def hair(person, preset, out):
-    """Length and darkness of the strands, and of the forms the renderer swaps in for them close up (words 4 and 6 of a
-    12-word row; row 0 holds weights). A beard of 0 leaves kind 1 too short to see."""
-    H = yrnb.read(person)
-
-    def scaled(kind, extent, pigment):
-        extent, pigment = extent.view(np.float16).astype(float), pigment.view(np.float16).astype(float)
-        for code, factor in ((0, preset["hair_length"]), (1, preset["beard"]), (2, preset["brow_length"])):
-            extent[kind == code, 0] *= max(factor, 0.002)  # a length of exactly 0 gives the hair pass NaN tiles
-            pigment[kind == code, 0] *= preset["hair_melanin"]
-        half = lambda v: v.astype(np.float16).view(np.uint16)  # noqa: E731
-        return half(extent), half(pigment)
-
-    extent, pigment = scaled(H["strand_kind"][:, 0] & 255, H["strand_extent"], H["strand_pigment"])
-    rows = H["close_up_strands"].copy()
-    near = rows[1:].view(np.uint32)
-    e, p = scaled(near[:, 7] & 255, near[:, 4:5].copy().view(np.uint16), near[:, 6:7].copy().view(np.uint16))
-    near[:, 4], near[:, 6] = e.view(np.uint32).reshape(-1), p.view(np.uint32).reshape(-1)
-    np.savez(out, strand_extent=extent, strand_pigment=pigment, close_up_strands=rows)
 
 
 if __name__ == "__main__":
