@@ -3838,3 +3838,9 @@ SOFTWARE.
 
 - 모델: `face_landmarker.task`(float16, SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`)
 - 사용 범위: `tools/uncanny_head/landmarks.py`가 로컬에서 얼굴 기준점을 찾을 때만 씁니다. 신원 식별에는 쓰지 않습니다.
+
+## paseriINU/reference-score (커밋 377e1a7c1068c4adbd468542b9ea42e24543e771) — MIT License
+
+- Copyright (c) 2026 ぱせりいぬ (paseriINU)
+- [원본 MIT 라이선스](https://github.com/paseriINU/reference-score/blob/377e1a7c1068c4adbd468542b9ea42e24543e771/LICENSE) 사본을 [tools/reference_score/LICENSE](tools/reference_score/LICENSE)에 포함합니다.
+- 사용 범위는 오프라인 시각 QA 채점기와 영역 편집 도구입니다.

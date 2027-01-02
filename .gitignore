@@ -36,6 +36,7 @@ dist/
 *.tmp
 temp/
 captures/
+/qa/gates/reference-score/
 *.exr
 *.png
 !tests/visual_golden/**/*.png

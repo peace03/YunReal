@@ -36,6 +36,7 @@ EXTRA_REQUIRED = [
     ("mhr", "facebookresearch/MHR"),  # Phase J-2: rig evaluation adapted in packs/body/tools/mhr_rig.py; model data is pack:body
     ("soft-porcelain", "azakhary/humanoit"),  # Phase J-3: three skin maps, modified, samples/skyline42/skin
     ("wobble-fx", "dxu/wobble-fx"),  # Interactive water: wave grid and bed light adapted in water_ripple.*
+    ("reference-score", "paseriinu/reference-score"),  # Phase 1: vendored visual QA tool
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -175,6 +176,7 @@ def self_test() -> int:
         "## facebookresearch/MHR — Apache\n\nhttps://x\n"
         "## azakhary/humanoit — MIT\n\nhttps://x\n"
         "## dxu/wobble-fx — MIT\n\nhttps://x\n"
+        "## paseriINU/reference-score — MIT\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

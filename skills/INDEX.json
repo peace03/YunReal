@@ -349,6 +349,10 @@
       "triggers": [
         "quality gate",
         "품질 게이트",
+        "reference score",
+        "reference-score",
+        "레퍼런스 점수",
+        "ref_score_capture",
         "refine",
         "개선 루프",
         "자동 보정",
@@ -375,7 +379,8 @@
         "checks"
       ],
       "references": [
-        "references/qa-and-playtest.md"
+        "references/qa-and-playtest.md",
+        "references/reference-score-loop.md"
       ],
       "path": ".claude/skills/yunreal-quality-loop/SKILL.md",
       "agents_path": ".agents/skills/yunreal-quality-loop/SKILL.md"

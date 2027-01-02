@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="img-src data: blob:; connect-src 'none'; font-src 'none'; media-src 'none'; frame-src 'none'; form-action 'none'">
+<title>リファレンススコア</title>
+<link rel="stylesheet" href="pick.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="絵">
+    <div id="tabs" role="group" aria-label="見る絵">
+      <button data-view="ref">見本</button><button data-view="now">いま</button><button data-view="over">重ねる</button>
+    </div>
+    <canvas id="cv" tabindex="0" aria-label="範囲を囲む絵"></canvas>
+    <p id="tip" role="status"></p>
+    <div id="zoom" role="group" aria-label="大きさ"><button data-zoom="out" aria-label="小さく">−</button><button data-zoom="fit">全体</button><button data-zoom="in" aria-label="大きく">＋</button></div>
+    <p id="legend"><span id="legend-three"><i class="both"></i>重なり<i class="ref"></i>見本だけ<i class="now"></i>いまだけ</span><span id="legend-map"><i class="both"></i>90点以上<i class="ref"></i>点が低いほど濃い</span></p>
+  </section>
+  <aside>
+    <h1>リファレンススコア</h1>
+    <div id="files">
+      <label class="slot">見本（100点）<span id="ref-name"></span><input id="ref-file" type="file" accept="image/*"></label>
+      <label class="slot">いまの絵<span id="now-name"></span><input id="now-file" type="file" accept="image/*"></label>
+    </div>
+    <p id="trial">お試しの絵：<button data-trial="before">直す前</button><button data-trial="after">直したあと</button></p>
+    <div id="sum"><p>全体 <strong id="all"></strong></p><p id="count"></p></div>
+    <ol id="list"></ol>
+    <ol id="auto"></ol>
+    <button id="add">細かく見たい場所を囲む</button>
+    <div id="save"><button id="down">範囲を保存</button><label class="link">範囲を開く<input id="json-file" type="file" accept=".json,application/json"></label><button id="undo" class="link">1つ戻す</button></div>
+    <p id="note">絵は、この画面の外へ送りません。囲んだ範囲は、保存して <code>score.py</code> に渡せます。</p>
+  </aside>
+</main>
+<script src="core.js"></script>
+<script src="whole.js"></script>
+<script src="pick.js"></script>
+</body>
+</html>
