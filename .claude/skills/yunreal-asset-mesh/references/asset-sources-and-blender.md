@@ -42,10 +42,10 @@ Blender로 메시·장면·프레임을 만들 때는 같은 폴더의 [`../blen
 
 1. 실행: `blender -b --factory-startup --python-exit-code 1 -P <script.py> -- --out <dir>` (`--python-exit-code 1`은 `-P`보다 앞에 둠, 창 금지).
 2. PRNG 시드는 상수로 고정합니다(`random.Random(SEED)`, Cycles `seed`). 같은 표는 같은 픽셀이어야 합니다.
-3. 물체와 컷은 표(PROPS·SHOTS)의 행으로만 추가합니다.
-4. 시험용 스위치(`--test`, 환경 변수 분기, 디버그 플래그)를 커밋하지 않습니다.
+3. 물체와 컷은 표(PROPS·SHOTS)의 행으로만 추가하고, 반복 프리미티브·재질 노드는 공용 팩토리 함수(`add(kind, loc, mat, **kw)`)와 공유 노드 헬퍼 1벌로 처리한다. 미사용 UI 워크스페이스와 여분의 헬퍼 스크립트는 생략한다.
+4. 시험용 스위치(`--test`, 환경 변수 분기, 디버그 플래그)를 커밋하지 않는다.
 5. 프레임 확인은 일회용 `-f`: `blender -b --factory-startup --python-exit-code 1 <scene.blend> -o <임시 폴더>/f_#### -f <n>` 후 임시 폴더 삭제.
-6. 여러 컷은 `scripts/contact_sheet.py`로 모아 봅니다.
+6. 여러 컷은 `scripts/contact_sheet.py`로 모아 본다. 오디오와 영상을 합칠 때는 `frame_end = round(DUR * fps)`와 오디오 샘플 수를 정확히 맞추고 muxer 스트림 강제 자르기 플래그를 쓰지 않는다.
 
 ## 4. E1 교훈 (정량)
 

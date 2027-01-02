@@ -272,7 +272,8 @@
         "skill"
       ],
       "references": [
-        "references/long-qa.md"
+        "references/long-qa.md",
+        "references/cpp-batch-rules.md"
       ],
       "path": ".claude/skills/yunreal-expert/SKILL.md",
       "agents_path": ".agents/skills/yunreal-expert/SKILL.md"
@@ -383,7 +384,8 @@
       ],
       "references": [
         "references/qa-and-playtest.md",
-        "references/reference-score-loop.md"
+        "references/reference-score-loop.md",
+        "references/nanolize-guard.md"
       ],
       "path": ".claude/skills/yunreal-quality-loop/SKILL.md",
       "agents_path": ".agents/skills/yunreal-quality-loop/SKILL.md"

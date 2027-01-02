@@ -32,3 +32,12 @@
 - **BGM 루프(오프라인 ACE-Step 1.5)**: `python -P scripts/yunreal.py setup --packs pack:bgm` → `python -P scripts/bgm_gen.py --build` → `python -P scripts/bgm_gen.py --prompt "..." --bpm 90 --seconds 30 --out <경로>.wav`. 게임·타 GPU 작업과 동시 실행 금지. 기본 `hq`(XL SFT 4B, ~35초/5GB), 빠른 `--quality turbo`(~10~15초/2.4GB). 옵션: `--source <기존.wav>`, `--master`(-16 LUFS, -1 dBTP). 결과는 `audio.verify_wav` `loop:true` 검사.
 - **SoundCue·버스 믹서(Phase G3-b)**: 큐 JSON은 `samples/audio/cues/*.cue.json` 참고(layer·random·switch·blend·sequence, `envelope_ms`는 loop와 동시 사용 불가). `AudioSource.clip`·`audio.cue_play`에 `cue:<경로>.cue.json?speed=8&material=metal`. 사전 확인 `audio.cue_render`, 스냅샷·RTPC·버스 볼륨 `audio.mixer`, 구간 음악 전환 `audio.music`.
 - **코어 텍스처(`pack:sfx-core`)**: `python -P scripts/sfx_core_gen.py --model-dir <가중치>` 출력 WAV를 큐에서 `sfxcore:<이름>|<대체 클립>`으로 참조.
+
+## 5. 오프라인 절차 오디오(Python `numpy`/`scipy`) 작성 규칙
+
+원본 참고: NVlabs/nanolize `nano-code2video/skill/references/audio.md`(Apache-2.0) 압축 규칙. 엔진 MCP로 충분할 때는 엔진 도구를 우선하며, 오프라인 Python 합성 WAV도 **git 커밋 금지** 및 **`audio.verify_wav` 통과 필수**(YunReal 규칙 우선).
+
+- **단일 헬퍼·벡터화**: `lp`/`hp`/`bp`를 따로 만들지 말고 `filt(x, fc, btype='low')` 1개로 통합하고, 시간축은 `span(d) = np.arange(round(d * SR)) / SR`로 재사용한다. 음고는 문자열 사전 대신 MIDI 정수와 코드 테이블을 쓴다.
+- **경계 클램핑 믹스**: `put(x, t0, g, pan)`에서 쓰기 인덱스를 `[0, N_SAMPLES)` 안으로 클램핑하고 리버브 테일은 `[:N_SAMPLES]`로 자른다.
+- **출력 직전 불변식 검사**: 저장 직전 `peak = float(np.max(np.abs(mix)))`에 대해 `assert np.isfinite(peak) and peak > 1e-3 and mix.shape == (2, N_SAMPLES)`로 NaN/Inf·무음·길이 불일치를 즉시 실패 처리한다(피크 정규화 0.88 기준).
+- **A/V 길이 정확 일치**: `N_FRAMES = round(DUR * FPS)`와 `N_SAMPLES = round(DUR * SR)`을 정확히 맞추고 muxer 자르기 플래그로 오차를 숨기지 않는다.

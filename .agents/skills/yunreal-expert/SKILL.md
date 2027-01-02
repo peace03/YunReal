@@ -3,13 +3,13 @@ name: yunreal-expert
 stage: [plan, art, dev, qa]
 triggers: [yunreal, 엔진, engine, mcp, 도메인, 라우터, router, 스킬, skill]
 summary: YunReal 엔진 작업의 첫 진입점(라우터)과 전 도메인 공통 MCP·가드레일 규칙
-references: [references/long-qa.md]
+references: [references/long-qa.md, references/cpp-batch-rules.md]
 description: YunReal 엔진 작업의 첫 진입점(라우터). 장면·렌더·성능·에셋·캐릭터·오디오·VFX·월드·품질 게이트 중 어느 도메인 스킬을 쓸지 고르고 엔진 MCP 사용 규칙을 알려 준다. Use for any YunReal engine / game scene / MCP tool request before picking a domain skill.
 ---
 
 # yunreal-expert — 도메인 라우터
 
-YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지) 작업 시작 시 이 표로 도메인 스킬을 고른다. 전체 기계 판독 색인은 `skills/INDEX.json`이며, 아래 표는 `python -P scripts/skills_sync.py`가 각 스킬 frontmatter에서 자동 생성한다. 장기 회귀 게이트(`tools/long_qa/`) 상세는 [`references/long-qa.md`](references/long-qa.md)를 읽는다.
+YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지) 작업 시작 시 이 표로 도메인 스킬을 고른다. 전체 기계 판독 색인은 `skills/INDEX.json`이며, 아래 표는 `python -P scripts/skills_sync.py`가 각 스킬 frontmatter에서 자동 생성한다. 장기 회귀 게이트(`tools/long_qa/`) 상세는 [`references/long-qa.md`](references/long-qa.md), 오프라인 C++ 배치·스트리밍 규칙은 [`references/cpp-batch-rules.md`](references/cpp-batch-rules.md)를 읽는다.
 
 ## 라우팅 표
 
