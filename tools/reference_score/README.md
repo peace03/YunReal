@@ -2,6 +2,8 @@
 
 Windows Python 3.10 이상에서 외부 가상 환경을 만들고, 저장소 루트에서 필요한 패키지를 설치한다. 모델 없이 캐릭터, 소품, 배경, 룩데브를 같은 방식으로 비교할 수 있다. [원본 및 변경 내역](SOURCE.md).
 
+카메라·조명·재질의 연속 값을 자동으로 맞추려면 [Phase 2 수치 최적화기](OPTIMIZER.md)를 사용한다.
+
 ```powershell
 python -m pip install -r tools/reference_score/requirements.txt
 python -X utf8 -B scripts/ref_score_capture.py --reference ref.png --self-check

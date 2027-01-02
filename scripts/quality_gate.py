@@ -69,7 +69,7 @@ def player_path(path):
 class Session:
     """One player process speaking MCP JSON-RPC over stdio."""
 
-    def __init__(self, exe, scene, log_path, width=1920, height=1080, validation=True):
+    def __init__(self, exe, scene, log_path, width=1920, height=1080, validation=True, *, hide_window=False):
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         self.log_path = log_path
         self.log = open(log_path, "w", encoding="utf-8", errors="replace")
@@ -80,7 +80,8 @@ class Session:
         if project:  # the engine's path guard then allows that one project folder, nothing else
             cmd += ["--project", project]
         self.p = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
-                                  text=True, encoding="utf-8", bufsize=1, env=vk_env())
+                                  text=True, encoding="utf-8", bufsize=1, env=vk_env(),
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if hide_window else 0)
         self.i = 0
         self.rpc("initialize", {})
 
