@@ -3,7 +3,7 @@ name: yunreal-character-anim
 stage: [art, dev]
 triggers: [캐릭터, character, 애니메이션, animation, anim, 리그, rig, 스키닝, skinning, bone, 모션, motion, 걷기, walk, 의복, 치마, cloth, 발 미끄러짐, foot slide, ozz, 불쾌한 골짜기, uncanny, 립싱크, lipsync, 표정, facial, 컷신, sequence]
 summary: 캐릭터 리그·클립·모션 QA·의복·머리카락·피부/얼굴·립싱크·코루틴/트랙 컷신
-references: [references/character-pipelines.md, references/blender-rig-anim-qa.md]
+references: [references/character-pipelines.md, references/blender-rig-anim-qa.md, references/humanoit-character-qa.md]
 description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·가중치 편집, 캐릭터 Conditioner, 클립 가져오기·편집·모션 QA, 캐릭터 구동, XPBD 의복, ARKit 52 얼굴·립싱크, 컷신. Use for character rigs, skinning, animation clips, motion QA, locomotion, cloth, facial blendshapes, lipsync and cutscenes.
 ---
 
@@ -39,3 +39,4 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 ## 연계
 
 - 무료 리깅 캐릭터(`opengame-gcd`)·LOD: `yunreal-asset-mesh`. 발소리·TTS: `yunreal-audio`. 숏 문법: `yunreal-scene`. 성능: `yunreal-perf`.
+- 얼굴·발 접지·의복 맞춤 점검법: [`references/humanoit-character-qa.md`](references/humanoit-character-qa.md).

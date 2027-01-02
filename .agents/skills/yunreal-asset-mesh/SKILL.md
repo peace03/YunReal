@@ -3,7 +3,7 @@ name: yunreal-asset-mesh
 stage: [art]
 triggers: [에셋, asset, import, 가져오기, glb, gltf, 메시, mesh, lod, 폴리곤, triangle, 압축, meshlet, conditioner, 다양체, manifold, 메시 린트, 생성 메시, trellis, game-assets, opengame-gcd, blender]
 summary: 외부 에셋 가져오기·Conditioner·메시 생성·LOD·압축·다양체 린트와 무료 에셋 규칙
-references: [blender_shots.py, references/asset-sources-and-blender.md, references/foliage-impostor.md, references/blender-qa-delivery.md]
+references: [blender_shots.py, references/asset-sources-and-blender.md, references/foliage-impostor.md, references/blender-qa-delivery.md, references/lod-budgets.md]
 description: YunReal 에셋 파이프라인 — glTF/GLB 가져오기, Asset Conditioner(콜라이더 프록시·provenance), 생성 메시 변환(TRELLIS 등), 절차 메시, meshoptimizer LOD·압축·meshlet, mesh.lint 다양체 검사. Use for importing assets, generating or optimizing meshes, LODs, compression and mesh lint.
 ---
 
@@ -40,3 +40,4 @@ Asset Conditioner 앞단 `tools/blender_qa/` 호출과 납품 검증 체크리�
 ## 연계
 
 - 장면 배치: `yunreal-scene`. 캐릭터 리깅·애니메이션: `yunreal-character-anim`. 성능 영향: `yunreal-perf`. 콜라이더 누락 보정: `yunreal-quality-loop`.
+- LOD 색·실루엣 검사와 GPU 비용 추정: [`references/lod-budgets.md`](references/lod-budgets.md).

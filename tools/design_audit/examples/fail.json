@@ -1,0 +1,10 @@
+{
+  "scope": ["HUD, 1280x720, bright snow background"],
+  "findings": [
+    {"priority": "P1", "class": "defect", "status": "open",
+     "pattern": "unreadable ammo count",
+     "evidence": "lower-right ammo digits, thin white text over snow without backing",
+     "harm": "player cannot read ammo in combat", "fix": "add a tinted backing behind the digits"}
+  ],
+  "unknowns": []
+}

@@ -40,10 +40,12 @@ EXTRA_REQUIRED = [
     ("blender-skills", "el4cteo/blender-skills"),  # Offline Blender QA scripts in tools/blender_qa/
     ("nanolize", "nvlabs/nanolize"),  # Selective guard/selfcheck/feedback tools in tools/nanolize_guard/
     ("cpp-3d-styles", "petergpt/cpp-3d-styles"),  # Selective look preset catalog/query in tools/look_presets/
+    ("mengto-skills", "mengto/skills"),  # Skill references and tools/design_audit/ (summarised, no upstream code)
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
 ALLOWED_ORPHANS = [
+    "prithvi-web/cinematic-city-blender",  # tools/matchmove: rewritten photo solve and lighting notes
     "google/gnm head v4",  # tools/uncanny_head: offline input, never committed or shipped
     "microsoft/david",  # tools/uncanny_head: offline normal model, never committed or shipped
     "google-ai-edge/mediapipe",  # tools/uncanny_head: offline landmark model, never committed or shipped
@@ -182,6 +184,7 @@ def self_test() -> int:
         "## EL4CTEO/blender-skills — MIT\n\nhttps://x\n"
         "## NVlabs/nanolize — Apache\n\nhttps://x\n"
         "## petergpt/cpp-3d-styles — MIT\n\nhttps://x\n"
+        "## MengTo/Skills — MIT\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

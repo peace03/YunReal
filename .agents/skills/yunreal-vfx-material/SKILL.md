@@ -3,7 +3,7 @@ name: yunreal-vfx-material
 stage: [art]
 triggers: [vfx, 이펙트, effect, 파티클, particle, effekseer, efkefc, 불꽃, 연기, smoke, 재질 그래프, material graph, procedural material, 녹슨, rust, 긁힘, scratch, 마모, 텍스처 베이크, bake, 노이즈 텍스처, 디졸브, dissolve, 충격파, shockwave]
 summary: 엔진 GPU 파티클(VfxRecipe)·Effekseer 변환·절차 재질 그래프 베이크·노이즈·셰이더 효과
-references: [references/shader-fx-details.md, references/pbr-and-trims.md]
+references: [references/shader-fx-details.md, references/pbr-and-trims.md, references/elemental-recipes.md]
 description: YunReal VFX·재질 — 엔진 GPU 파티클(VfxRecipe), Effekseer 런타임·변환, 절차 재질 그래프 베이크(긁힘·얼룩·먼지·녹), 노이즈 텍스처, 셰이더 효과(디졸브·충격파·유체). Use for particles, effects, dissolve, shockwave, Effekseer, material graphs, texture bakes and noise maps.
 ---
 
@@ -11,6 +11,8 @@ description: YunReal VFX·재질 — 엔진 GPU 파티클(VfxRecipe), Effekseer 
 
 셰이더 효과 파라미터(`surface_fx.set`, `screen_fx.set`, AgX 발광 제어)와 E4 정량 교훈은 [`references/shader-fx-details.md`](references/shader-fx-details.md)를 읽는다.
 실측 PBR 수치(금속·비금속·텍스처 검수)와 트림 시트·타일링 원칙은 [`references/pbr-and-trims.md`](references/pbr-and-trims.md)를 참고한다.
+
+불·물·얼음·번개 이펙트의 실루엣과 출발 레시피는 [`references/elemental-recipes.md`](references/elemental-recipes.md)를 읽는다.
 
 ## 언제
 
