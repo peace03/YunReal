@@ -65,7 +65,13 @@ struct ExtraOutput {
 ExtraOutput extra_fs(ExtraVarying v) {
     let view = normalize(S.eye - v.p);
     var n = normalize(v.n);
-    if (dot(n, view) < 0.0) {
+    // Turn the normal to the side of the triangle that is seen. Testing the smooth normal against the view instead turns it
+    // over along silhouettes and grazing surfaces, which draws black lines (the top of the tongue seen from the front).
+    var face = cross(ddx(v.p), ddy(v.p));
+    if (dot(face, view) < 0.0) {
+        face = -face;
+    }
+    if (dot(n, face) < 0.0) {
         n = -n;
     }
     let gloss = v.material.w;

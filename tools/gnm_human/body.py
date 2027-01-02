@@ -78,9 +78,12 @@ def head_mesh(head, skin):
 
 
 def collar_height(p):
-    """Height (m, renderer frame) of the crew neck round the neck axis: lower in front than behind."""
+    """Height (m, renderer frame) of the crew neck round the neck axis: lower in front than behind, and rising to the shoulders
+    at the sides, where the shoulders of the body reach higher than the neckline."""
     front = np.cos(np.arctan2(p[..., 0], p[..., 2] + 0.01))
-    return -0.163 - 0.022 * np.clip(front, 0, 1) ** 2 + 0.004 * np.clip(-front, 0, 1)
+    side = np.clip((np.abs(p[..., 0]) - 0.04) / 0.06, 0, 1)
+    rise = 0.028 * side * side * (3 - 2 * side)
+    return -0.163 - 0.022 * np.clip(front, 0, 1) ** 2 + 0.004 * np.clip(-front, 0, 1) + rise
 
 
 def shell(x, t, material):
@@ -140,7 +143,8 @@ def figure(folder, preset, skin, head, eyes):
     """The MHR body below the head rim, clothed and welded to it. `skin`: GNM control skin, `eyes`: eyeball centres, both placed."""
     rig = MhrRig.load(str(folder), 1)
     tape = Tape(rig)
-    want = mhr_body.targets(tape.measure(*rig.body()), {"height": preset["height"], "build": preset["build"]})
+    options = {"height": preset["height"], "build": preset["build"], **preset.get("body", {})}
+    want = mhr_body.targets(tape.measure(*rig.body()), options)
     (identity, scales), _ = mhr_body.solve(rig, tape, want)
     vertices, joints = rig.body(identity, scales)
     bones, influences = mhr_body.convert(rig, vertices, joints)
