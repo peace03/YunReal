@@ -303,10 +303,12 @@ static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
             cmd.set_storage_buffer(0, 8, d.mesh->pivots.is_valid() ? d.mesh->pivots : st.pivot_dummy);
         } else {
             cmd.set_texture(0, 4, s.impostor.albedo_alpha);
-            cmd.set_texture(0, 5, s.impostor.normal_thickness);
-            cmd.set_texture(0, 6, ctx.white);
+            if (!d.shadow) {
+                cmd.set_texture(0, 5, s.impostor.normal_thickness);
+                cmd.set_texture(0, 6, ctx.white);
+                cmd.set_storage_buffer(0, 8, st.pivot_dummy);
+            }
             cmd.set_index_buffer(st.quad_ib, 0, true);
-            if (!d.shadow) cmd.set_storage_buffer(0, 8, st.pivot_dummy); // camera impostor layout has binding 8
         }
         cmd.set_sampler(0, 7, ctx.sampler);
         cmd.draw_indexed_indirect(st.args, static_cast<u64>(d.arg) * 5u * sizeof(u32), 1u);

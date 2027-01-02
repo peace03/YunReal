@@ -1,4 +1,4 @@
-"""Measure legacy and depth-corrected impostors in the same forest."""
+"""Measure legacy and camera-only depth-corrected impostors in the same forest."""
 
 import argparse
 from contextlib import contextmanager
@@ -68,14 +68,16 @@ def validate_profile(row, mode):
     assert (mode != "mesh") == bool(foliage["impostor_instances"]), foliage
 
 
-def measure(exe, scenes, player_class, out, temp):
+def measure(exe, scenes, player_class, gpu_background, out, temp):
     runs = {mode: [] for mode in MODES}
     for rotation in range(3):
         for mode in MODES[rotation:] + MODES[:rotation]:
+            background = gpu_background()
             with open_player(player_class, exe, scenes[mode], mode, False, temp / f"{mode}.log") as player:
                 row = profile(player, 300, 600)
                 validate_profile(row, mode)
                 assert row["frames_sampled"] == 300 and row["warmup_frames"] == 600
+                row["gpu_background_pct"] = background
                 row["pass_samples"] = [
                     {gpu_pass["pass_name"]: gpu_pass["gpu_time_ms"] for gpu_pass in profile(player, 1, 0)["passes"]}
                     for _ in range(7)
@@ -102,7 +104,7 @@ def capture(exe, scenes, player_class, out, temp):
     draw = ImageDraw.Draw(canvas)
     font_path = Path(os.environ.get("WINDIR", "")) / "Fonts/malgun.ttf"
     font = ImageFont.truetype(str(font_path), 23) if font_path.is_file() else None
-    labels = ("LOD1 메시", "기존 임포스터", "임포스터 + PDO") if font else ("LOD1", "Legacy Impostor", "Impostor + PDO")
+    labels = ("LOD1 메시", "기존 임포스터", "카메라 PDO") if font else ("LOD1", "Legacy Impostor", "Camera PDO")
     rows = (
         ("near_a", (440, 105, 1480, 1005), "시점 A · 전환점 직후", "View A"),
         ("near_a", (580, 644, 1340, 1034), "시점 A · 줄기와 지면 그림자 확대", "View A contact"),
@@ -134,13 +136,13 @@ def main():
     os.environ.pop("YR_IMPOSTOR_BAKE_DIR", None)
     forest = run_path(str(ROOT / "docs/experiments/octahedral_impostor/compare_forest.py"))
     baker = forest["load_script"]("impostor_bake", "tools/impostor/bake.py")
-    player_class = run_path(str(ROOT / "scripts/perf_gate.py"))["Player"]
+    perf = run_path(str(ROOT / "scripts/perf_gate.py"))
     with tempfile.TemporaryDirectory(prefix="pdo-forest-", dir=out) as folder:
         temp = Path(folder)
         original, _ = forest["cases"](temp, baker)
         scenes = {"mesh": original["mesh"], "legacy": original["impostor"], "pdo": original["impostor"]}
-        measure(exe, scenes, player_class, out, temp)
-        capture(exe, near_scenes(scenes, baker), player_class, out, temp)
+        measure(exe, scenes, perf["Player"], perf["gpu_background"], out, temp)
+        capture(exe, near_scenes(scenes, baker), perf["Player"], out, temp)
 
 
 if __name__ == "__main__":

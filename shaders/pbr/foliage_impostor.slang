@@ -271,12 +271,6 @@ struct ImpostorShadowVaryings {
     nointerpolation uint3 cells : TEXCOORD2;
     nointerpolation float3 weights : TEXCOORD3;
     nointerpolation float2 fades : TEXCOORD4;
-#ifdef YR_IMPOSTOR_PDO
-    float3 q : TEXCOORD5;
-    float3 world : TEXCOORD6;
-    nointerpolation float3 local_ray : TEXCOORD7;
-    nointerpolation float radius : TEXCOORD8;
-#endif
 };
 
 [shader("vertex")]
@@ -286,12 +280,10 @@ ImpostorShadowVaryings vs_shadow(uint vertex_id : SV_VulkanVertexID, uint instan
     float3 center = inst.position + foliage_rotate_yaw(species1.xyz * inst.scale, inst.yaw);
     ImpostorCorner c = impostor_corner(foliage_rotate_yaw(light_dir.xyz, -inst.yaw), vertex_id);
     float3 world = center + foliage_rotate_yaw(c.q * radius, inst.yaw);
-#ifndef YR_IMPOSTOR_PDO
     // Push per meter above the base (linear: exact across the quad); a tall-bounds floor of 0.5 R
     // keeps low, wide plants from tilting the caster to the light.
     float slope = kShadowPush * radius / max(center.y - inst.position.y, 0.5f * radius);
     world -= light_dir.xyz * (slope * (world.y - inst.position.y));
-#endif
     ImpostorShadowVaryings o;
     o.position = mul(view_proj, float4(world, 1.0f));
     o.local01 = float4(c.l[0], c.l[1]);
@@ -299,41 +291,17 @@ ImpostorShadowVaryings vs_shadow(uint vertex_id : SV_VulkanVertexID, uint instan
     o.cells = c.cells;
     o.weights = c.weights;
     o.fades = foliage_lod_fades(distance(camera_pos.xyz, inst.position));
-#ifdef YR_IMPOSTOR_PDO
-    o.q = c.q;
-    o.world = world;
-    o.local_ray = foliage_rotate_yaw(light_dir.xyz, -inst.yaw);
-    o.radius = radius;
-#endif
     return o;
 }
 
 [shader("fragment")]
-#ifdef YR_IMPOSTOR_PDO
-float fs_shadow(ImpostorShadowVaryings input) : SV_Depth {
-#else
 void fs_shadow(ImpostorShadowVaryings input) {
-#endif
     if (!foliage_dither_keep(input.fades, input.position.xy)) {
         discard;
     }
     float2 grad_x = ddx(input.local01.xy) * float2(0.5f, -0.5f) / float(kImpostorGrid);
     float2 grad_y = ddy(input.local01.xy) * float2(0.5f, -0.5f) / float(kImpostorGrid);
     float alpha = 0.0f;
-#ifdef YR_IMPOSTOR_PDO
-    float offset = 0.0f;
-    float mip = impostor_mip(grad_x, grad_y);
-    for (uint k = 0u; k < 3u; ++k) {
-        ImpostorSample surface = impostor_surface(input.cells[k], input.q, input.local_ray, mip);
-        float covered = surface.albedo.a * input.weights[k];
-        alpha += covered;
-        offset += covered * surface.offset;
-    }
-    if (foliage_impostor_alpha_clip(alpha, input.position.xy, mip)) discard;
-    float3 world = input.world + light_dir.xyz * (input.radius * offset / max(alpha, 1e-6f));
-    float4 clip = mul(view_proj, float4(world, 1.0f));
-    return saturate(clip.z / clip.w);
-#else
     for (uint k = 0u; k < 3u; ++k) {
         float2 l = k == 0u ? input.local01.xy : (k == 1u ? input.local01.zw : input.local2);
         if (all(abs(l) <= 1.0f)) {
@@ -344,5 +312,4 @@ void fs_shadow(ImpostorShadowVaryings input) {
     if (foliage_impostor_alpha_clip(alpha, input.position.xy, impostor_mip(grad_x, grad_y))) {
         discard;
     }
-#endif
 }

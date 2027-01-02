@@ -80,14 +80,17 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
     const char* grid = std::getenv("YR_IMPOSTOR_GRID");
     impostor_pdo = pdo != nullptr && std::string_view(pdo) == "1";
     impostor_grid = impostor_pdo && grid != nullptr && std::string_view(grid) == "12" ? 12u : kFoliageImpostorGrid;
-    std::vector<std::string> defines;
-    if (impostor_pdo) {
-        defines = {"YR_IMPOSTOR_PDO=1", "YR_IMPOSTOR_GRID=" + std::to_string(impostor_grid)};
+    std::vector<std::string> grid_defines;
+    if (impostor_grid != kFoliageImpostorGrid) {
+        grid_defines.push_back("YR_IMPOSTOR_GRID=" + std::to_string(impostor_grid));
     }
+    auto surface_defines = grid_defines;
+    if (impostor_pdo) surface_defines.push_back("YR_IMPOSTOR_PDO=1");
     struct Entry {
         const char* file;
         const char* entry;
         rhi::ShaderStage stage;
+        bool shadow = false;
     };
     static constexpr Entry kEntries[] = {
         {"foliage_impostor.slang", "vs_main", rhi::ShaderStage::Vertex},
@@ -97,14 +100,15 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
         {"foliage_impostor_bake.slang", "fs_bake", rhi::ShaderStage::Fragment},
         {"foliage_impostor_bake.slang", "cs_dilate", rhi::ShaderStage::Compute},
         {"foliage_impostor_bake.slang", "cs_downsample", rhi::ShaderStage::Compute},
-        {"foliage_impostor.slang", "vs_shadow", rhi::ShaderStage::Vertex},     // 7
-        {"foliage_impostor.slang", "fs_shadow", rhi::ShaderStage::Fragment},   // 8
+        {"foliage_impostor.slang", "vs_shadow", rhi::ShaderStage::Vertex, true},   // 7
+        {"foliage_impostor.slang", "fs_shadow", rhi::ShaderStage::Fragment, true}, // 8
     };
     std::array<rhi::ShaderHandle, std::size(kEntries)> sh{};
     for (usize i = 0; i < sh.size(); ++i) {
         const Entry& e = kEntries[i];
         auto s = compile_pbr_shader(device, compiler, shader_dir, e.file, e.entry, e.stage,
-                                    std::string("pbr_foliage_impostor_") + e.entry, reversed_z, defines);
+                                    std::string("pbr_foliage_impostor_") + e.entry, reversed_z,
+                                    e.shadow ? grid_defines : surface_defines);
         if (!s) return std::unexpected(s.error());
         shaders.push_back(*s); // destroy() frees them on failure too
         sh[i] = *s;
@@ -128,7 +132,7 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
         {.vertex_shader = sh[7], .fragment_shader = sh[8],
          .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer),
                       foliage_bind(2, BK::StorageBufferSrv), foliage_bind(3, BK::StorageBufferSrv),
-                      foliage_bind(4, BK::TextureSrv), foliage_bind(5, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
+                      foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
          .color_formats = {}, .depth_format = rhi::Format::D32_FLOAT, .cull_back = false,
          .debug_name = "pbr_foliage_impostor_shadow_pso", .depth_compare = rhi::CompareOp::LessOrEqual,
          .depth_bias = 100, .slope_scaled_depth_bias = 1.5f});
