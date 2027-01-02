@@ -3,7 +3,7 @@ name: yunreal-world
 stage: [dev]
 triggers: [지형, terrain, 복셀, voxel, 동굴, 날씨, weather, 빗, rain, 안개, fog, 바람, wind, 수면, water, 바다, 식생, foliage, 나무, tree, scatter, 내비, nav, 길찾기, ai 에이전트, door, 상호작용, interact, 서사, narrative, 퀘스트]
 summary: 지형·복셀 덧씌움·날씨·식생 산포·내비/AI·상호작용·서사/포렌식과 환경 간접 통제
-references: [references/indirect-control-world.md, references/foliage-impostor-lod.md]
+references: [references/indirect-control-world.md, references/foliage-impostor-lod.md, references/weather-physical-values.md]
 description: YunReal 월드·게임플레이 — 지형 생성(클립맵·32레이어), 복셀 덧씌움(동굴·파괴), 날씨(맑음·비·안개·폭풍), 식생 산포, 내비·AI, 문·밸브 상호작용, 서사·포렌식. Use for terrain, voxels, weather, foliage, navigation, AI agents, interaction and narrative.
 ---
 
@@ -11,6 +11,7 @@ description: YunReal 월드·게임플레이 — 지형 생성(클립맵·32레�
 
 월드 간접 통제(환경 유도·압박/개방·60fps 초점)와 NPC/군중 보폭-속도 동기화 상세는 [`references/indirect-control-world.md`](references/indirect-control-world.md)를 읽는다.
 원경 나무·소품의 전환 거리는 [`references/foliage-impostor-lod.md`](references/foliage-impostor-lod.md)에서 정한다.
+강수·젖음·눈·안개 물리 기준값과 Blender→엔진 날씨 마스크 전달 원칙은 [`references/weather-physical-values.md`](references/weather-physical-values.md)를 참고한다.
 
 ## 언제
 

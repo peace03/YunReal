@@ -3844,3 +3844,34 @@ SOFTWARE.
 - Copyright (c) 2026 ぱせりいぬ (paseriINU)
 - [원본 MIT 라이선스](https://github.com/paseriINU/reference-score/blob/377e1a7c1068c4adbd468542b9ea42e24543e771/LICENSE) 사본을 [tools/reference_score/LICENSE](tools/reference_score/LICENSE)에 포함합니다.
 - 사용 범위는 오프라인 시각 QA 채점기와 영역 편집 도구입니다.
+
+## EL4CTEO/blender-skills (커밋 b41afe28b202d88502666979493aaf093e3fccef) — MIT License
+
+- 저장소: https://github.com/EL4CTEO/blender-skills (커밋 `b41afe28b202d88502666979493aaf093e3fccef`)
+- 저작권: Copyright (c) 2026 EL4CTEO
+- [원본 MIT 라이선스](https://github.com/EL4CTEO/blender-skills/blob/b41afe28b202d88502666979493aaf093e3fccef/LICENSE) 사본을 [tools/blender_qa/LICENSE](tools/blender_qa/LICENSE)에 포함합니다.
+- 사용 범위: `tools/blender_qa/`의 오프라인 Blender QA 스크립트 10종(`qa_check.py`, `review_shots.py`, `make_lods.py`, `mesh_stats.py`, `texel_density.py`, `uv_pack.py`, `rig_check.py`, `stress_poses.py`, `loop_check.py`, `retarget.py`)과 최소 공통 헬퍼 `_bpyx.py`, 및 스킬 레퍼런스의 물리·조명·날씨·검증 기준값 정리. 엔진 바이너리에는 링크되지 않습니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 EL4CTEO
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
