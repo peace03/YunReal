@@ -2168,7 +2168,7 @@ void resolve_tiles_near(uint3 ks : SV_GroupID, uint3 yer : SV_GroupThreadID) {
         T = T1 * (1.0 - k * a);
     }
     textureStore(hair_output, px, float4(C + T * deri.rgb, deri.a));
-    zYaz(px, derinCik(z1, zd, px));
+    zYaz(px, derinCik(z1, zd, px), 1.0 - T);
 }
 [shader("compute")]
 [numthreads(8, 8, 1)]
@@ -2337,12 +2337,17 @@ void resolve_tiles(uint3 ks : SV_GroupID, uint3 yer : SV_GroupThreadID) {
         T = T1 * (1.0 - k * a);
     }
     textureStore(hair_output, px, float4(C + T * deri.rgb, deri.a));
-    zYaz(px, derinCik(z1, zd, px));
+    zYaz(px, derinCik(z1, zd, px), 1.0 - T);
 }
 [[vk::binding(12, 0)]] Texture2D<float> depth_tex;
 [[vk::binding(22, 0)]] [[vk::image_format("r32ui")]] RWTexture2D<uint> hair_depth_rw;
-void zYaz(int2 p, float z) {
-    textureStore(hair_depth_rw, p, uint4(asuint(z), 0u, 0u, 0u));
+void zYaz(int2 p, float z, float cover) {
+    var bits = asuint(z);
+#ifdef YR_PERSON
+    // YunReal: the low byte of the depth carries the coverage of the pixel for the composition over another picture.
+    bits = (bits & ~255u) | uint(255.0 * (textureLoad(depth_tex, p, 0) > 0.0 ? 1.0 : saturate(cover)) + 0.5);
+#endif
+    textureStore(hair_depth_rw, p, uint4(bits, 0u, 0u, 0u));
 }
 float deriz(int2 p) {
     return 0.05 / max(textureLoad(depth_tex, p, 0), 0.0005);

@@ -1166,6 +1166,17 @@
             "revealed": { "type": "boolean", "default": false }
           }
         },
+        "PortraitPerson": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Experimental: a virtual person (.yhuman) drawn by the portrait renderer over the scene; the Transform places the soles and the yaw.",
+          "properties": {
+            "person": { "type": "string" },
+            "pool": { "type": "string" },
+            "shaders": { "type": "string" },
+            "hair": { "type": "boolean", "default": true }
+          }
+        },
         "ForensicOverlay": {
           "type": "object",
           "additionalProperties": false,

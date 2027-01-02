@@ -62,6 +62,7 @@ void apply_scene_components(flecs::entity e, const ecs::SceneComponents& sc) {
     if (sc.forensic_scan) e.set<ecs::ForensicScan>(*sc.forensic_scan);
     if (sc.forensic_scannable) e.set<ecs::ForensicScannable>(*sc.forensic_scannable);
     if (sc.forensic_overlay) e.set<ecs::ForensicOverlay>(*sc.forensic_overlay);
+    if (sc.portrait_person) e.set<ecs::PortraitPerson>(*sc.portrait_person);
     if (sc.forensic_hologram) e.set<ecs::ForensicHologram>(*sc.forensic_hologram);
     if (sc.forensic_timeline) e.set<ecs::ForensicTimeline>(*sc.forensic_timeline);
     if (sc.destructible) e.set<ecs::Destructible>(*sc.destructible);
@@ -127,6 +128,7 @@ void apply_scene_components(flecs::entity e, const ecs::SceneComponents& sc) {
     if (const auto* c = e.try_get<ecs::ForensicScan>()) sc.forensic_scan = *c;
     if (const auto* c = e.try_get<ecs::ForensicScannable>()) sc.forensic_scannable = *c;
     if (const auto* c = e.try_get<ecs::ForensicOverlay>()) sc.forensic_overlay = *c;
+    if (const auto* c = e.try_get<ecs::PortraitPerson>()) sc.portrait_person = *c;
     if (const auto* c = e.try_get<ecs::ForensicHologram>()) sc.forensic_hologram = *c;
     if (const auto* c = e.try_get<ecs::ForensicTimeline>()) sc.forensic_timeline = *c;
     if (const auto* c = e.try_get<ecs::Destructible>()) sc.destructible = *c;

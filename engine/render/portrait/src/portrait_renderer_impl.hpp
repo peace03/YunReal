@@ -16,6 +16,9 @@ public:
 
     [[nodiscard]] Result<void> record(rhi::IRhiCommandList& cmd, const PortraitView& view) override;
     void reset_history() override;
+    [[nodiscard]] Result<void> composite(rhi::IRhiCommandList& cmd, rhi::TextureHandle target, rhi::Format target_format,
+                                         rhi::TextureHandle scene_depth, f32 depth_limit) override;
+    [[nodiscard]] f32 foot_height() const noexcept override;
     [[nodiscard]] Mat4 rest_pose() const override { return rest_pose_; }
     [[nodiscard]] rhi::TextureHandle output() const noexcept override { return pool_->result; }
     [[nodiscard]] u64 memory_bytes() const noexcept override { return gpu_.memory_bytes(); }
@@ -42,6 +45,9 @@ private:
     void create_extra(const PortraitPackage& package, const PortraitMesh& mesh);
     void set_mouth(f32 open);
     void draw_extra(rhi::IRhiCommandList& cmd);
+
+    // portrait_composite.cpp
+    void matte(rhi::IRhiCommandList& cmd);
 
     // portrait_frame.cpp
     void update_geometry(rhi::IRhiCommandList& cmd, bool moved);
@@ -93,6 +99,9 @@ private:
     std::vector<f32> mouth_shift_, extra_stream_, extra_shift_;
     rhi::BufferHandle shift_vectors_, extra_vertices_, extra_indices_;
     u32 extra_index_count_ = 0;
+    rhi::TextureHandle half_scene_{}, half_motion_{}; ///< close-ups shade the skin at half rate
+    rhi::TextureHandle matte_{};
+    rhi::BufferHandle composite_limit_{};
     f32 mouth_open_ = 0.0f;
 
     // State

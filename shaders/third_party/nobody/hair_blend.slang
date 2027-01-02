@@ -23,5 +23,16 @@ struct Cik {
 [shader("fragment")]
 Cik fs(float4 p : SV_Position) {
     let q = int2(p.xy);
-    return Cik(textureLoad(hair_colour_tex, q, 0), asfloat(textureLoad(hair_depth, q, 0).x));
+    var bits = textureLoad(hair_depth, q, 0).x;
+#ifdef YR_PERSON
+    bits &= ~255u; // the coverage, see zYaz in hair.slang
+#endif
+    return Cik(textureLoad(hair_colour_tex, q, 0), asfloat(bits));
 }
+#ifdef YR_PERSON
+// YunReal (not part of the port): coverage of the tiles that hair touches, for the matte.
+[shader("fragment")]
+float4 matte_fs(float4 p : SV_Position) : SV_Target0 {
+    return float4(float(textureLoad(hair_depth, int2(p.xy), 0).x & 255u) / 255.0);
+}
+#endif

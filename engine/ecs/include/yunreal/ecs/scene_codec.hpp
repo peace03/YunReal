@@ -73,6 +73,7 @@ struct SceneComponents {
     std::optional<ForensicScan> forensic_scan;
     std::optional<ForensicScannable> forensic_scannable;
     std::optional<ForensicOverlay> forensic_overlay;
+    std::optional<PortraitPerson> portrait_person;
     std::optional<ForensicHologram> forensic_hologram;
     std::optional<ForensicTimeline> forensic_timeline;
     std::optional<Destructible> destructible;
@@ -198,6 +199,7 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "ForensicScan", &T::forensic_scan,
         "ForensicScannable", &T::forensic_scannable,
         "ForensicOverlay", &T::forensic_overlay,
+        "PortraitPerson", &T::portrait_person,
         "ForensicHologram", &T::forensic_hologram,
         "ForensicTimeline", &T::forensic_timeline,
         "Destructible", &T::destructible,

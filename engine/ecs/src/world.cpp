@@ -32,6 +32,8 @@ void World::register_core_components() {
         .member<uint32_t>("shadow_resolution")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<PortraitPerson>("yr.PortraitPerson"); // strings: opaque
+
     world_.component<PointLight>("yr.PointLight")
         .member<float>("color", 3)
         .member<float>("intensity_lumens")

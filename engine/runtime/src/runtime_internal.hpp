@@ -765,6 +765,13 @@ struct EngineRuntime::Impl {
         void operator()(ForensicsRuntime* p) const noexcept;
     };
     std::unique_ptr<ForensicsRuntime, ForensicsRuntimeDeleter> forensics;
+    // PortraitPerson components (runtime_portrait.cpp); nothing exists while the scene has none.
+    struct PortraitRuntime;
+    struct PortraitRuntimeDeleter {
+        void operator()(PortraitRuntime* p) const noexcept;
+    };
+    std::unique_ptr<PortraitRuntime, PortraitRuntimeDeleter> portraits;
+    [[nodiscard]] Result<void> composite_portraits(const glm::vec3& eye, const glm::mat4& view, const glm::mat4& proj);
     /// Per rendered frame before the scene draws are collected: timeline key / scrub (rigid tracks
     /// are posed for this render only and restored by end_forensics_frame).
     void begin_forensics_frame();

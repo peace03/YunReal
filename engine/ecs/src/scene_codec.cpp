@@ -31,6 +31,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.mesh_renderer.has_value()) {
         e.set<MeshRenderer>(*sc.mesh_renderer);
     }
+    if (sc.portrait_person.has_value()) {
+        e.set<PortraitPerson>(*sc.portrait_person);
+    }
     if (sc.directional_light.has_value()) {
         e.set<DirectionalLight>(*sc.directional_light);
     }
@@ -225,6 +228,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<MeshRenderer>()) {
         sc.mesh_renderer = e.get<MeshRenderer>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<PortraitPerson>()) {
+        sc.portrait_person = e.get<PortraitPerson>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<DirectionalLight>()) {

@@ -1029,6 +1029,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             (void)render_graph.mark_output(res_name);
         }
     }
+    // The portrait composite reads the depth after the graph.
+    if (world.raw().count<ecs::PortraitPerson>() != 0) (void)render_graph.mark_output("depth");
     zone_register.end();
     if (auto r = [&] {
             YR_PROFILE_SCOPE("compile_graph");
@@ -1048,6 +1050,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 
     if (auto r = upscale_frame(); !r) {
+        return std::unexpected(r.error());
+    }
+    if (auto r = composite_portraits(cam_pos, view, proj_unjittered); !r) {
         return std::unexpected(r.error());
     }
 

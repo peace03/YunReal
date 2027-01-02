@@ -62,6 +62,11 @@ struct ExtraOutput {
 };
 
 [shader("fragment")]
+float4 extra_matte_fs(ExtraVarying v) : SV_Target0 {
+    return float4(1.0);
+}
+
+[shader("fragment")]
 ExtraOutput extra_fs(ExtraVarying v) {
     let view = normalize(S.eye - v.p);
     var n = normalize(v.n);

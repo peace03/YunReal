@@ -30,6 +30,7 @@ struct PortraitView {
     f32 fill_pitch = 15.0f;
     Vec3 key_tint{1.0f}; ///< multiplies the colour of the key soft box
     f32 mouth_open = 0.0f; ///< 0 = closed, 1 = the packaged open mouth (persons with "mouth_open_shift")
+    bool matte = false;    ///< also write the coverage of the person, for composite() over another picture
 };
 
 /// Puts the key soft box where a directional light of a scene is, fixed in the world whatever the camera does, and drops
@@ -92,6 +93,13 @@ public:
     /// Records one frame into an open command list (outside any render pass). History builds up over frames; when another
     /// person of the pool recorded the last frame, this one starts with a camera cut (its light maps keep their history).
     [[nodiscard]] virtual Result<void> record(rhi::IRhiCommandList& cmd, const PortraitView& view) = 0;
+    /// Draws the person of the last record() over `target`, a render target of another renderer's picture seen with the
+    /// same camera. The record() must have had `matte` set and `backdrop` 0. Pixels where `scene_depth` (reverse Z) is
+    /// nearer than `depth_limit` keep what they show.
+    [[nodiscard]] virtual Result<void> composite(rhi::IRhiCommandList& cmd, rhi::TextureHandle target, rhi::Format target_format,
+                                                 rhi::TextureHandle scene_depth, f32 depth_limit) = 0;
+    /// Height (m, package frame) of the lowest point of the person: the soles of a person with a body, 0 without one.
+    [[nodiscard]] virtual f32 foot_height() const noexcept = 0;
     /// Drops all temporal history (camera cut).
     virtual void reset_history() = 0;
     /// Head pose the person was measured in.

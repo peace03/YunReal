@@ -66,6 +66,7 @@ Result<void> PortraitRendererImpl::record(rhi::IRhiCommandList& cmd, const Portr
     if (has_hair()) lash_shadow(cmd);
     eyes(cmd);
     post(cmd);
+    if (view.matte) matte(cmd);
 
     last_view_ = view;
     last_patch_ = weight;
@@ -213,9 +214,22 @@ void PortraitRendererImpl::visibility_ids(rhi::IRhiCommandList& cmd, rhi::Buffer
 void PortraitRendererImpl::visibility(rhi::IRhiCommandList& cmd) {
     const u32 w = pool_->desc.width, h = pool_->desc.height;
     visibility_ids(cmd, scene_constants_, false, "visibility");
+    const bool half = scene_data_.checkerboard > 0.5f;
+    if (half && !half_scene_.is_valid()) {
+        half_scene_ = gpu_.texture({.width = (w + 1) / 2, .height = h, .format = Format::RGBA16_FLOAT, .render_target = true, .debug_name = "portrait_half_scene"});
+        half_motion_ = gpu_.texture({.width = (w + 1) / 2, .height = h, .format = Format::RG16_FLOAT, .render_target = true, .debug_name = "portrait_half_motion"});
+    }
+    const RasterState colour_and_motion{.colours = {Format::RGBA16_FLOAT, Format::RG16_FLOAT}};
+    cmd.begin_render_pass({.color_targets = {half ? half_scene_ : pool_->scene, half ? half_motion_ : pool_->motion}, .clear_colors = {kClear, kClear},
+                           .clear_depth = false, .width = half ? (w + 1) / 2 : w, .height = h, .debug_name = "skin"});
+    if (gpu_.bind(cmd, {"skin", "fullscreen_vs"}, "skin_fs", colour_and_motion)) cmd.draw({.vertex_count = 3});
+    cmd.end_render_pass();
+    if (!half) return;
     cmd.begin_render_pass({.color_targets = {pool_->scene, pool_->motion}, .clear_colors = {kClear, kClear}, .clear_depth = false, .width = w, .height = h,
-                           .debug_name = "skin"});
-    if (gpu_.bind(cmd, {"skin", "fullscreen_vs"}, "skin_fs", {.colours = {Format::RGBA16_FLOAT, Format::RG16_FLOAT}})) cmd.draw({.vertex_count = 3});
+                           .debug_name = "skin_fill"});
+    const ResourceTable in{{"half_scene", half_scene_}, {"half_motion", half_motion_}, {"checker_depth", pool_->depth}};
+    const char* fill = scene_data_.checkerboard < 1.5f ? "fill_odd_fs" : "fill_even_fs";
+    if (gpu_.bind(cmd, {"yr_checker", "full_vs"}, fill, colour_and_motion, in)) cmd.draw({.vertex_count = 3});
     cmd.end_render_pass();
 }
 

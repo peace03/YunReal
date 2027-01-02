@@ -12,6 +12,7 @@ add_library(yr_runtime STATIC
     src/runtime_character_mcp.cpp
     src/runtime_character_skin.cpp
     src/runtime_forensics.cpp
+    src/runtime_portrait.cpp
     src/runtime_forensics_debris.cpp
     src/runtime_forensics_mcp.cpp
     src/runtime_narrative.cpp
@@ -119,6 +120,7 @@ target_link_libraries(yr_runtime
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     target_link_libraries(yr_runtime
         PUBLIC
+            yr::render_portrait
             yr::physics
             yr::physics_interact
             yr::ai

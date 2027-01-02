@@ -1,0 +1,56 @@
+{
+  "version": "1.0",
+  "settings": { "fixed_dt": 0.016666668, "seed": 42 },
+  "entities": [
+    {
+      "id": "camera",
+      "components": {
+        "Transform": { "position": [0.0, 1.45, 2.9], "rotation_euler_deg": [-6.0, 0.0, 0.0] },
+        "Camera": { "fov_deg": 40.0, "near_plane": 0.1, "far_plane": 500.0, "primary": true }
+      }
+    },
+    {
+      "id": "sun",
+      "components": {
+        "Transform": { "position": [0.0, 10.0, 0.0], "rotation_euler_deg": [-35.0, 35.0, 0.0] },
+        "DirectionalLight": { "color": [1.0, 0.95, 0.88], "intensity_lux": 80000.0, "cast_shadows": true }
+      }
+    },
+    { "id": "sky", "components": { "SkyAtmosphere": { "sun_intensity": 1.0 } } },
+    {
+      "id": "ground",
+      "components": {
+        "Transform": { "position": [0.0, -0.5, 0.0], "scale": [20.0, 1.0, 20.0] },
+        "MeshRenderer": { "mesh": "procedural://cube" }
+      }
+    },
+    {
+      "id": "wall",
+      "components": {
+        "Transform": { "position": [0.0, 1.4, -3.0], "scale": [6.0, 2.8, 0.3] },
+        "MeshRenderer": { "mesh": "procedural://cube" }
+      }
+    },
+    {
+      "id": "crate",
+      "components": {
+        "Transform": { "position": [1.15, 0.3, 0.2], "scale": [0.6, 0.6, 0.6] },
+        "MeshRenderer": { "mesh": "procedural://cube" }
+      }
+    },
+    {
+      "id": "seorin",
+      "components": {
+        "Transform": { "position": [-0.42, 0.0, 0.0], "rotation_euler_deg": [0.0, 12.0, 0.0] },
+        "PortraitPerson": { "person": "assets/third_party/nobody/seorin.yhuman" }
+      }
+    },
+    {
+      "id": "kian",
+      "components": {
+        "Transform": { "position": [0.42, 0.0, 0.0], "rotation_euler_deg": [0.0, -12.0, 0.0] },
+        "PortraitPerson": { "person": "assets/third_party/nobody/kian.yhuman" }
+      }
+    }
+  ]
+}

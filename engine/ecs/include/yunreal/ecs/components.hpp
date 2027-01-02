@@ -65,6 +65,15 @@ struct MeshRenderer {
     std::vector<PartMaterial> part_materials;
 };
 
+/// A virtual person drawn by the portrait renderer over the scene. The Transform places the soles on the ground (position)
+/// and turns the person (yaw, rotation_euler_deg.y; 0 = facing +Z). Paths are relative to the working directory.
+struct PortraitPerson {
+    std::string person;
+    std::string pool = "assets/third_party/nobody/gnm_pool.yhpool";
+    std::string shaders = "shaders/third_party/nobody";
+    bool hair = true;
+};
+
 struct DirectionalLight {
     std::array<f32, 3> color{1.0f, 0.96f, 0.9f};
     f32 intensity_lux = 95000.0f;
