@@ -12,8 +12,20 @@
       "light": "studio",
       "colour": "neutral",
       "camera_tone": "clean",
-      "tags": ["studio", "pbr", "neutral", "material", "review", "스튜디오", "재질검수", "중립"],
-      "aliases": ["neutral studio", "material review"],
+      "tags": [
+        "studio",
+        "pbr",
+        "neutral",
+        "material",
+        "review",
+        "스튜디오",
+        "재질검수",
+        "중립"
+      ],
+      "aliases": [
+        "neutral studio",
+        "material review"
+      ],
       "summary_ko": "재질 검수용 중립 스튜디오. 균일한 키 라이트, 안개 없음, 깨끗한 톤 커브.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
@@ -28,8 +40,19 @@
       "light": "balanced",
       "colour": "warm",
       "camera_tone": "punchy_agx",
-      "tags": ["cinematic", "agx", "filmic", "vignette", "grain", "시네마틱", "필름"],
-      "aliases": ["filmic agx", "punchy"],
+      "tags": [
+        "cinematic",
+        "agx",
+        "filmic",
+        "vignette",
+        "grain",
+        "시네마틱",
+        "필름"
+      ],
+      "aliases": [
+        "filmic agx",
+        "punchy"
+      ],
       "summary_ko": "펀치감 있는 필름 AgX 톤. 대비 상승, 절제된 채도, 부드러운 블룸과 비네트.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
@@ -44,8 +67,20 @@
       "light": "daylight",
       "colour": "neutral",
       "camera_tone": "natural",
-      "tags": ["daylight", "exterior", "clear", "clouds", "sun", "주간", "야외", "맑음"],
-      "aliases": ["clear day", "outdoor daylight"],
+      "tags": [
+        "daylight",
+        "exterior",
+        "clear",
+        "clouds",
+        "sun",
+        "주간",
+        "야외",
+        "맑음"
+      ],
+      "aliases": [
+        "clear day",
+        "outdoor daylight"
+      ],
       "summary_ko": "고각 태양과 옅은 구름, 가벼운 공기 원근이 있는 맑은 야외 주간.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
@@ -60,8 +95,19 @@
       "light": "sunset",
       "colour": "gold",
       "camera_tone": "punchy_agx",
-      "tags": ["golden hour", "sunset", "warm", "haze", "골든아워", "노을", "일몰"],
-      "aliases": ["golden hour", "sunset glow"],
+      "tags": [
+        "golden hour",
+        "sunset",
+        "warm",
+        "haze",
+        "골든아워",
+        "노을",
+        "일몰"
+      ],
+      "aliases": [
+        "golden hour",
+        "sunset glow"
+      ],
       "summary_ko": "낮은 황금빛 태양, 긴 연무와 따뜻한 고채도 그레이드.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
@@ -76,8 +122,20 @@
       "light": "overcast",
       "colour": "blue",
       "camera_tone": "punchy_agx",
-      "tags": ["storm", "overcast", "clouds", "dark", "cold", "폭풍", "흐림", "먹구름"],
-      "aliases": ["heavy storm", "overcast storm"],
+      "tags": [
+        "storm",
+        "overcast",
+        "clouds",
+        "dark",
+        "cold",
+        "폭풍",
+        "흐림",
+        "먹구름"
+      ],
+      "aliases": [
+        "heavy storm",
+        "overcast storm"
+      ],
       "summary_ko": "짙은 먹구름, 차갑고 어두운 광량, 저채도 폭풍 분위기.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
@@ -92,8 +150,21 @@
       "light": "morning",
       "colour": "warm",
       "camera_tone": "soft",
-      "tags": ["jeju", "morning", "haze", "sea", "soft", "제주", "아침", "안개", "해무"],
-      "aliases": ["morning haze", "coastal morning"],
+      "tags": [
+        "jeju",
+        "morning",
+        "haze",
+        "sea",
+        "soft",
+        "제주",
+        "아침",
+        "안개",
+        "해무"
+      ],
+      "aliases": [
+        "morning haze",
+        "coastal morning"
+      ],
       "summary_ko": "동쪽 저각 태양과 바다 연무, 부드러운 대비와 따뜻한 리프트.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
@@ -108,8 +179,20 @@
       "light": "overcast",
       "colour": "cool",
       "camera_tone": "muted",
-      "tags": ["jeju", "overcast", "wind", "stratus", "cool", "제주", "흐림", "바람"],
-      "aliases": ["windy overcast", "stratus"],
+      "tags": [
+        "jeju",
+        "overcast",
+        "wind",
+        "stratus",
+        "cool",
+        "제주",
+        "흐림",
+        "바람"
+      ],
+      "aliases": [
+        "windy overcast",
+        "stratus"
+      ],
       "summary_ko": "빠르게 흐르는 층운, 서늘한 색감과 차분한 채도.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
@@ -124,94 +207,48 @@
       "light": "sunset",
       "colour": "amber",
       "camera_tone": "punchy_agx",
-      "tags": ["jeju", "coast", "sunset", "amber", "warm", "제주", "해안", "노을"],
-      "aliases": ["golden coast", "west coast sunset"],
+      "tags": [
+        "jeju",
+        "coast",
+        "sunset",
+        "amber",
+        "warm",
+        "제주",
+        "해안",
+        "노을"
+      ],
+      "aliases": [
+        "golden coast",
+        "west coast sunset"
+      ],
       "summary_ko": "바다 위 낮은 호박빛 노을과 풍부한 따뜻한 색보정.",
       "unsupported_features": [],
       "source_ref": "yunreal-builtin"
     },
     {
-      "name": "wet_street_night",
-      "title_ko": "비 젖은 야간 도로",
-      "source": "pack",
-      "verified": "unverified",
-      "category": "night_urban",
-      "mood": "dreamlike",
-      "light": "night",
-      "colour": "blue",
-      "camera_tone": "punchy_agx",
-      "tags": ["night", "rain", "wet", "street", "reflection", "droplets", "야간", "비", "젖은도로", "반사"],
-      "aliases": ["wet streets at night", "rainy night road"],
-      "summary_ko": "비가 내린 야간 도로의 차가운 밤공기, 반사 차폐(SSR), 블룸과 렌즈 물방울.",
-      "unsupported_features": [
-        "미지원: 노면 수직 평면 미러 가상 카메라 반사(엔진 SSR 및 젖은 재질 roughness 조정으로 대체)"
-      ],
-      "source_ref": "cpp-3d-styles#503"
-    },
-    {
-      "name": "sodium_vapor_night",
-      "title_ko": "나트륨 가로등 야간",
-      "source": "pack",
-      "verified": "unverified",
-      "category": "night_urban",
-      "mood": "quiet",
-      "light": "night",
-      "colour": "amber",
-      "camera_tone": "punchy_agx",
-      "tags": ["sodium", "streetlamp", "night", "amber", "alley", "나트륨", "가로등", "야간", "호박색"],
-      "aliases": ["low pressure sodium night", "amber streetlight"],
-      "summary_ko": "좁은 호박색 스펙트럼의 나트륨 가로등 야간. 낮은 채도와 짙은 골목 안개.",
-      "unsupported_features": [
-        "미지원: 물리 분광(단색 파장 메타메리즘) 렌더링(화이트밸런스·저채도·호박색 광원으로 근사)"
-      ],
-      "source_ref": "cpp-3d-styles#566"
-    },
-    {
-      "name": "moonlit_silhouette",
-      "title_ko": "달빛 역광 실루엣",
-      "source": "pack",
-      "verified": "unverified",
-      "category": "night_urban",
-      "mood": "awe",
-      "light": "backlit",
-      "colour": "blue",
-      "camera_tone": "punchy_agx",
-      "tags": ["moonlight", "silhouette", "backlit", "night", "mist", "달빛", "역광", "실루엣", "야간"],
-      "aliases": ["epic moonlit silhouette", "moon backlight"],
-      "summary_ko": "차가운 달빛 역광과 낮은 지면 안개로 피사체 실루엣을 강조하는 야간 룩.",
-      "unsupported_features": [
-        "미지원: 초대형 달 원반 각직경 개별 스케일링(SkyAtmosphere 달빛 방향광과 별도 메쉬로 연출)"
-      ],
-      "source_ref": "cpp-3d-styles#567"
-    },
-    {
-      "name": "neon_rain_night",
-      "title_ko": "네온 야간 도시",
-      "source": "pack",
-      "verified": "unverified",
-      "category": "night_urban",
-      "mood": "tense",
-      "light": "night",
-      "colour": "teal",
-      "camera_tone": "punchy_agx",
-      "tags": ["neon", "cyberpunk", "night", "bloom", "urban", "네온", "사이버펑크", "야간", "도시"],
-      "aliases": ["neon cyberpunk", "cyberpunk night"],
-      "summary_ko": "높은 채도와 블룸, 색수차, 도시 안개를 조합한 네온 야간 룩(발광 간판·PointLight와 병행).",
-      "unsupported_features": [],
-      "source_ref": "cpp-3d-styles#341"
-    },
-    {
       "name": "hard_sunlight_day",
       "title_ko": "강한 저각 직사광",
       "source": "pack",
-      "verified": "unverified",
+      "verified": "verified",
       "category": "natural_light",
       "mood": "graphic",
       "light": "daylight",
       "colour": "gold",
       "camera_tone": "punchy_agx",
-      "tags": ["hard light", "sunlight", "shadow", "summer", "daylight", "직사광", "강한그림자", "주간"],
-      "aliases": ["hard sunlight", "graphic shadows"],
+      "tags": [
+        "hard light",
+        "sunlight",
+        "shadow",
+        "summer",
+        "daylight",
+        "직사광",
+        "강한그림자",
+        "주간"
+      ],
+      "aliases": [
+        "hard sunlight",
+        "graphic shadows"
+      ],
       "summary_ko": "안개 없이 또렷한 저각 직사광과 접촉·미세 그림자로 형태를 강하게 새기는 주간 룩.",
       "unsupported_features": [
         "미지원: 투명 컬러 필터 투과 유색 그림자(Caustics/colored shadow map)"
@@ -228,8 +265,21 @@
       "light": "daylight",
       "colour": "warm",
       "camera_tone": "natural",
-      "tags": ["dappled", "foliage", "forest", "leaves", "daylight", "나뭇잎", "숲", "자연광", "투과"],
-      "aliases": ["dappled daylight", "leaf shadows"],
+      "tags": [
+        "dappled",
+        "foliage",
+        "forest",
+        "leaves",
+        "daylight",
+        "나뭇잎",
+        "숲",
+        "자연광",
+        "투과"
+      ],
+      "aliases": [
+        "dappled daylight",
+        "leaf shadows"
+      ],
       "summary_ko": "나뭇잎 사이로 떨어지는 부드러운 자연광. 잎 투과(foliage_transmission)와 옅은 숲 안개 활성화.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#589"
@@ -238,14 +288,27 @@
       "name": "golden_valley_haze",
       "title_ko": "계곡 사선 황금빛",
       "source": "pack",
-      "verified": "unverified",
+      "verified": "verified",
       "category": "natural_light",
       "mood": "awe",
       "light": "sunset",
       "colour": "gold",
       "camera_tone": "punchy_agx",
-      "tags": ["god rays", "crepuscular", "valley", "sunset", "haze", "dust", "빛줄기", "계곡", "노을"],
-      "aliases": ["sunlight through clouds", "god rays valley"],
+      "tags": [
+        "god rays",
+        "crepuscular",
+        "valley",
+        "sunset",
+        "haze",
+        "dust",
+        "빛줄기",
+        "계곡",
+        "노을"
+      ],
+      "aliases": [
+        "sunlight through clouds",
+        "god rays valley"
+      ],
       "summary_ko": "저각 황금 태양과 높은 안개 전방 산란(0.78)·부드러운 프록셀로 빛줄기를 강조한 풍경 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#163"
@@ -260,8 +323,21 @@
       "light": "backlit",
       "colour": "cool",
       "camera_tone": "punchy_agx",
-      "tags": ["glacier", "snow", "alpine", "backlight", "mountain", "설원", "빙하", "역광", "산악"],
-      "aliases": ["snow backlight", "alpine sunrise"],
+      "tags": [
+        "glacier",
+        "snow",
+        "alpine",
+        "backlight",
+        "mountain",
+        "설원",
+        "빙하",
+        "역광",
+        "산악"
+      ],
+      "aliases": [
+        "snow backlight",
+        "alpine sunrise"
+      ],
       "summary_ko": "차가운 청백색 대기 속 따뜻한 저각 역광과 렌즈 플레어, 절제된 노출의 설원 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#12"
@@ -276,29 +352,22 @@
       "light": "daylight",
       "colour": "neutral",
       "camera_tone": "natural",
-      "tags": ["documentary", "natural", "realistic", "available light", "다큐멘터리", "자연광", "사실적"],
-      "aliases": ["social documentary", "available light"],
+      "tags": [
+        "documentary",
+        "natural",
+        "realistic",
+        "available light",
+        "다큐멘터리",
+        "자연광",
+        "사실적"
+      ],
+      "aliases": [
+        "social documentary",
+        "available light"
+      ],
       "summary_ko": "과장된 색보정을 배제한 사실적 자연광 다큐멘터리 톤.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#432"
-    },
-    {
-      "name": "sea_fog_night",
-      "title_ko": "짙은 해무 야간",
-      "source": "pack",
-      "verified": "unverified",
-      "category": "atmosphere",
-      "mood": "tense",
-      "light": "night",
-      "colour": "blue",
-      "camera_tone": "punchy_agx",
-      "tags": ["fog", "sea fog", "night", "searchlight", "coastal", "해무", "안개", "야간", "탐조등"],
-      "aliases": ["searchlight in sea fog", "dense night fog"],
-      "summary_ko": "짧은 가시거리(120m)와 높은 안개 밀도·전방 산란·부드러운 프록셀의 야간 해무 룩.",
-      "unsupported_features": [
-        "미지원: 스폿라이트 전용 볼류메트릭 콘 그림자(엔진 방향광 볼류메트릭 포그로 근사)"
-      ],
-      "source_ref": "cpp-3d-styles#569"
     },
     {
       "name": "aerial_haze_tele",
@@ -310,8 +379,20 @@
       "light": "backlit",
       "colour": "warm",
       "camera_tone": "soft",
-      "tags": ["aerial perspective", "telephoto", "haze", "landscape", "공기원근", "망원", "연무", "풍경"],
-      "aliases": ["long lens aerial perspective", "telephoto haze"],
+      "tags": [
+        "aerial perspective",
+        "telephoto",
+        "haze",
+        "landscape",
+        "공기원근",
+        "망원",
+        "연무",
+        "풍경"
+      ],
+      "aliases": [
+        "long lens aerial perspective",
+        "telephoto haze"
+      ],
       "summary_ko": "강한 공기 원근(2.0)과 미 산란 증가로 원경 산맥·건물의 겹침을 살리는 망원 풍경 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#570"
@@ -326,8 +407,21 @@
       "light": "overcast",
       "colour": "blue",
       "camera_tone": "punchy_agx",
-      "tags": ["thunderhead", "lightning", "storm", "dusk", "clouds", "적란운", "폭풍", "번개", "황혼"],
-      "aliases": ["lightning storm dusk", "shelf cloud"],
+      "tags": [
+        "thunderhead",
+        "lightning",
+        "storm",
+        "dusk",
+        "clouds",
+        "적란운",
+        "폭풍",
+        "번개",
+        "황혼"
+      ],
+      "aliases": [
+        "lightning storm dusk",
+        "shelf cloud"
+      ],
       "summary_ko": "높게 솟은 두꺼운 적란운(cloud_type 0.88)과 청회색 저채도의 폭풍 전야 룩.",
       "unsupported_features": [
         "미지원: 구름 내부 순간 번개 발광 애니메이션(스크립트/날씨 이벤트로 별도 트리거 필요)"
@@ -344,42 +438,49 @@
       "light": "daylight",
       "colour": "blue",
       "camera_tone": "punchy_agx",
-      "tags": ["cumulus", "clouds", "daylight", "sky", "landscape", "적운", "구름", "주간", "하늘"],
-      "aliases": ["cloud tank sky", "cumulus clouds"],
+      "tags": [
+        "cumulus",
+        "clouds",
+        "daylight",
+        "sky",
+        "landscape",
+        "적운",
+        "구름",
+        "주간",
+        "하늘"
+      ],
+      "aliases": [
+        "cloud tank sky",
+        "cumulus clouds"
+      ],
       "summary_ko": "두꺼운 적운층(3400m)과 선명한 구름 그림자가 지형을 가로지르는 웅장한 주간 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#587"
     },
     {
-      "name": "tungsten_night_film",
-      "title_ko": "텅스텐 야간 필름",
-      "source": "pack",
-      "verified": "unverified",
-      "category": "film_tone",
-      "mood": "tender",
-      "light": "night",
-      "colour": "blue",
-      "camera_tone": "filmic_grain",
-      "tags": ["tungsten", "film", "night", "blue", "amber", "grain", "텅스텐", "필름", "야간"],
-      "aliases": ["tungsten colour negative", "blue night warm interior"],
-      "summary_ko": "외부 야경을 차가운 청색으로 밀어 따뜻한 실내 실용광과 색온도 대비를 만드는 필름 룩.",
-      "unsupported_features": [
-        "미지원: 필름 스톡 전용 할레이션(붉은 광륜) 셰이더(블룸과 필름 입자로 근사)"
-      ],
-      "source_ref": "cpp-3d-styles#573"
-    },
-    {
       "name": "bleach_bypass",
       "title_ko": "블리치 바이패스",
       "source": "pack",
-      "verified": "unverified",
+      "verified": "verified",
       "category": "film_tone",
       "mood": "kinetic",
       "light": "overcast",
       "colour": "neutral",
       "camera_tone": "high_contrast",
-      "tags": ["bleach bypass", "desaturated", "silver", "contrast", "gritty", "블리치바이패스", "저채도", "고대비"],
-      "aliases": ["retained silver", "gritty film"],
+      "tags": [
+        "bleach bypass",
+        "desaturated",
+        "silver",
+        "contrast",
+        "gritty",
+        "블리치바이패스",
+        "저채도",
+        "고대비"
+      ],
+      "aliases": [
+        "retained silver",
+        "gritty film"
+      ],
       "summary_ko": "채도 0.42·대비 1.28·강한 입자와 미세 음영으로 은잔류 현상 질감을 내는 거친 시네마틱 룩.",
       "unsupported_features": [
         "미지원: 채널별 비선형 은잔류 커브 LUT(tonemap_contrast·tonemap_saturation 조합으로 근사)"
@@ -390,37 +491,31 @@
       "name": "monochrome_pushed_35mm",
       "title_ko": "고감도 흑백 35mm",
       "source": "pack",
-      "verified": "unverified",
+      "verified": "verified",
       "category": "film_tone",
       "mood": "kinetic",
       "light": "chiaroscuro",
       "colour": "neutral",
       "camera_tone": "monochrome",
-      "tags": ["monochrome", "black and white", "35mm", "grain", "pushed", "흑백", "고감도", "입자"],
-      "aliases": ["pushed black and white", "bw 35mm"],
-      "summary_ko": "완전 무채색(채도 0), 높은 대비(1.32)와 뚜렷한 35mm 입자(0.48)의 고감도 흑백 룩.",
+      "tags": [
+        "monochrome",
+        "black and white",
+        "35mm",
+        "grain",
+        "pushed",
+        "흑백",
+        "고감도",
+        "입자"
+      ],
+      "aliases": [
+        "pushed black and white",
+        "bw 35mm"
+      ],
+      "summary_ko": "완전 무채색(채도 0), 높은 대비(1.32)와 35mm 입자(0.48). 조건부 양호(깊은 그늘 암부 클리핑 주의).",
       "unsupported_features": [
         "미지원: RGB 채널 가중치별 흑백 컬러 필터 믹서(엔진 tonemap_saturation=0 사용)"
       ],
       "source_ref": "cpp-3d-styles#571"
-    },
-    {
-      "name": "anamorphic_night_shallow",
-      "title_ko": "야간 얕은 심도 시네마틱",
-      "source": "pack",
-      "verified": "unverified",
-      "category": "film_tone",
-      "mood": "dreamlike",
-      "light": "night",
-      "colour": "cool",
-      "camera_tone": "shallow_dof",
-      "tags": ["anamorphic", "dof", "bokeh", "flare", "night", "shallow", "심도", "보케", "플레어", "야간"],
-      "aliases": ["anamorphic focus pull", "shallow dof night"],
-      "summary_ko": "f/2.0 얕은 피사계 심도, 렌즈 플레어(0.16), 미세 색수차와 비네트를 조합한 야간 시네마틱 룩.",
-      "unsupported_features": [
-        "미지원: 아나모픽 2:1 타원형 보케·수평 스트릭 전용 플레어 및 포커스 브리딩(원형 DoF·표준 렌즈 플레어로 근사)"
-      ],
-      "source_ref": "cpp-3d-styles#582"
     },
     {
       "name": "noir_chiaroscuro",
@@ -432,8 +527,20 @@
       "light": "chiaroscuro",
       "colour": "neutral",
       "camera_tone": "monochrome",
-      "tags": ["noir", "chiaroscuro", "black and white", "shadow", "crime", "누아르", "명암", "흑백"],
-      "aliases": ["film noir", "high contrast monochrome"],
+      "tags": [
+        "noir",
+        "chiaroscuro",
+        "black and white",
+        "shadow",
+        "crime",
+        "누아르",
+        "명암",
+        "흑백"
+      ],
+      "aliases": [
+        "film noir",
+        "high contrast monochrome"
+      ],
       "summary_ko": "낮은 측면 키 라이트, 극단적 대비(1.38), 무채색과 깊은 비네트(0.45)의 누아르 룩.",
       "unsupported_features": [
         "미지원: 블라인드/격자 고보(gobo) 투영 텍스처(실제 차폐 지오메트리 그림자로 연출)"
@@ -450,8 +557,21 @@
       "light": "chiaroscuro",
       "colour": "warm",
       "camera_tone": "punchy_agx",
-      "tags": ["practical", "interior", "warm", "lamp", "chiaroscuro", "실용광", "실내", "스탠드", "명암"],
-      "aliases": ["single practical lighting", "warm lamp room"],
+      "tags": [
+        "practical",
+        "interior",
+        "warm",
+        "lamp",
+        "chiaroscuro",
+        "실용광",
+        "실내",
+        "스탠드",
+        "명암"
+      ],
+      "aliases": [
+        "single practical lighting",
+        "warm lamp room"
+      ],
       "summary_ko": "환경광을 크게 낮추고 따뜻한 색온도와 접촉 그림자로 단일 램프 중심 실내 명암을 잡는 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#568"
@@ -466,8 +586,20 @@
       "light": "studio",
       "colour": "neutral",
       "camera_tone": "low_key",
-      "tags": ["rim light", "low key", "dark studio", "product", "specular", "림라이트", "다크스튜디오", "로우키"],
-      "aliases": ["black on black rim lighting", "low key product"],
+      "tags": [
+        "rim light",
+        "low key",
+        "dark studio",
+        "product",
+        "specular",
+        "림라이트",
+        "다크스튜디오",
+        "로우키"
+      ],
+      "aliases": [
+        "black on black rim lighting",
+        "low key product"
+      ],
       "summary_ko": "어두운 배경과 낮은 IBL(0.2), 날카로운 방향광으로 제품·캐릭터 윤곽을 살리는 로우키 스튜디오.",
       "unsupported_features": [
         "미지원: 다중 직사각형 스트립 에어리어 라이트(방향광 + PointLight/발광 패널로 근사)"
@@ -484,8 +616,21 @@
       "light": "overcast",
       "colour": "neutral",
       "camera_tone": "soft",
-      "tags": ["scandinavian", "nordic", "interior", "window", "soft", "북유럽", "창가", "실내", "부드러움"],
-      "aliases": ["scandinavian interior", "soft window daylight"],
+      "tags": [
+        "scandinavian",
+        "nordic",
+        "interior",
+        "window",
+        "soft",
+        "북유럽",
+        "창가",
+        "실내",
+        "부드러움"
+      ],
+      "aliases": [
+        "scandinavian interior",
+        "soft window daylight"
+      ],
       "summary_ko": "흐린 하늘의 부드러운 확산광, 밝은 노출(+0.25)과 정교한 GTAO·접촉 그림자의 실내 건축 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#597"
@@ -500,8 +645,21 @@
       "light": "underwater",
       "colour": "teal",
       "camera_tone": "natural",
-      "tags": ["underwater", "teal", "scattering", "ocean", "pool", "수중", "바다", "청록", "산란"],
-      "aliases": ["underwater photography", "submerged teal"],
+      "tags": [
+        "underwater",
+        "teal",
+        "scattering",
+        "ocean",
+        "pool",
+        "수중",
+        "바다",
+        "청록",
+        "산란"
+      ],
+      "aliases": [
+        "underwater photography",
+        "submerged teal"
+      ],
       "summary_ko": "고각 태양(68°), 짧은 가시거리(45m)와 강한 전방 산란(0.85)·청록 톤의 수중 룩.",
       "unsupported_features": [
         "미지원: 수면 반분할(over-under) 평면 포트 굴절 경계선(수중 볼류메트릭 포그·색보정으로 근사)"
@@ -518,8 +676,21 @@
       "light": "studio",
       "colour": "warm",
       "camera_tone": "shallow_dof",
-      "tags": ["macro", "closeup", "dof", "studio", "detail", "매크로", "접사", "얕은심도", "스튜디오"],
-      "aliases": ["hyperreal macro", "extreme closeup"],
+      "tags": [
+        "macro",
+        "closeup",
+        "dof",
+        "studio",
+        "detail",
+        "매크로",
+        "접사",
+        "얕은심도",
+        "스튜디오"
+      ],
+      "aliases": [
+        "hyperreal macro",
+        "extreme closeup"
+      ],
       "summary_ko": "1.2m 근접 초점·f/2.0 얕은 심도, 좁은 GTAO 반경(0.4)과 짧은 접촉 그림자의 접사 스튜디오 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#285"
@@ -534,8 +705,20 @@
       "light": "overcast",
       "colour": "neutral",
       "camera_tone": "high_key",
-      "tags": ["high key", "monochrome", "overcast", "bright", "minimal", "하이키", "흑백", "흐림"],
-      "aliases": ["high key black and white", "bright overcast monochrome"],
+      "tags": [
+        "high key",
+        "monochrome",
+        "overcast",
+        "bright",
+        "minimal",
+        "하이키",
+        "흑백",
+        "흐림"
+      ],
+      "aliases": [
+        "high key black and white",
+        "bright overcast monochrome"
+      ],
       "summary_ko": "높은 노출(+0.65), 밝은 하늘광(1.35)과 무채색·부드러운 대비의 미니멀 하이키 룩.",
       "unsupported_features": [],
       "source_ref": "cpp-3d-styles#504"

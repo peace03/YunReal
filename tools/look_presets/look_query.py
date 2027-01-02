@@ -385,8 +385,8 @@ def validate_against_engine(
     if cat_pack != seen_pack:
         errors.append(f"카탈로그 pack 불일치: diff={sorted(cat_pack ^ seen_pack)}")
     for e in cat_entries:
-        if e.get("source") == "pack" and e.get("verified") != "unverified":
-            errors.append(f"{e['name']}: 렌더 미확인 팩 프리셋은 verified='unverified'여야 함")
+        if e.get("source") == "pack" and e.get("verified") not in ("verified", "unverified"):
+            errors.append(f"{e['name']}: 팩 프리셋은 verified가 'verified' 또는 'unverified'여야 함")
         for note in e.get("unsupported_features", []):
             if not str(note).startswith("미지원:"):
                 errors.append(f"{e['name']}: 미지원 기능은 '미지원:' 접두어 필요 ({note})")
@@ -395,7 +395,12 @@ def validate_against_engine(
 
 
 def _format_show(entry: dict[str, Any], pack_entry: dict[str, Any] | None) -> str:
-    status = "내장(엔진 기본)" if entry["verified"] == "builtin" else "미검증(렌더 확인 필요)"
+    status_map = {
+        "builtin": "내장(엔진 기본)",
+        "verified": "검증됨(렌더 확인)",
+        "unverified": "미검증(렌더 확인 필요)",
+    }
+    status = status_map.get(entry["verified"], entry["verified"])
     lines = [
         f"{entry['name']} — {entry['title_ko']} [{status}]",
         f"분류: {entry['category']} | 분위기: {entry['mood']} | 조명: {entry['light']} | 색감: {entry['colour']} | 톤: {entry['camera_tone']}",
@@ -442,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
     p_find.add_argument("--json", action="store_true")
 
     p_show = sub.add_parser("show", help="프리셋 상세 및 MCP 적용 명령 보기")
-    p_show.add_argument("name", help="프리셋 이름 (예: wet_street_night)")
+    p_show.add_argument("name", help="프리셋 이름 (예: golden_valley_haze)")
     p_show.add_argument("--json", action="store_true")
 
     p_rel = sub.add_parser("related", help="유사한 룩 프리셋 추천")
@@ -469,7 +474,7 @@ def main(argv: list[str] | None = None) -> int:
             print("일치하는 룩 프리셋이 없습니다. `facets`로 필터 값을 확인하세요.")
         else:
             for e in hits:
-                tag = "내장" if e["verified"] == "builtin" else "미검증"
+                tag = {"builtin": "내장", "verified": "검증", "unverified": "미검증"}.get(e["verified"], e["verified"])
                 print(
                     f"{e['name']:<26} [{tag}] {e['title_ko']} — "
                     f"{e['light']}/{e['mood']}/{e['colour']} | {e['summary_ko']}"
@@ -501,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(rel, ensure_ascii=False, indent=2))
         else:
             for e in rel:
-                tag = "내장" if e["verified"] == "builtin" else "미검증"
+                tag = {"builtin": "내장", "verified": "검증", "unverified": "미검증"}.get(e["verified"], e["verified"])
                 print(f"{e['name']:<26} [{tag}] {e['title_ko']} — {e['summary_ko']}")
         return 0
 

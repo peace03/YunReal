@@ -13,7 +13,7 @@ description: YunReal 렌더 결과를 보고 다듬는다 — AOV 캡처, 골든
 
 장면의 시차·흐림·그림자·원근·겹침을 점검할 때는 [깊이감 6대 어휘 체크리스트](references/depth-composition-6.md)를 사용한다.
 태양 고도·색온도·안개 가시거리·야간/무드 기준값은 [`references/lighting-fog-moods.md`](references/lighting-fog-moods.md)를 참고한다.
-실사·시네마틱 룩 프리셋 24종(미검증)과 조회 도구(`tools/look_presets/look_query.py`)는 [`references/cinematic-look-presets.md`](references/cinematic-look-presets.md)를 본다.
+실사·시네마틱 룩 프리셋 17종(검증 4·미검증 13)과 조회 도구(`tools/look_presets/look_query.py`)는 [`references/cinematic-look-presets.md`](references/cinematic-look-presets.md)를 본다.
 
 ## 언제
 

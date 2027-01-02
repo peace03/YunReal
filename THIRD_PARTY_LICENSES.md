@@ -235,7 +235,7 @@ YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합
 - 저작권: Copyright (c) 2026 petergpt and contributors
 - 사용 범위:
   - `tools/look_presets/look_query.py`: 원본 `skills/code-to-video-cpp/scripts/styles.py`의 인덱스·검색 패턴(토큰 정규화, 별칭 확장, 1-편집거리 오타 보정, IDF+구문 가중치, 패싯 필터, 유사 항목 추천)을 참고해 YunReal 전용 경량 JSON 조회 도구(표준 라이브러리, 읽기 전용)로 새로 구현했습니다. 원본의 파일 추출·ZIP 해제·`shutil.rmtree` 파일 삭제 로직은 제외했습니다.
-  - `tools/look_presets/cinematic_looks.pack.json`, `tools/look_presets/look_catalog.json`, `.agents/skills/yunreal-render-look/references/cinematic-look-presets.md`: 보편적인 실사·시네마틱 촬영·조명·대기·색보정 기법 24종만 영감 자료로 삼아 YunReal의 실제 `LookPresetPack`(`DirectionalLight`, `SkyAtmosphere`, `PostProcessVolume`) 파라미터로 새로 재구성했습니다.
+  - `tools/look_presets/cinematic_looks.pack.json`, `tools/look_presets/look_catalog.json`, `.agents/skills/yunreal-render-look/references/cinematic-look-presets.md`: 보편적인 실사·시네마틱 촬영·조명·대기·색보정 기법 17종만 영감 자료로 삼아 YunReal의 실제 `LookPresetPack`(`DirectionalLight`, `SkyAtmosphere`, `PostProcessVolume`) 파라미터로 새로 재구성했습니다.
   - 미도입 자산: `films/` 아래 제3자 참조 영상·오디오(OpenAI Sora, Apple WWDC24), 모든 바이너리·이미지·텍스처 타일·SQLite DB, 그리고 타 작품·브랜드·작가 이름을 모사하는 스타일은 도입하지 않았습니다. 상세 감사 기록은 `tools/look_presets/SOURCE.md`에 있습니다.
 
 아래는 그 저장소의 `LICENSE` 전문입니다(사본: `tools/look_presets/LICENSE`).

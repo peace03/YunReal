@@ -1,232 +1,8 @@
 {
   "presets": [
     {
-      "name": "wet_street_night",
-      "description": "[미검증] 비 젖은 야간 도로: 차가운 청색 밤공기, 강한 반사 차폐, 은은한 블룸과 렌즈 물방울.",
-      "look": {
-        "sun_elevation_deg": -14.0,
-        "sun_azimuth_deg": 210.0,
-        "directional_light": {
-          "color": [
-            0.58,
-            0.72,
-            1.0
-          ],
-          "intensity_lux": 50000.0,
-          "cast_shadows": true
-        },
-        "sky_atmosphere": {
-          "dynamic_sky": true,
-          "sun_intensity": 6.0,
-          "moon_intensity": 0.28,
-          "sky_intensity": 0.75,
-          "sky_tint": [
-            0.68,
-            0.8,
-            1.0
-          ],
-          "ibl_intensity": 0.75,
-          "cloud_enabled": true,
-          "cloud_coverage": 0.75,
-          "cloud_type": 0.35,
-          "time_of_day_h": -1.0
-        },
-        "post_process_volume": {
-          "tonemap_look": 1,
-          "tonemap_contrast": 1.16,
-          "tonemap_saturation": 0.92,
-          "exposure_ev": -0.35,
-          "white_balance": [
-            0.92,
-            0.98,
-            1.08
-          ],
-          "bloom_enabled": true,
-          "bloom_intensity": 0.18,
-          "bloom_threshold": 0.8,
-          "vignette_intensity": 0.32,
-          "chromatic_aberration": 0.004,
-          "volumetric_fog_enabled": true,
-          "fog_density": 0.018,
-          "fog_height_falloff": 0.05,
-          "fog_max_distance": 180.0,
-          "fog_anisotropy": 0.68,
-          "ssr_sky_occlusion": 0.85,
-          "contact_shadows_enabled": true,
-          "film_grain": 0.22,
-          "lens_droplets_enabled": true,
-          "lens_droplets_amount": 0.75
-        }
-      }
-    },
-    {
-      "name": "sodium_vapor_night",
-      "description": "[미검증] 나트륨 가로등 야간: 좁은 호박색 색온도, 낮은 채도와 짙은 골목 안개.",
-      "look": {
-        "sun_elevation_deg": -18.0,
-        "sun_azimuth_deg": 195.0,
-        "directional_light": {
-          "color": [
-            1.0,
-            0.64,
-            0.24
-          ],
-          "intensity_lux": 45000.0,
-          "cast_shadows": true
-        },
-        "sky_atmosphere": {
-          "dynamic_sky": true,
-          "sun_intensity": 4.0,
-          "moon_intensity": 0.22,
-          "sky_intensity": 0.6,
-          "sky_tint": [
-            0.85,
-            0.62,
-            0.4
-          ],
-          "ibl_intensity": 0.65,
-          "cloud_enabled": true,
-          "cloud_coverage": 0.65,
-          "time_of_day_h": -1.0
-        },
-        "post_process_volume": {
-          "tonemap_look": 1,
-          "tonemap_contrast": 1.14,
-          "tonemap_saturation": 0.78,
-          "exposure_ev": -0.45,
-          "white_balance": [
-            1.14,
-            0.94,
-            0.74
-          ],
-          "bloom_enabled": true,
-          "bloom_intensity": 0.16,
-          "bloom_threshold": 0.82,
-          "vignette_intensity": 0.36,
-          "volumetric_fog_enabled": true,
-          "fog_density": 0.022,
-          "fog_height_falloff": 0.06,
-          "fog_max_distance": 150.0,
-          "fog_anisotropy": 0.62,
-          "film_grain": 0.28,
-          "chromatic_aberration": 0.003
-        }
-      }
-    },
-    {
-      "name": "moonlit_silhouette",
-      "description": "[미검증] 달빛 역광 실루엣: 차가운 청색 역광, 낮은 지면 안개와 깊은 어둠.",
-      "look": {
-        "sun_elevation_deg": -10.0,
-        "sun_azimuth_deg": 180.0,
-        "directional_light": {
-          "color": [
-            0.66,
-            0.78,
-            1.0
-          ],
-          "intensity_lux": 55000.0,
-          "cast_shadows": true
-        },
-        "sky_atmosphere": {
-          "dynamic_sky": true,
-          "sun_intensity": 8.0,
-          "moon_intensity": 0.35,
-          "sky_intensity": 0.85,
-          "sky_tint": [
-            0.7,
-            0.82,
-            1.0
-          ],
-          "ibl_intensity": 0.6,
-          "cloud_enabled": true,
-          "cloud_coverage": 0.3,
-          "cloud_type": 0.25,
-          "time_of_day_h": -1.0
-        },
-        "post_process_volume": {
-          "tonemap_look": 1,
-          "tonemap_contrast": 1.2,
-          "tonemap_saturation": 0.74,
-          "exposure_ev": -0.35,
-          "white_balance": [
-            0.88,
-            0.96,
-            1.12
-          ],
-          "bloom_enabled": true,
-          "bloom_intensity": 0.14,
-          "bloom_threshold": 0.85,
-          "vignette_intensity": 0.38,
-          "volumetric_fog_enabled": true,
-          "fog_density": 0.024,
-          "fog_height_falloff": 0.08,
-          "fog_max_distance": 260.0,
-          "fog_anisotropy": 0.74,
-          "aerial_perspective_strength": 1.35,
-          "film_grain": 0.24
-        }
-      }
-    },
-    {
-      "name": "neon_rain_night",
-      "description": "[미검증] 네온 야간 도시: 높은 채도와 블룸, 젖은 반사 차폐, 중간 밀도 도시 안개.",
-      "look": {
-        "sun_elevation_deg": -16.0,
-        "sun_azimuth_deg": 230.0,
-        "directional_light": {
-          "color": [
-            0.52,
-            0.76,
-            0.96
-          ],
-          "intensity_lux": 48000.0,
-          "cast_shadows": true
-        },
-        "sky_atmosphere": {
-          "dynamic_sky": true,
-          "sun_intensity": 5.0,
-          "moon_intensity": 0.25,
-          "sky_intensity": 0.7,
-          "sky_tint": [
-            0.65,
-            0.75,
-            1.0
-          ],
-          "ibl_intensity": 0.75,
-          "cloud_enabled": true,
-          "cloud_coverage": 0.8,
-          "time_of_day_h": -1.0
-        },
-        "post_process_volume": {
-          "tonemap_look": 1,
-          "tonemap_contrast": 1.18,
-          "tonemap_saturation": 1.22,
-          "exposure_ev": -0.3,
-          "white_balance": [
-            0.95,
-            0.96,
-            1.08
-          ],
-          "bloom_enabled": true,
-          "bloom_intensity": 0.22,
-          "bloom_threshold": 0.72,
-          "lens_flare_intensity": 0.08,
-          "vignette_intensity": 0.3,
-          "chromatic_aberration": 0.008,
-          "volumetric_fog_enabled": true,
-          "fog_density": 0.025,
-          "fog_height_falloff": 0.05,
-          "fog_max_distance": 160.0,
-          "fog_anisotropy": 0.65,
-          "ssr_sky_occlusion": 0.9,
-          "film_grain": 0.22
-        }
-      }
-    },
-    {
       "name": "hard_sunlight_day",
-      "description": "[미검증] 강한 저각 직사광: 선명한 그림자, 맑은 공기, 높은 대비와 따뜻한 톤.",
+      "description": "[검증: 양호] 강한 저각 직사광: 선명한 그림자, 맑은 공기, 높은 대비와 따뜻한 톤.",
       "look": {
         "sun_elevation_deg": 24.0,
         "sun_azimuth_deg": 125.0,
@@ -318,7 +94,7 @@
     },
     {
       "name": "golden_valley_haze",
-      "description": "[미검증] 계곡 사선 황금빛: 저각 태양, 강한 전방 산란 빛줄기와 원경 연무.",
+      "description": "[검증: 우수] 계곡 사선 황금빛: 저각 태양, 강한 전방 산란 빛줄기와 원경 연무.",
       "look": {
         "sun_elevation_deg": 10.0,
         "sun_azimuth_deg": 245.0,
@@ -462,63 +238,6 @@
           "fog_density": 0.006,
           "aerial_perspective_strength": 0.95,
           "film_grain": 0.2
-        }
-      }
-    },
-    {
-      "name": "sea_fog_night",
-      "description": "[미검증] 짙은 해무 야간: 짧은 가시거리, 강한 안개 산란과 부드러운 프록셀 재구성.",
-      "look": {
-        "sun_elevation_deg": -12.0,
-        "sun_azimuth_deg": 200.0,
-        "directional_light": {
-          "color": [
-            0.68,
-            0.8,
-            0.94
-          ],
-          "intensity_lux": 52000.0,
-          "cast_shadows": true
-        },
-        "sky_atmosphere": {
-          "dynamic_sky": true,
-          "sun_intensity": 6.0,
-          "moon_intensity": 0.32,
-          "sky_intensity": 0.75,
-          "sky_tint": [
-            0.74,
-            0.84,
-            0.96
-          ],
-          "ibl_intensity": 0.75,
-          "cloud_enabled": true,
-          "cloud_coverage": 0.9,
-          "cloud_type": 0.2,
-          "time_of_day_h": -1.0
-        },
-        "post_process_volume": {
-          "tonemap_look": 1,
-          "tonemap_contrast": 1.08,
-          "tonemap_saturation": 0.72,
-          "exposure_ev": -0.3,
-          "white_balance": [
-            0.92,
-            0.98,
-            1.08
-          ],
-          "bloom_enabled": true,
-          "bloom_intensity": 0.16,
-          "bloom_threshold": 0.8,
-          "vignette_intensity": 0.34,
-          "volumetric_fog_enabled": true,
-          "fog_density": 0.065,
-          "fog_height_falloff": 0.03,
-          "fog_max_distance": 120.0,
-          "fog_anisotropy": 0.78,
-          "fog_sky_ambient": 0.5,
-          "fog_smooth_froxels": true,
-          "aerial_perspective_strength": 1.6,
-          "film_grain": 0.24
         }
       }
     },
@@ -672,58 +391,8 @@
       }
     },
     {
-      "name": "tungsten_night_film",
-      "description": "[미검증] 텅스텐 야간 필름: 차가운 청색 외부광과 따뜻한 실내 실용광 대비.",
-      "look": {
-        "sun_elevation_deg": -8.0,
-        "sun_azimuth_deg": 220.0,
-        "directional_light": {
-          "color": [
-            0.55,
-            0.72,
-            1.0
-          ],
-          "intensity_lux": 50000.0,
-          "cast_shadows": true
-        },
-        "sky_atmosphere": {
-          "dynamic_sky": true,
-          "sun_intensity": 7.0,
-          "moon_intensity": 0.28,
-          "sky_intensity": 0.75,
-          "sky_tint": [
-            0.64,
-            0.78,
-            1.0
-          ],
-          "ibl_intensity": 0.7,
-          "time_of_day_h": -1.0
-        },
-        "post_process_volume": {
-          "tonemap_look": 1,
-          "tonemap_contrast": 1.12,
-          "tonemap_saturation": 0.96,
-          "exposure_ev": -0.35,
-          "white_balance": [
-            0.9,
-            0.98,
-            1.12
-          ],
-          "bloom_enabled": true,
-          "bloom_intensity": 0.16,
-          "bloom_threshold": 0.82,
-          "vignette_intensity": 0.28,
-          "chromatic_aberration": 0.005,
-          "volumetric_fog_enabled": true,
-          "fog_density": 0.014,
-          "fog_anisotropy": 0.66,
-          "film_grain": 0.3
-        }
-      }
-    },
-    {
       "name": "bleach_bypass",
-      "description": "[미검증] 블리치 바이패스: 은잔류 저채도·고대비, 차가운 금속성 하이라이트.",
+      "description": "[검증: 우수] 블리치 바이패스: 은잔류 저채도·고대비, 차가운 금속성 하이라이트.",
       "look": {
         "sun_elevation_deg": 30.0,
         "sun_azimuth_deg": 170.0,
@@ -769,7 +438,7 @@
     },
     {
       "name": "monochrome_pushed_35mm",
-      "description": "[미검증] 고감도 흑백 35mm: 완전 무채색, 강한 대비와 뚜렷한 필름 입자.",
+      "description": "[검증: 조건부 양호] 고감도 흑백 35mm: 완전 무채색, 강한 대비와 입자(깊은 숲 그늘 암부 클리핑 주의).",
       "look": {
         "sun_elevation_deg": 22.0,
         "sun_azimuth_deg": 160.0,
@@ -803,54 +472,6 @@
         },
         "sky_atmosphere": {
           "time_of_day_h": -1.0
-        }
-      }
-    },
-    {
-      "name": "anamorphic_night_shallow",
-      "description": "[미검증] 야간 얕은 심도 시네마틱: 얕은 피사계 심도(f/2.0), 렌즈 플레어와 비네트.",
-      "look": {
-        "sun_elevation_deg": -15.0,
-        "sun_azimuth_deg": 205.0,
-        "directional_light": {
-          "color": [
-            0.76,
-            0.84,
-            1.0
-          ],
-          "intensity_lux": 48000.0,
-          "cast_shadows": true
-        },
-        "sky_atmosphere": {
-          "dynamic_sky": true,
-          "sun_intensity": 6.0,
-          "moon_intensity": 0.26,
-          "sky_intensity": 0.7,
-          "ibl_intensity": 0.7,
-          "time_of_day_h": -1.0
-        },
-        "post_process_volume": {
-          "tonemap_look": 1,
-          "tonemap_contrast": 1.14,
-          "tonemap_saturation": 0.98,
-          "exposure_ev": -0.35,
-          "white_balance": [
-            0.96,
-            0.99,
-            1.06
-          ],
-          "bloom_enabled": true,
-          "bloom_intensity": 0.18,
-          "bloom_threshold": 0.78,
-          "lens_flare_intensity": 0.16,
-          "vignette_intensity": 0.34,
-          "chromatic_aberration": 0.012,
-          "dof_enabled": true,
-          "focus_distance_m": 8.0,
-          "aperture_f_stop": 2.0,
-          "volumetric_fog_enabled": true,
-          "fog_density": 0.014,
-          "film_grain": 0.24
         }
       }
     },

@@ -9,7 +9,7 @@
 1. **루트 라이선스 확인**: 저장소 루트 `LICENSE`는 표준 MIT License입니다.
 2. **제3자 영상·미디어 제외**: 원본 `README.md`의 Licence 절에 따라 `films/` 아래 제3자 참조 영상·오디오(OpenAI Sora 원본 영상, Apple WWDC24 영상·오디오)는 MIT 범위에서 제외됩니다. 본 선별 적용에서는 `films/`, `clips/`, `.mp4`, `.webp`, `.sqlite`, 텍스처 타일 등 바이너리·미디어를 일절 도입하지 않았습니다.
 3. **타 작품·브랜드·작가 모사 스타일 제외**: 원본 630개 스타일을 점검해 특정 작가·브랜드·상표·작품 이름을 모사하는 항목(예: `Three-strip Technicolor`, `Hopper salt`, `Play-Doh stop motion`, `Vertigo dolly zoom`, `Petzval portrait` 및 메타데이터에 `Picasso`/`Mucha`/`Klimt`/`Monet`/`Caravaggio`/`Warhol`/`ARRI`/`Tron`/`Matrix`/`Dune` 등이 언급된 스타일)을 모두 제외했습니다.
-4. **선별 범위**: 보편적인 실사·시네마틱 촬영·조명·대기·색보정 기법 24종만 영감 자료로 삼아, YunReal 엔진의 실제 `LookPresetPack`(`DirectionalLight`, `SkyAtmosphere`, `PostProcessVolume`) 파라미터로 새로 재구성했습니다.
+4. **선별 범위**: 보편적인 실사·시네마틱 촬영·조명·대기·색보정 기법 17종만 영감 자료로 삼아, YunReal 엔진의 실제 `LookPresetPack`(`DirectionalLight`, `SkyAtmosphere`, `PostProcessVolume`) 파라미터로 새로 재구성했습니다. (초기 후보에 포함했던 야간 7종은 실제 MCP 렌더 비교에서 실용광 없는 씬 칠흑 및 실용광·날씨 의존성 문제로 제외했습니다.)
 
 ## 코드 안전성 및 파생 내역
 

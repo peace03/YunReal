@@ -14,34 +14,50 @@ sys.path.insert(0, str(TOOL_DIR))
 
 import look_query as lq  # noqa: E402
 
+REMOVED_NIGHT_PRESETS = {
+    "wet_street_night",
+    "sodium_vapor_night",
+    "moonlit_silhouette",
+    "neon_rain_night",
+    "sea_fog_night",
+    "tungsten_night_film",
+    "anamorphic_night_shallow",
+}
+
 
 class TestLookPresetsSchema(unittest.TestCase):
     def test_validate_against_engine_headers(self) -> None:
         errors = lq.validate_against_engine(REPO_ROOT)
         self.assertEqual(errors, [], f"엔진 스키마 불일치 발견: {errors}")
 
-    def test_pack_counts_and_size(self) -> None:
+    def test_pack_counts_size_and_exclusions(self) -> None:
         pack_path = TOOL_DIR / "cinematic_looks.pack.json"
         raw = pack_path.read_bytes()
         self.assertLessEqual(len(raw), lq.MAX_PACK_BYTES)
         doc = json.loads(raw.decode("utf-8"))
         presets = doc["presets"]
-        self.assertGreaterEqual(len(presets), 20)
-        self.assertLessEqual(len(presets), 30)
-        self.assertEqual(len(presets), 24)
+        self.assertEqual(len(presets), 17)
+        names = {p["name"] for p in presets}
+        self.assertTrue(names.isdisjoint(REMOVED_NIGHT_PRESETS))
         for p in presets:
-            self.assertTrue(p["description"].startswith("[미검증]"), p["name"])
+            self.assertTrue(
+                p["description"].startswith("[검증:") or p["description"].startswith("[미검증]"),
+                p["name"],
+            )
 
-    def test_catalog_builtin_and_unverified_split(self) -> None:
+    def test_catalog_builtin_verified_and_unverified_split(self) -> None:
         catalog, pack_map = lq.load_data()
         entries = catalog["presets"]
         builtins = [e for e in entries if e["source"] == "builtin"]
         packs = [e for e in entries if e["source"] == "pack"]
+        verified = [e for e in packs if e["verified"] == "verified"]
+        unverified = [e for e in packs if e["verified"] == "unverified"]
         self.assertEqual(len(builtins), 8)
-        self.assertEqual(len(packs), 24)
-        self.assertEqual(len(pack_map), 24)
+        self.assertEqual(len(packs), 17)
+        self.assertEqual(len(pack_map), 17)
+        self.assertEqual(len(verified), 4)
+        self.assertEqual(len(unverified), 13)
         self.assertTrue(all(e["verified"] == "builtin" for e in builtins))
-        self.assertTrue(all(e["verified"] == "unverified" for e in packs))
 
 
 class TestLookQuerySearch(unittest.TestCase):
@@ -49,9 +65,9 @@ class TestLookQuerySearch(unittest.TestCase):
         self.catalog, self.pack_map = lq.load_data()
 
     def test_korean_and_english_search(self) -> None:
-        ko_hits = lq.search_presets(self.catalog, "야간 비 도로")
+        ko_hits = lq.search_presets(self.catalog, "계곡 빛줄기 노을")
         self.assertTrue(ko_hits)
-        self.assertEqual(ko_hits[0]["name"], "wet_street_night")
+        self.assertEqual(ko_hits[0]["name"], "golden_valley_haze")
 
         en_hits = lq.search_presets(self.catalog, "bleach bypass silver")
         self.assertTrue(en_hits)
@@ -66,26 +82,27 @@ class TestLookQuerySearch(unittest.TestCase):
     def test_facet_filtering(self) -> None:
         hits = lq.search_presets(
             self.catalog,
-            filters={"light": "night", "source": "pack"},
+            filters={"verified": "verified", "source": "pack"},
             limit=20,
         )
-        self.assertGreaterEqual(len(hits), 4)
-        self.assertTrue(all(h["light"] == "night" and h["source"] == "pack" for h in hits))
+        self.assertEqual(len(hits), 4)
+        self.assertTrue(all(h["verified"] == "verified" and h["source"] == "pack" for h in hits))
 
     def test_related_and_facets(self) -> None:
-        rel = lq.find_related(self.catalog, "wet_street_night", limit=4)
+        rel = lq.find_related(self.catalog, "golden_valley_haze", limit=4)
         self.assertEqual(len(rel), 4)
-        self.assertNotIn("wet_street_night", [r["name"] for r in rel])
+        self.assertNotIn("golden_valley_haze", [r["name"] for r in rel])
 
         fac = lq.list_facets(self.catalog)
-        self.assertIn("night_urban", fac["category"])
+        self.assertIn("natural_light", fac["category"])
+        self.assertIn("verified", fac["verified"])
         self.assertIn("unverified", fac["verified"])
         self.assertIn("builtin", fac["verified"])
 
     def test_cli_subcommands(self) -> None:
         for argv in (
             ["find", "수중", "--json"],
-            ["show", "wet_street_night", "--json"],
+            ["show", "golden_valley_haze", "--json"],
             ["related", "noir_chiaroscuro", "--json"],
             ["facets", "--json"],
             ["validate", "--root", str(REPO_ROOT), "--json"],
@@ -102,7 +119,7 @@ class TestLookQuerySearch(unittest.TestCase):
             if argv[0] == "validate":
                 self.assertTrue(data["ok"])
             elif argv[0] == "show":
-                self.assertEqual(data["name"], "wet_street_night")
+                self.assertEqual(data["name"], "golden_valley_haze")
                 self.assertIn("look", data)
 
 
