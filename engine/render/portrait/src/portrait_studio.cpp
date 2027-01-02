@@ -137,7 +137,7 @@ void set_main_light(PortraitView& view, const Vec3& to_light, const Vec3& colour
 
 namespace yr::render::portrait {
 
-constexpr f32 kCheckerTanHalfFov = 0.05f; ///< about a 5.7 degree field of view
+constexpr f32 kCheckerHalfHeight = 0.03f; ///< metres from the centre to the top of the picture at the face
 
 void update_scene_constants(SceneConstants& s, const PortraitView& view, const FrameClock& clock, u32 width, u32 height) {
     const f64 aspect = static_cast<f64>(width) / height;
@@ -175,7 +175,7 @@ void update_scene_constants(SceneConstants& s, const PortraitView& view, const F
     s.oil = 0.5f;
     s.relief = 1.0f;
     // Close-ups spend most of the frame in the skin shader: shade every other pixel, alternating with the frame.
-    s.checkerboard = view.tan_half_fov < kCheckerTanHalfFov ? static_cast<f32>(1u + (clock.frame & 1u)) : 0.0f;
+    s.checkerboard = view.tan_half_fov * view.focus_distance < kCheckerHalfHeight ? static_cast<f32>(1u + (clock.frame & 1u)) : 0.0f;
     s.still_frames = static_cast<f32>(std::min(clock.camera_age, 10000u)) + (clock.uv_age > 20u ? 0.5f : 0.0f);
 
     const auto lights = studio_lights(view);
