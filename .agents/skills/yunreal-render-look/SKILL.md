@@ -3,7 +3,7 @@ name: yunreal-render-look
 stage: [art]
 triggers: [렌더, render, 캡처, capture, 스크린샷, screenshot, 룩, look, 톤, 노출, exposure, 조명, light, 그림자, shadow, 카메라, camera, 구도, framing, 렌즈, lens, 골든, golden, 셰이더, shader, 리뷰 팩]
 summary: AOV 캡처·골든 비교·리뷰 팩·룩 프리셋·조명/시선 초점·카메라 구도 QA·셰이더
-references: [references/indirect-control-and-focus.md, references/depth-composition-6.md, references/lighting-fog-moods.md]
+references: [references/indirect-control-and-focus.md, references/depth-composition-6.md, references/lighting-fog-moods.md, references/cinematic-look-presets.md]
 description: YunReal 렌더 결과를 보고 다듬는다 — AOV 캡처, 골든 이미지 비교(FLIP), 리뷰 팩, 룩 프리셋, 카메라 구도 QA·렌즈, 조명 간접 통제와 60fps 초점 집중, 셰이더 재컴파일. Use for captures, screenshots, look / exposure / lighting tuning, camera framing and golden-image comparison.
 ---
 
@@ -13,6 +13,7 @@ description: YunReal 렌더 결과를 보고 다듬는다 — AOV 캡처, 골든
 
 장면의 시차·흐림·그림자·원근·겹침을 점검할 때는 [깊이감 6대 어휘 체크리스트](references/depth-composition-6.md)를 사용한다.
 태양 고도·색온도·안개 가시거리·야간/무드 기준값은 [`references/lighting-fog-moods.md`](references/lighting-fog-moods.md)를 참고한다.
+실사·시네마틱 룩 프리셋 24종(미검증)과 조회 도구(`tools/look_presets/look_query.py`)는 [`references/cinematic-look-presets.md`](references/cinematic-look-presets.md)를 본다.
 
 ## 언제
 

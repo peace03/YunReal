@@ -39,6 +39,7 @@ EXTRA_REQUIRED = [
     ("reference-score", "paseriinu/reference-score"),  # Phase 1: vendored visual QA tool
     ("blender-skills", "el4cteo/blender-skills"),  # Offline Blender QA scripts in tools/blender_qa/
     ("nanolize", "nvlabs/nanolize"),  # Selective guard/selfcheck/feedback tools in tools/nanolize_guard/
+    ("cpp-3d-styles", "petergpt/cpp-3d-styles"),  # Selective look preset catalog/query in tools/look_presets/
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -180,6 +181,7 @@ def self_test() -> int:
         "## paseriINU/reference-score — MIT\n\nhttps://x\n"
         "## EL4CTEO/blender-skills — MIT\n\nhttps://x\n"
         "## NVlabs/nanolize — Apache\n\nhttps://x\n"
+        "## petergpt/cpp-3d-styles — MIT\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

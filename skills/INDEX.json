@@ -427,7 +427,8 @@
       "references": [
         "references/indirect-control-and-focus.md",
         "references/depth-composition-6.md",
-        "references/lighting-fog-moods.md"
+        "references/lighting-fog-moods.md",
+        "references/cinematic-look-presets.md"
       ],
       "path": ".claude/skills/yunreal-render-look/SKILL.md",
       "agents_path": ".agents/skills/yunreal-render-look/SKILL.md"
