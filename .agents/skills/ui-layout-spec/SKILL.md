@@ -3,13 +3,15 @@ name: ui-layout-spec
 stage: [plan, art, dev]
 triggers: [ui, hud, 레이아웃, layout, 메뉴, menu, 인스펙터, inspector, imgui, rmlui, 타이포, typography, 포커스, focus, 그리드, grid, 간격, spacing]
 summary: 6개 공식 디자인 시스템 기반 UI 레이아웃·간격·그리드·타이포·포커스 결정론적 규칙
-references: [references/tokens-and-rules.md, references/systems.md]
+references: [references/tokens-and-rules.md, references/systems.md, references/depth-composition-6.md]
 description: Deterministic UI layout, spacing, grid, typography, and focus rules distilled from 6 official design systems (Apple HIG, Material Design 3, Fluent 2, IBM Carbon, Atlassian, Ant Design). Use whenever designing, building, or reviewing any UI (RmlUi, ImGui, HUD, menus, dashboards).
 ---
 
 # ui-layout-spec — 결정론적 UI 레이아웃 규칙
 
 여백·글꼴 크기·정렬을 눈대중으로 잡지 않는다. 표면 유형에 맞는 **주 1개 + 보조 1개** 시스템을 고른 뒤 `design/ui-spec.md`에 기록하고 그대로 집행한다. 토큰·타이포·정렬 상세는 [`references/tokens-and-rules.md`](references/tokens-and-rules.md), 6개 시스템 원문 사양은 [`references/systems.md`](references/systems.md)를 읽는다.
+
+HUD와 메뉴의 블러·그림자·겹침은 [UI 깊이감 체크리스트](references/depth-composition-6.md)를 따른다.
 
 ## 언제
 

@@ -3,13 +3,15 @@ name: yunreal-scene
 stage: [dev]
 triggers: [장면, scene, 엔티티, entity, 컴포넌트, component, 배치, place, 패치, patch, 저장, save, 로드, load, 체크포인트, checkpoint, 롤백, rollback, 프리팹, prefab, json]
 summary: 장면 파일·엔티티·컴포넌트 MCP 편집·지면 배치·체크포인트·카메라 연출·간접 통제
-references: [references/staging-and-indirect-control.md]
+references: [references/staging-and-indirect-control.md, references/depth-composition-6.md]
 description: YunReal 장면 파일(`*.yun.scene.json`)과 라이브 ECS 월드를 MCP로 읽고 고치고 저장한다 — 엔티티·컴포넌트 패치, 지면 배치·산포, 체크포인트/롤백, 델타 저장, batch.run DAG, 카메라 연출과 간접 통제. Use when editing scene entities, components, prefabs, saving/loading scenes, or staging camera shots.
 ---
 
 # yunreal-scene — 장면 작성·편집
 
 간접 통제 6법·공간 전환점·복제 티 제거·카메라 연출 문법(Phase K) 상세는 [`references/staging-and-indirect-control.md`](references/staging-and-indirect-control.md)를 읽는다.
+
+카메라 이동과 전경·중경·원경 배치를 검수할 때는 [장면의 깊이감 체크리스트](references/depth-composition-6.md)를 사용한다.
 
 ## 언제
 

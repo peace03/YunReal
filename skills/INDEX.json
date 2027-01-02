@@ -103,7 +103,8 @@
       ],
       "references": [
         "references/tokens-and-rules.md",
-        "references/systems.md"
+        "references/systems.md",
+        "references/depth-composition-6.md"
       ],
       "path": ".claude/skills/ui-layout-spec/SKILL.md",
       "agents_path": ".agents/skills/ui-layout-spec/SKILL.md"
@@ -420,7 +421,8 @@
         "리뷰 팩"
       ],
       "references": [
-        "references/indirect-control-and-focus.md"
+        "references/indirect-control-and-focus.md",
+        "references/depth-composition-6.md"
       ],
       "path": ".claude/skills/yunreal-render-look/SKILL.md",
       "agents_path": ".agents/skills/yunreal-render-look/SKILL.md"
@@ -455,7 +457,8 @@
         "json"
       ],
       "references": [
-        "references/staging-and-indirect-control.md"
+        "references/staging-and-indirect-control.md",
+        "references/depth-composition-6.md"
       ],
       "path": ".claude/skills/yunreal-scene/SKILL.md",
       "agents_path": ".agents/skills/yunreal-scene/SKILL.md"
