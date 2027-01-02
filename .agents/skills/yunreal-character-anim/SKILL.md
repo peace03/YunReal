@@ -38,3 +38,4 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 ## 연계
 
 - 무료 리깅 캐릭터(`opengame-gcd`)·LOD: `yunreal-asset-mesh`. 발소리·TTS: `yunreal-audio`. 숏 문법: `yunreal-scene`. 성능: `yunreal-perf`.
+- 얼굴·발 접지·의복 맞춤 점검법: [`references/humanoit-character-qa.md`](references/humanoit-character-qa.md).

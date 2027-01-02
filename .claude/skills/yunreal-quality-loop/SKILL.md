@@ -3,7 +3,7 @@ name: yunreal-quality-loop
 stage: [qa]
 triggers: [quality gate, 품질 게이트, reference score, reference-score, 레퍼런스 점수, ref_score_capture, refine, 개선 루프, 자동 보정, 점수, score, 결함, defect, 시야선, sightline, 콜라이더, collider, 콜라이더 누락, missing collider, 판정, long_qa, 장기 게이트, long-horizon, 회귀 게이트, 점검, 플레이테스트, playtest, 재검증, re-verify, checks]
 summary: 장면 품질 게이트(0~100)·자동 개선 루프·그레이박스 리스크 검증·플레이테스트 5질문
-references: [references/qa-and-playtest.md, references/reference-score-loop.md]
+references: [references/qa-and-playtest.md, references/reference-score-loop.md, references/photo-match.md]
 description: YunReal 장면 품질 게이트와 자동 개선 루프 — 캡처·프로파일·시야선·콜라이더·노출·검증 오류 0~100 점수 판정(scripts/quality_gate.py), scene.patch 자동 보정(scripts/refine_loop.py), 리스크 우선 그레이박스·플레이테스트 5질문. Use when a scene must be scored, gated, playtested, or automatically fixed.
 ---
 
@@ -12,6 +12,7 @@ description: YunReal 장면 품질 게이트와 자동 개선 루프 — 캡처�
 컨택트 시트·1:1 타일 크롭·개선 루프 상세 표·플레이테스트 5질문 양식은 [`references/qa-and-playtest.md`](references/qa-and-playtest.md)를 읽는다.
 
 이미지 레퍼런스와 캐릭터·소품·배경·룩데브를 비교할 때는 [레퍼런스 점수 개선 절차](references/reference-score-loop.md)를 따른다. 카메라 선고정, 부위별 90점 및 나란히 비교, 한 부위씩 수정과 불합격 롤백, 정체 보고, `NEXT.md` 세션 인계를 적용한다.
+사진 한 장에서 렌즈·수평·태양각을 역산해 카메라·조명을 먼저 맞추려면 [사진 정합](references/photo-match.md)을 따른다.
 
 ## 언제
 

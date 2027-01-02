@@ -39,3 +39,4 @@ description: YunReal 에셋 파이프라인 — glTF/GLB 가져오기, Asset Con
 ## 연계
 
 - 장면 배치: `yunreal-scene`. 캐릭터 리깅·애니메이션: `yunreal-character-anim`. 성능 영향: `yunreal-perf`. 콜라이더 누락 보정: `yunreal-quality-loop`.
+- LOD 색·실루엣 검사와 GPU 비용 추정: [`references/lod-budgets.md`](references/lod-budgets.md).
