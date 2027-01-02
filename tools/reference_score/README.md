@@ -4,6 +4,17 @@ Windows Python 3.10 이상에서 외부 가상 환경을 만들고, 저장소 �
 
 카메라·조명·재질의 연속 값을 자동으로 맞추려면 [Phase 2 수치 최적화기](OPTIMIZER.md)를 사용한다.
 
+## 캐릭터 C단계 얼굴 측정
+
+[로드맵](../../docs/REFERENCE_SCORE_ROADMAP.md)의 캐릭터 기준은 `refscore.face`에서 계산한다. 아래 캡처 래퍼의 `score.py` 결과는 C단계 보조 지표로 사용한다.
+
+1. 참조 좌표와 얼굴 영역을 저장하고 `file_digest`로 최초 해시를 기록한다. 이후 입력을 `read_locked`로 읽는다.
+2. 출발 메시에서 판독한 픽셀을 `bind_surface`에 넣어 보이는 삼각형과 내부 좌표를 구한다. 눈의 기하학적 표시점처럼 메시에서 명시한 정점도 쓸 수 있다. 토폴로지와 대응점은 반복 전체에서 고정한다.
+3. 캘리브레이션이 끝난 3×4 핀홀 카메라를 고정한다. 수정 메시의 `surface_points`를 `project`로 투영하고, 같은 픽셀 격자에서 `errors`로 RMS·최댓값·1mm 판정을 구한다. `alignment`는 사전에 고른 얼굴 내부 점으로 배율·평행이동을 진단한다.
+4. 두 시점 이상에서 동일한 기하학적 특징이어야 `triangulate`의 재투영 잔차를 해석할 수 있다. 고정 카메라 두 시점에 대한 `epipolar_bound`가 합격선을 넘으면 해당 좌표 쌍을 한 3D 점으로 설명할 수 없다. 시점마다 다른 표면점을 드러내는 실루엣은 별도로 평가한다.
+
+## 영상 채점 및 캡처
+
 ```powershell
 python -m pip install -r tools/reference_score/requirements.txt
 python -X utf8 -B scripts/ref_score_capture.py --reference ref.png --self-check
