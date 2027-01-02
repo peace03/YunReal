@@ -30,4 +30,5 @@ description: YunReal 성능 측정·회귀 판정 — render.profile_frame(패�
 
 ## 연계
 
+- 웹 기준 드로우·삼각형·텍스처 경고는 YunReal 예산이 아니다. 구분표는 `yunreal-asset-mesh`의 `references/lod-budgets.md`.
 - 예산 초과 자동 보정: `yunreal-quality-loop`. LOD·압축: `yunreal-asset-mesh`. 시선 초점 60fps 배분: `yunreal-render-look`, `yunreal-scene`.

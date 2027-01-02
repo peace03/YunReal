@@ -145,7 +145,8 @@
         "blender_shots.py",
         "references/asset-sources-and-blender.md",
         "references/foliage-impostor.md",
-        "references/blender-qa-delivery.md"
+        "references/blender-qa-delivery.md",
+        "references/lod-budgets.md"
       ],
       "path": ".claude/skills/yunreal-asset-mesh/SKILL.md",
       "agents_path": ".agents/skills/yunreal-asset-mesh/SKILL.md"
@@ -226,7 +227,8 @@
       ],
       "references": [
         "references/character-pipelines.md",
-        "references/blender-rig-anim-qa.md"
+        "references/blender-rig-anim-qa.md",
+        "references/humanoit-character-qa.md"
       ],
       "path": ".claude/skills/yunreal-character-anim/SKILL.md",
       "agents_path": ".agents/skills/yunreal-character-anim/SKILL.md"
@@ -388,6 +390,7 @@
       "references": [
         "references/qa-and-playtest.md",
         "references/reference-score-loop.md",
+        "references/photo-match.md",
         "references/nanolize-guard.md"
       ],
       "path": ".claude/skills/yunreal-quality-loop/SKILL.md",
