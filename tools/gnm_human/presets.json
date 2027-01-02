@@ -2,9 +2,10 @@
   "seorin": {
     "gender": "female",
     "ethnicity": "asian",
-    "seed": 101,
+    "seed": 137,
     "variety": 0.65,
     "age": 27,
+    "skin": "x_makehuman_system_assets_cc0/skins/young_asian_female/young_lightskinned_female_diffuse3.png",
     "melanin": 0.65,
     "blood": 0.7,
     "iris": [
@@ -46,13 +47,13 @@
         "shade": 1.0
       },
       "brow": {
-        "count": 1700,
-        "width": 0.75,
-        "length": 7.5,
+        "count": 1500,
+        "width": 0.8,
+        "length": 7,
         "radius": 38,
         "colour": [
-          2.2,
-          0.05
+          3.6,
+          0.02
         ]
       },
       "lash": [
@@ -63,7 +64,8 @@
     "age_marks": 0.03,
     "neck_marks": 0.15,
     "mottle": 0.35,
-    "gloss": 0.65,
+    "gloss": 0.4,
+    "skin_tone": [0.8, 0.76, 0.74],
     "body": {
       "shoulders": 0.88,
       "chest": 0.96,
@@ -77,6 +79,7 @@
     "seed": 742,
     "variety": 0.6,
     "age": 38,
+    "skin": "x_makehuman_system_assets_cc0/skins/young_caucasian_male/young_lightskinned_male_diffuse.png",
     "melanin": 1.15,
     "blood": 0.85,
     "iris": [
@@ -116,10 +119,10 @@
         "shade": 0.85
       },
       "brow": {
-        "count": 1600,
+        "count": 1300,
         "width": 0.95,
-        "length": 8,
-        "radius": 36,
+        "length": 7.5,
+        "radius": 34,
         "colour": [
           0.95,
           0.1
@@ -142,7 +145,8 @@
     "age_marks": 0.4,
     "neck_marks": 0.55,
     "mottle": 0.75,
-    "gloss": 0.8,
+    "gloss": 0.45,
+    "skin_tone": [0.7, 0.64, 0.62],
     "body": {
       "shoulders": 1.02
     }

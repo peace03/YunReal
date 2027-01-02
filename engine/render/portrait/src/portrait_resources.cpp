@@ -37,6 +37,10 @@ Result<void> PortraitRendererImpl::initialize(const PortraitPackage& package, co
     for (const char* module : {"skin", "uv_shading", "eye"}) {
         if (compact_) gpu_.define(module, "YR_COMPACT");
     }
+    if (package.has("yr_albedo")) {
+        gpu_.define("skin", "YR_ALBEDO");
+        gpu_.define("uv_shading", "YR_ALBEDO");
+    }
     if (compact_) gpu_.define("corner_split", "YR_COMPACT");
     auto mesh = build_portrait_mesh(package);
     if (!mesh) return std::unexpected(mesh.error());
@@ -122,6 +126,7 @@ void PortraitRendererImpl::create_skin(const PortraitPackage& package, const Per
         t["skin_colour_layers"] = maps->colour;
         t["hair_shadow_tex"] = entry_texture(gpu_, package, "hair_shadow", Format::RGBA8_UNORM);
     }
+    if (package.has("yr_albedo")) t["yr_albedo_tex"] = entry_texture(gpu_, package, "yr_albedo", Format::RGBA8_SRGB);
     const auto face = entry_texture(gpu_, package, "face_state", Format::RGBA16_FLOAT);
     t["face_state_tex"] = face;
     // Blood flow at rest is also the second layer of the face state.

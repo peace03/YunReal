@@ -3831,6 +3831,12 @@ SOFTWARE.
 - 옵션 3 커스터마이저(`tools/gnm_human/`)는 `gnm_head.npz`와 semantic sampler 디코더 두 개(github `google/GNM` @ `aa3c1150`, Apache-2.0)를 저장소 밖에서 읽습니다. `assets/third_party/nobody/gnm_pool.yhpool`(GNM 메시 연결·평균 머리)과 `seorin.yhuman`·`kian.yhuman`(표본으로 뽑은 정체성·표정을 구운 머리, 치아·잇몸·혀)은 GNM Head의 **파생물**입니다. 바꾼 점: 2단계 세분화, UV를 Nobody 배치로 변경, 눈 중심 이동, 눈꺼풀 패치, 목 아래를 MHR 몸과 봉합. 정체성·표정 축 자체는 들어 있지 않습니다. 라이선스 원문: `assets/third_party/nobody/GNM_LICENSE.txt`(Apache-2.0).
 - 같은 두 `.yhuman`의 몸·긴소매·바지·신발은 MHR v1.2.2(아래 MHR 항목, Apache-2.0) LOD 1 표면을 자세·체형을 정해 구운 파생물입니다.
 
+## MakeHuman MPFB2 system assets · HM08 기본 메시 — CC0 1.0 (구운 데이터만 포함)
+
+- `assets/third_party/nobody/seorin.yhuman`·`kian.yhuman`의 `yr_albedo`는 MakeHuman 공식 system assets의 성인 피부 diffuse 2장(`young_asian_female`, `young_caucasian_male`)을 HM08 UV에서 GNM Head UV로 옮겨 구운 것입니다. 머리 영역만 읽습니다.
+- 원본 텍스처·메시·MakeHuman/MPFB 코드(AGPL/GPL)는 저장소에 없습니다.
+- 출처·해시·확인 근거와 CC0 원문: `assets/third_party/makehuman/`.
+
 ## microsoft/DAViD 법선 모델 — MIT License (오프라인 도구 입력, 저장소·엔진·배포물 미포함)
 
 - 가중치: `normal-model-vitl16_384.onnx`(SHA-256 `759cdfe092befb0ef3358caa346b581e03d454906c57c21d657022db99e461d3`), 코드와 가중치 모두 MIT. 백본의 사전학습 자료는 확인하지 못했습니다.

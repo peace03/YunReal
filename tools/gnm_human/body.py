@@ -82,7 +82,7 @@ def collar_height(p):
     at the sides, where the shoulders of the body reach higher than the neckline."""
     front = np.cos(np.arctan2(p[..., 0], p[..., 2] + 0.01))
     side = np.clip((np.abs(p[..., 0]) - 0.04) / 0.06, 0, 1)
-    rise = 0.028 * side * side * (3 - 2 * side)
+    rise = 0.012 * side * side * (3 - 2 * side)
     return -0.163 - 0.022 * np.clip(front, 0, 1) ** 2 + 0.004 * np.clip(-front, 0, 1) + rise
 
 
@@ -169,13 +169,14 @@ def figure(folder, preset, skin, head, eyes):
     ids, t = compact(~above, t)
     x, main = x[ids], main[ids]
 
-    # The cut loop nearest the rim moves onto it; vertices near it follow, fading out over 7 cm.
+    # The cut loop nearest the rim moves onto it; vertices near it follow, fading out over 14 cm.
     cut = min(loops(t), key=lambda l: np.linalg.norm(x[l].mean(0) - centre))
     cut = np.array(cut)
     near = cKDTree(rim).query(x[cut])[1]
     delta = rim[near] - x[cut]
     distance, which = cKDTree(x[cut]).query(x)
-    follow = np.clip(1 - distance / 0.07, 0, 1) ** 2
+    follow = np.clip(1 - distance / 0.14, 0, 1)
+    follow = follow * follow * (3 - 2 * follow)  # the shoulders come down with the neckline instead of standing as two humps
     moved = x + delta[which] * follow[:, None]
     moved[cut] = rim[near]
     n = normals(moved, t)

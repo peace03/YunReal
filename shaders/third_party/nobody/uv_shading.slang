@@ -878,8 +878,17 @@ float3 dGauss(float2 x, float3 G, float3 Sp) {
     let g = exp(-0.5 * dot(x, q)) * sqrt(max(0.0, G.x * G.y - G.z * G.z) / d);
     return float3(g, g * q);
 }
-float3 flesh_colour(SkinSample d) {
-    return lerp_w(skin_reflectance(d.melanin, d.blood, d.oxygen), float3(0.05, 0.055, 0.065), SAKAL * d.stubble);
+// YunReal: a painted diffuse map (linear after the sRGB view) replaces the procedural skin colour where its alpha says so.
+#ifdef YR_ALBEDO
+[[vk::binding(14, 0)]] Texture2D<float4> yr_albedo_tex;
+#endif
+float3 flesh_colour(SkinSample d, float2 uv) {
+    float3 base = skin_reflectance(d.melanin, d.blood, d.oxygen);
+#ifdef YR_ALBEDO
+    let a = textureSampleLevel(yr_albedo_tex, linear_sampler, uv, 0.0);
+    base = lerp_w(base, a.rgb, a.a);
+#endif
+    return lerp_w(base, float3(0.05, 0.055, 0.065), SAKAL * d.stubble);
 }
 [[vk::binding(6, 0)]] Texture2DArray<float4> hair_shadow_tex;
 float alanKat(float2 uv) {
@@ -958,7 +967,7 @@ void cs(uint3 id : SV_DispatchThreadID) {
         }
     }
     let d = with_blood(sample_skin(uv, float2(1.0 / n, 0.0), float2(0.0, 1.0 / n), float3(0.0)), uv);
-    let a = sqrt(flesh_colour(d) * kilKok(uv));
+    let a = sqrt(flesh_colour(d, uv) * kilKok(uv));
     if (cik) {
         textureStore(output_tex, id.xy, float4(a * H.rgb / max(H.a, 1e-3) + PI * textureSampleLevel(transmitted_map,
             linear_sampler, uv, 0.0).rgb, H.a));

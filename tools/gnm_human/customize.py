@@ -1,9 +1,11 @@
 """Builds an original virtual person (.yhuman) from parameters: no photograph is read.
 
-usage: python -P customize.py <presets.json> <preset name> --models <dir> --nobody <checkout> --work <dir> [--pool]
+usage: python -P customize.py <presets.json> <preset name> --models <dir> --nobody <checkout> --work <dir> [--surface <dir>] [--pool]
 
 <dir> of --models holds gnm-v4/ (v4_0/gnm_head.npz, sampler/*_decoder_model.npz) and mhr-v1.2.2/ (release zips).
 --nobody is a checkout of EddizEge/nobody (MIT) at 285b40c; --pool also rewrites the shared pool of the GNM topology.
+--surface holds hm08_base.obj and the skin diffuse maps the presets name (CC0, see assets/third_party/makehuman); without it
+the person keeps the purely procedural skin colour.
 
 Identity and mouth shape come from the semantic decoders of google/GNM (Apache-2.0). The surface layer starts from
 adam58.yhuman (Nobody, MIT); its regional skin statistics are replaced by the design values of skin_stats.py.
@@ -159,6 +161,7 @@ def main():
     p.add_argument("--models", type=Path, required=True)
     p.add_argument("--nobody", type=Path, required=True)
     p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--surface", type=Path)
     p.add_argument("--pool", action="store_true")
     a = p.parse_args()
     preset = json.loads(a.presets.read_text(encoding="utf-8"))[a.name]
@@ -230,6 +233,13 @@ def main():
     figure = body.figure(a.models / "mhr-v1.2.2", preset, place(shape[head.skin_ids]), head, place(np.array([c for c, _ in eyes])))
     entries = body.joined(mouth, *figure)
     entries["mouth_open_shift"] = (k * shift @ r.T).astype(np.float32)
+    albedo = None
+    if a.surface and preset.get("skin"):
+        run("surface.py", model, HERE / "data/mp_gnm.json", a.surface / "hm08_base.obj", a.surface / preset["skin"], gnm_pool,
+            work / "albedo.npy")
+        albedo = np.load(work / "albedo.npy")
+        linear = (albedo[..., :3] / 255.0) ** 2.2 * preset.get("skin_tone", [1.0, 1.0, 1.0])
+        albedo[..., :3] = np.round(255 * np.clip(linear, 0, 1) ** (1 / 2.2))
     old, w = yhuman.Container(final), yhuman.Writer()
     for entry in old.head["entries"]:
         # a compact person takes the skin cells of the pool
@@ -237,6 +247,8 @@ def main():
             w.copy(old, entry["name"], entry["section"])
     for name, value in entries.items():
         w.put(name, value, "shape")
+    if albedo is not None:
+        w.put("yr_albedo", albedo[None], "shape", "paeth")
     header = {key: value for key, value in old.head.items() if key != "entries"}
     header["maps"] = "compact"
     header["person"] = {"name": a.name, "age": preset["age"],

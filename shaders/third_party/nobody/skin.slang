@@ -1797,8 +1797,17 @@ void genisIste(float2 w) {
 float2 genisAl(float2 uv, float2 w, float3 gerinim) {
     return genisE;
 }
-float3 flesh_colour(SkinSample d) {
-    return lerp_w(skin_reflectance(d.melanin, d.blood, d.oxygen), float3(0.05, 0.055, 0.065), SAKAL * d.stubble);
+// YunReal: a painted diffuse map (linear after the sRGB view) replaces the procedural skin colour where its alpha says so.
+#ifdef YR_ALBEDO
+[[vk::binding(21, 0)]] Texture2D<float4> yr_albedo_tex;
+#endif
+float3 flesh_colour(SkinSample d, float2 uv) {
+    float3 base = skin_reflectance(d.melanin, d.blood, d.oxygen);
+#ifdef YR_ALBEDO
+    let a = textureSampleLevel(yr_albedo_tex, linear_sampler, uv, 0.0);
+    base = lerp_w(base, a.rgb, a.a);
+#endif
+    return lerp_w(base, float3(0.05, 0.055, 0.065), SAKAL * d.stubble);
 }
 [[vk::binding(6, 0)]] Texture2DArray<float4> hair_shadow_tex;
 float alanKat(float2 uv) {
@@ -2258,7 +2267,7 @@ ShadeResult skin_light(float2 uv, float3 P, float3 N, float3 n0_, float3 n2_, fl
     let olk = terPay * AGE_WEIGHTS.w * smooth_w(0.85, 0.50, d.hollow) * smooth_w(0.05, 0.25, Vh.w);
     let su = max(min(Vh.w + 0.5 * olk, 1.0), ty.x);
     let kal = max(max(saturate(Vh.w - 1.0), ty.y), 0.35 * olk);
-    let A = pow(flesh_colour(d) * kilKok(uv), float3(1.0 + 0.03 * su * (1.0 - 0.8 * terPay))) * (1.0 - 0.07 * su * (1.0 - 0.6 *
+    let A = pow(flesh_colour(d, uv) * kilKok(uv), float3(1.0 + 0.03 * su * (1.0 - 0.8 * terPay))) * (1.0 - 0.07 * su * (1.0 - 0.6 *
         terPay) - 0.05 * kal);
     let kA = sqrt(A);
     let kt = kilTau(uv);
@@ -3258,7 +3267,7 @@ Cik skin_fs(Backdrop v0) {
         c = (pick(r.diffuse, float3(0.0), g == 1u) + pick(r.specular, float3(0.0), g == 2u)) * lerp_w(float3(1.0), float3(0.62,
             0.42, 0.375), kos);
     } else if (g == 3u) {
-        c = flesh_colour(d) * kilKok(uv);
+        c = flesh_colour(d, uv) * kilKok(uv);
     } else if (g == 4u) {
         c = n0 * 0.5 + 0.5;
     } else if (g == 5u) {

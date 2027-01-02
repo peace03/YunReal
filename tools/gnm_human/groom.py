@@ -25,7 +25,7 @@ HAIR, BEARD, BROW, LASHES = 0, 1, 2, (3, 4)
 AXIS_Z = -80.0  # vertical axis through the head
 # Hairline: height over the azimuth round that axis (degrees, 0 = front).
 HAIRLINE = {
-    "female": ([0, 30, 50, 65, 78, 95, 115, 135, 180], [64, 61, 47, 28, -6, 2, -36, -60, -72]),
+    "female": ([0, 20, 35, 48, 60, 72, 82, 95, 115, 135, 180], [65, 62, 52, 38, 18, -8, -4, 0, -36, -60, -72]),
     "male": ([0, 25, 38, 55, 68, 80, 95, 115, 135, 180], [61, 63, 67, 44, 12, -14, 2, -34, -55, -66]),
 }
 BROWS = {"right": ([70, 63, 105, 66, 107], [46, 53, 52, 65, 55]), "left": ([300, 293, 334, 296, 336], [276, 283, 282, 295, 285])}
@@ -140,7 +140,7 @@ def long_hair(head, style, sex, mask, colour):
              + np.clip(s[None] - hang[:, None], 0, None)[..., None] * T)
         _, near = head.tree.query(P.reshape(-1, 3), workers=-1)
         dist = ((P.reshape(-1, 3) - head.x[near]) * head.n[near]).sum(1).reshape(n, -1)
-        face = (P[..., 2] > -38) & ((P[..., 0] / 68) ** 2 + ((P[..., 1] + 35) / 88) ** 2 < 1)
+        face = (P[..., 2] > -38) & ((P[..., 0] / 62) ** 2 + ((P[..., 1] + 30) / 96) ** 2 < 1)
         stop = ((dist < -1.5) & (s > 8)[None]) | face | (P[..., 1] < cut[:, None])
         first = np.where(stop.any(1), stop.argmax(1), len(s))
         length = np.r_[0.0, s][first]
@@ -186,8 +186,8 @@ def eyebrows(head, style, marks, colour):
         p = (head.x[head.tri[tri]] * np.c_[1 - w.sum(1), w][..., None]).sum(1)
         _, i = cKDTree(line).query(p)
         inner = 1 - i / 199.0
-        direction = along[i] + np.c_[np.zeros(len(i)), 0.45 * inner ** 3 - 0.15 * (1 - inner), np.zeros(len(i))] + rng.normal(0, 0.12, (len(i), 3))
-        rows.append(columns(head, BROW, tri, w, direction, rng.uniform(0.08, 0.2, len(i)), style["length"] * rng.uniform(0.7, 1.2, len(i)),
+        direction = along[i] + np.c_[np.zeros(len(i)), 0.45 * inner ** 3 - 0.15 * (1 - inner), np.zeros(len(i))] + rng.normal(0, 0.2, (len(i), 3))
+        rows.append(columns(head, BROW, tri, w, direction, rng.uniform(0.08, 0.25, len(i)), style["length"] * rng.uniform(0.7, 1.2, len(i)),
                             style["radius"] * rng.uniform(0.8, 1.2, len(i)), rng.uniform(-45, -20, len(i)), rng.normal(0, 25, len(i)),
                             colour, 8))
     return rows
