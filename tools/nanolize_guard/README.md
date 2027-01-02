@@ -4,7 +4,7 @@ NVlabs/nanolize(Apache-2.0)에서 워커 자가검증·기준선 회귀 차단·
 
 ## 구성
 
-1. `baseline_guard.py` — 입력 파일 SHA-256 지문 + 메트릭 기준선 회귀 차단(`perf_gate_summary.json`, `quality_gate` 보고서 등 기존 게이트 출력 JSON과 연계). 기준선보다 나빠지면 종료 코드 1.
+1. `baseline_guard.py` — 입력 파일 SHA-256 지문 + 메트릭 기준선 회귀 차단(`scripts/perf_gate.py`의 `perf_gate_summary.json` 및 `scripts/quality_gate.py`의 `gate.json` 직접 인식). 종료 코드: 0=통과, 1=회귀·누락·지문 불일치, 2=비교 가능한 지표 없음(`no_metrics_found`).
    ```powershell
    python -P tools/nanolize_guard/baseline_guard.py snapshot --metrics base.json --out baseline.json --input config.json
    python -P tools/nanolize_guard/baseline_guard.py check --baseline baseline.json --current cur.json --input config.json --require-unchanged-inputs

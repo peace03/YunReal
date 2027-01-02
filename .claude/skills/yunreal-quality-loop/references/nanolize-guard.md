@@ -8,7 +8,7 @@
   ```powershell
   python -P tools/nanolize_guard/baseline_guard.py snapshot --metrics base.json --out baseline.json --input config.json
   ```
-- **회귀 판정**: 현재 결과 JSON을 비교해 `p50_ms`·`p99_ms`·`validation_errors` 등이 오르거나 `total_score`·`fps` 등이 내려가면 종료 코드 1로 즉시 실패한다(`--require-unchanged-inputs`로 입력 파일 변조·미측정 지문도 차단).
+- **회귀 판정**: 현재 결과 JSON(`perf_gate_summary.json`, `gate.json` 직접 입력 가능)을 비교해 `p50_ms`·`p99_ms`·`gpu_ms`·`missing`·`black_frac`·`errors` 등이 오르거나 `score`·`visible_fraction` 등이 내려가면 종료 코드 1, 비교 가능한 지표를 하나도 못 찾으면 종료 코드 2로 실패한다(`--require-unchanged-inputs`로 입력 파일 변조·미측정 지문도 차단).
   ```powershell
   python -P tools/nanolize_guard/baseline_guard.py check --baseline baseline.json --current cur.json --input config.json --require-unchanged-inputs
   ```
