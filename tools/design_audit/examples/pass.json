@@ -1,0 +1,10 @@
+{
+  "scope": ["pause menu, 1920x1080, keyboard focus on first item"],
+  "findings": [
+    {"priority": "P2", "class": "slop", "status": "open",
+     "pattern": "repeated ornamental containers",
+     "evidence": "three unrelated settings rows each wrapped in a bordered glass card",
+     "harm": "flattens hierarchy", "fix": "remove the outer card, keep a divider"}
+  ],
+  "unknowns": ["gamepad focus order"]
+}

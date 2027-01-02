@@ -3881,3 +3881,34 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## MengTo/Skills (커밋 e822e1e038c94172ed35ecf986c81249795bb7a8) — MIT License
+
+- 저장소: https://github.com/MengTo/Skills (커밋 `e822e1e038c94172ed35ecf986c81249795bb7a8`)
+- 저작권: Copyright (c) 2026 Meng To
+- 사본: [tools/design_audit/LICENSE](tools/design_audit/LICENSE)
+- 사용 범위: 스킬 문서의 원리를 한국어로 요약해 `yunreal-world`·`yunreal-scene`·`ui-layout-spec`·`yunreal-vfx-material`·`yunreal-expert` 스킬 레퍼런스에 옮겼고, 감사 절차를 `tools/design_audit/`의 검사기로 새로 구현했습니다. 원본의 코드·이미지·글꼴·소리·데모 자산(three.js, Poly Haven 텍스처 포함)은 가져오지 않았습니다. 엔진 바이너리에 포함되지 않습니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 Meng To
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
